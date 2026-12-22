@@ -1,16 +1,17 @@
-import { tileAt, solidAt, TILES, SIDE_X, SEA_Y, MID_X, BAR_LEN, barAngle, barOn, rainDrop, RAIN_GAP, RAIN_FALL, RAIN_R, windAt } from './layout.js';
+import { tileAt, solidAt, layoutOf, SEA_Y, barAngle, barOn, rainDrop, RAIN_GAP, RAIN_FALL, RAIN_R, windAt } from './layout.js';
 
 export const F = { DASH: 1, FROZEN: 2, GIANT: 4, FAST: 8, GHOST: 16, SWIM: 32, AIR: 64, AWAY: 128 };
 export const RADIUS = .62;
 
 export const newBody = (x = 0, z = 0) => ({
   x, y: 0, z, vx: 0, vy: 0, vz: 0, r: Math.PI, ground: true, swim: false,
-  dashT: 0, dashCd: 0, frozen: 0, giant: 0, fast: 0, side: x < -MID_X ? 'O' : x > MID_X ? 'X' : null,
+  dashT: 0, dashCd: 0, frozen: 0, giant: 0, fast: 0, side: -1,   // 서 있는 섬 번호, 가운데는 -1
   swimAt: 0, lastRain: -1, barCd: 0, ev: [],
 });
 
 // b 를 dt 초만큼 움직인다. input: {x, z, jump, dash}
 export function step(b, input, rd, now, dt) {
+  const L = layoutOf(rd);
   b.dashT -= dt; b.dashCd -= dt; b.frozen -= dt; b.giant -= dt; b.fast -= dt; b.barCd -= dt;
   if (b.swim) {                                    // 바다에 둥둥
     b.vx *= .96; b.vz *= .96; b.x += b.vx * dt; b.z += b.vz * dt;
@@ -40,24 +41,24 @@ export function step(b, input, rd, now, dt) {
   b.vy -= 25 * dt;
   b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
 
-  // 잠긴 뒤에는 반대쪽으로 건너갈 수 없다
-  if ((rd.phase === 'lock' || rd.phase === 'reveal') && b.y > -1 && b.side) {
-    const s = b.side === 'O' ? -1 : 1;
-    if (b.x * s < MID_X + .1 && b.x * s > -MID_X) { b.x = s * (MID_X + .1); if (b.vx * s < 0) b.vx = 0; }
+  // 잠긴 뒤에는 고른 섬에서 나갈 수 없다
+  if ((rd.phase === 'lock' || rd.phase === 'reveal') && b.y > -1 && b.side >= 0) {
+    const c = L.centers[b.side], dx = b.x - c.x, dz = b.z - c.z, d = Math.hypot(dx, dz), max = L.R - .3;
+    if (d > max) { b.x = c.x + dx / d * max; b.z = c.z + dz / d * max; const out = (b.vx * dx + b.vz * dz) / d; if (out > 0) { b.vx -= dx / d * out; b.vz -= dz / d * out; } }
   }
 
-  if (barOn(rd, now) && b.barCd <= 0 && b.y > -.6) for (const s of [-1, 1]) {
-    const dx = b.x - s * SIDE_X, dz = b.z, d = Math.hypot(dx, dz);
-    if (d < BAR_LEN + .4 && b.y < .75) {
-      const a = barAngle(rd, now, s), c = Math.cos(a), sn = Math.sin(a);
+  if (barOn(rd, now) && b.y > -.6) L.centers.forEach((o, k) => {
+    const dx = b.x - o.x, dz = b.z - o.z, d = Math.hypot(dx, dz);
+    if (b.barCd <= 0 && d < L.bar + .4 && b.y < .75) {
+      const a = barAngle(rd, now, k), c = Math.cos(a), sn = Math.sin(a);
       if (Math.abs(-dx * sn + dz * c) < RADIUS * .55 + .28) {
-        const dir = s * (d < .5 ? 1 : Math.sign(dx * c + dz * sn));
+        const dir = (k % 2 ? 1 : -1) * (d < .5 ? 1 : Math.sign(dx * c + dz * sn));
         const p = b.giant > 0 ? 4 : 7 + d;
         b.vx = -sn * dir * p + (dx / (d || 1)) * 2; b.vz = c * dir * p + (dz / (d || 1)) * 2; b.vy = 6; b.ground = false; b.barCd = .7; b.ev.push('bonk');
       }
     }
-    if (d < .95 && b.y < 2) { b.x = s * SIDE_X + (dx / (d || 1)) * .95; b.z = (dz / (d || 1)) * .95; }
-  }
+    if (d < .95 && b.y < 2) { b.x = o.x + (dx / (d || 1)) * .95; b.z = o.z + (dz / (d || 1)) * .95; }
+  });
   if (rd.gimmick === 'rain' && rd.phase === 'decide') {
     const i = Math.floor((now - rd.decideAt - 1500 - RAIN_FALL) / RAIN_GAP);
     if (i >= 0 && i > b.lastRain) {
@@ -70,23 +71,23 @@ export function step(b, input, rd, now, dt) {
   } else b.lastRain = -1;
 
   // 바닥
-  const g = tileAt(b.x, b.z);
+  const g = tileAt(L, b.x, b.z);
+  if (g < 0 && rd.phase === 'intro' && b.y < .1) return respawn(b, rd, now);   // 섬 모양이 바뀌면 다시 모인다
   const solid = solidAt(g, rd, now);
   if (solid && b.y <= 0 && b.y > -.7 && b.vy <= 0) {
     if (!b.ground) b.ev.push('land');
     b.y = 0; b.vy = 0; b.ground = true;
-    const z = TILES[g].zone;
-    if (rd.phase !== 'lock' && rd.phase !== 'reveal') b.side = z === 'M' ? null : z;
+    if (rd.phase !== 'lock' && rd.phase !== 'reveal') b.side = L.tiles[g].zone;
   } else if (b.y < -.02 || !solid) b.ground = false;
   if (b.y < SEA_Y - .3) { b.swim = true; b.swimAt = now; b.vy = 0; b.vx *= .4; b.vz *= .4; b.frozen = 0; b.ev.push('splash'); }
 }
 
 export function respawn(b, rd, now, side = b.side) {
-  const s = side === 'O' ? -SIDE_X : side === 'X' ? SIDE_X : 0;
-  let x = 0, z = 0;
-  for (let k = 0; k < 12; k++) {
-    x = s + (Math.random() - .5) * (s ? 7 : 2.4); z = (Math.random() - .5) * 6;
-    if (solidAt(tileAt(x, z), rd, now + 2500)) break;
+  const L = layoutOf(rd), c = L.centers[side] || { x: 0, z: 0 }, w = L.centers[side] ? L.R * 1.1 : 3;
+  let x = c.x, z = c.z;
+  for (let k = 0; k < 16; k++) {
+    x = c.x + (Math.random() - .5) * w; z = c.z + (Math.random() - .5) * w;
+    if (solidAt(tileAt(L, x, z), rd, now + 2500)) break;
   }
   Object.assign(b, { x, z, y: 9, vx: 0, vy: 0, vz: 0, swim: false, ground: false, frozen: 0, dashT: 0 }); b.ev.push('respawn');
 }

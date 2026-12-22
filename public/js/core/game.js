@@ -1,7 +1,7 @@
 // 게임 진행. 온라인 방(Durable Object)과 혼자 하기(브라우저)가 이 파일을 함께 쓴다.
-import { TILES, tileAt, fallTime, SIDE_X, SIDE_R, MID_X, BAR_LEN, barAngle, barOn, rngFrom, GIMMICKS } from './layout.js';
+import { layoutOf, tileAt, fallTime, barAngle, barOn, GIMMICKS } from './layout.js';
 import { newBody, step, respawn, flagsOf, F, RADIUS } from './physics.js';
-import { pickQuestions, PACK_BY_ID } from './questions.js';
+import { pickQuestions, UNIT_BY_ID } from './bank.js';
 
 export const KINDS = ['penguin', 'bear', 'rabbit', 'cat', 'chick', 'frog', 'puppy', 'dino'];
 export const KIND_NAMES = { penguin: '펭귄', bear: '곰', rabbit: '토끼', cat: '고양이', chick: '병아리', frog: '개구리', puppy: '강아지', dino: '공룡' };
@@ -10,14 +10,12 @@ export const randomName = (kind, rnd = Math.random) => `${ADJ[Math.floor(rnd() *
 export const HUES = 10, EMOTES = 6, MAX_PLAYERS = 45;
 const BAD = /시발|씨발|씨바|ㅅㅂ|ㅂㅅ|병신|개새|새끼|ㅈㄴ|존나|좆|지랄|닥쳐|꺼져|미친|fuck|shit|sex|섹스|보지|자지|느금|엠창|한남|한녀|장애인/i;
 
-export const DEFAULTS = { packs: ['safe', 'animal', 'word'], easy: true, count: 10, time: 13, mode: 'score', gimmick: true, bots: 0, custom: [] };
+export const DEFAULTS = { units: ['5-2-1', '5-2-2', '5-2-3', '5-2-4', '5-2-5', '5-2-6'], count: 10, time: 20, mode: 'score', gimmick: true, bots: 0 };
 export function cleanSettings(s = {}) {
   const pick = (v, list, d) => list.includes(v) ? v : d;
-  const custom = (Array.isArray(s.custom) ? s.custom : []).filter(q => Array.isArray(q) && typeof q[0] === 'string' && q[0].trim()).slice(0, 40)
-    .map(q => [q[0].slice(0, 90), q[1] ? 1 : 0, String(q[2] || '').slice(0, 90), 1]);
-  let packs = (Array.isArray(s.packs) ? s.packs : DEFAULTS.packs).filter(p => PACK_BY_ID[p] || (p === 'custom' && custom.length));
-  if (!packs.length) packs = [...DEFAULTS.packs];
-  return { packs, custom, easy: s.easy !== false, count: pick(s.count, [5, 10, 15, 20], 10), time: pick(s.time, [9, 13, 20], 13),
+  let units = [...new Set(Array.isArray(s.units) ? s.units : DEFAULTS.units)].filter(u => Object.hasOwn(UNIT_BY_ID, u));
+  if (!units.length) units = [...DEFAULTS.units];
+  return { units, count: pick(s.count, [5, 10, 15, 20], 10), time: pick(s.time, [12, 20, 30], 20),
     mode: pick(s.mode, ['score', 'survive'], 'score'), gimmick: s.gimmick !== false, bots: Math.max(0, Math.min(30, s.bots | 0)) };
 }
 export function cleanName(n, kind) {
@@ -46,10 +44,10 @@ export class GameRoom {
   }
   remove(id) { if (this.players.delete(id)) this.send(null, { t: 'leave', id }); }
   get humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
-  spawnPoint() { const s = Math.random() < .5 ? -1 : 1; return [s * (4.5 + Math.random() * 8), (Math.random() - .5) * 8]; }
+  spawnPoint() { const L = layoutOf(this.rd), c = L.centers[Math.floor(Math.random() * L.n)], a = Math.random() * 6.28, d = Math.random() * L.R * .7; return [c.x + Math.cos(a) * d, c.z + Math.sin(a) * d]; }
   makePlayer(o) {
     const [x, z] = this.spawnPoint();
-    const p = { id: this.nextId++, x, y: 0, z, r: 0, f: 0, score: 0, combo: 0, best: 0, correct: 0, ghost: false, streak: 0, side: x < 0 ? 'O' : 'X', ammo: 0, dirty: true, bot: false, ...o };
+    const p = { id: this.nextId++, x, y: 0, z, r: 0, f: 0, score: 0, combo: 0, best: 0, correct: 0, ghost: false, streak: 0, side: -1, ammo: 0, dirty: true, bot: false, ...o };
     this.players.set(p.id, p); return p;
   }
   pub(p) { return { id: p.id, name: p.name, kind: p.kind, hue: p.hue, x: p.x, y: p.y, z: p.z, r: p.r, f: p.f, score: p.score, combo: p.combo, ghost: p.ghost, bot: p.bot }; }
@@ -68,7 +66,7 @@ export class GameRoom {
       }
       c.pid = p.id;
     }
-    this.send(cid, { t: 'welcome', you: c.pid, host: c.host, now: this.now(), players: [...this.players.values()].map(p => this.pub(p)), settings: c.host ? this.settings : { ...this.settings, custom: [] }, rd: this.pubRd(), gifts: this.gifts, end: this.end });
+    this.send(cid, { t: 'welcome', you: c.pid, host: c.host, now: this.now(), players: [...this.players.values()].map(p => this.pub(p)), settings: this.settings, rd: this.pubRd(), gifts: this.gifts, end: this.end });
   }
 
   syncBots() {
@@ -94,7 +92,7 @@ export class GameRoom {
         const [x, y, z, r, f] = m.p; if (![x, y, z, r].every(Number.isFinite)) return;
         p.x = Math.max(-40, Math.min(40, x / 100)); p.y = Math.max(-5, Math.min(20, y / 100)); p.z = Math.max(-40, Math.min(40, z / 100)); p.r = r / 100; p.f = f & 127; p.dirty = true;
         if (p.y > -.3 && p.y < .3 && (rd.phase === 'decide' || rd.phase === 'lobby' || (rd.phase === 'lock' && !rd.judged))) {
-          const g = tileAt(p.x, p.z); if (g >= 0) p.side = TILES[g].zone === 'M' ? null : TILES[g].zone;
+          const L = layoutOf(rd), g = tileAt(L, p.x, p.z); if (g >= 0) p.side = L.tiles[g].zone;
         }
         return;
       }
@@ -166,20 +164,21 @@ export class GameRoom {
     const now = this.now();
     if (++this.qi >= this.qs.length) return this.finish();
     const decideAt = now + INTRO, lockAt = decideAt + this.settings.time * 1000;
-    this.rd = { phase: 'intro', n: this.qi + 1, total: this.qs.length, gimmick: this.gims[this.qi], seed: Math.floor(Math.random() * 1e6), at: now, decideAt, lockAt, revealAt: lockAt + LOCK, nextAt: lockAt + LOCK + REVEAL, mode: this.settings.mode };
-    for (const p of this.players.values()) { p.ammo = 0; if (p.bot) { p.body.giant = p.body.fast = 0; if (p.body.swim) respawn(p.body, this.rd, now); p.ai.choice = null; p.ai.think = decideAt + Math.random() * 1500; } }
+    const n2 = this.qs[this.qi].c.length; if (n2 !== layoutOf(this.rd).n) for (const p of this.players.values()) p.side = -1;   // 섬이 바뀌면 고른 것도 지운다
+    this.rd = { phase: 'intro', n2, n: this.qi + 1, total: this.qs.length, gimmick: this.gims[this.qi], seed: Math.floor(Math.random() * 1e6), at: now, decideAt, lockAt, revealAt: lockAt + LOCK, nextAt: lockAt + LOCK + REVEAL, mode: this.settings.mode };
+    for (const p of this.players.values()) { p.ammo = 0; if (p.bot) { p.body.giant = p.body.fast = 0; if (p.body.swim) respawn(p.body, this.rd, now); p.ai.choice = null; p.ai.sure = false; p.ai.think = decideAt + Math.random() * 1500; } }
     this.gifts = []; this.sendRd();
   }
   pubRd() {
     const { judged, giftAt, ...r } = this.rd, q = this.qs[this.qi];
-    if (q && (r.phase === 'decide' || r.phase === 'lock' || r.phase === 'reveal')) { r.q = q[0]; r.pack = q[3]; }
-    if (r.phase === 'reveal') { r.answer = q[1]; r.why = q[2]; r.res = this.res; r.count = this.count; }
+    if (q && (r.phase === 'decide' || r.phase === 'lock' || r.phase === 'reveal')) { r.q = q.q; r.c = q.c; r.unit = q.unit; }
+    if (r.phase === 'reveal') { r.answer = q.a; r.why = q.why; r.res = this.res; r.count = this.count; }
     return r;
   }
   sendRd() { this.send(null, { t: 'rd', rd: this.pubRd(), now: this.now() }); }
 
   judge() {
-    const rd = this.rd, ans = this.qs[this.qi][1] ? 'O' : 'X', ps = [...this.players.values()].filter(p => !p.gone);
+    const rd = this.rd, q = this.qs[this.qi], ans = q.a, ps = [...this.players.values()].filter(p => !p.gone);
     rd.judged = true;
     const right = ps.filter(p => p.side === ans), rare = ps.length >= 4 && right.length / ps.length <= .34;
     const aliveBefore = ps.filter(p => !p.ghost), saveAll = this.settings.mode === 'survive' && aliveBefore.length && !aliveBefore.some(p => p.side === ans);
@@ -192,18 +191,18 @@ export class GameRoom {
         if (p.ghost) { p.streak = ok ? p.streak + 1 : 0; if (p.streak >= 2) { p.ghost = false; p.streak = 0; back = 1; } }
         else if (!ok && !saveAll) { p.ghost = true; p.streak = 0; }
       }
-      this.res[p.id] = [p.side || '', d, p.score, p.combo, p.ghost ? 1 : 0, back];
+      this.res[p.id] = [p.side, d, p.score, p.combo, p.ghost ? 1 : 0, back];
     }
-    this.count = { O: ps.filter(p => p.side === 'O').length, X: ps.filter(p => p.side === 'X').length, ok: right.length, n: ps.length, rare: rare && right.length > 0, saveAll };
+    this.count = { by: q.c.map((_, i) => ps.filter(p => p.side === i).length), ok: right.length, n: ps.length, rare: rare && right.length > 0, saveAll };
     const hum = ps.filter(p => !p.bot);
-    this.hist.push({ q: this.qs[this.qi][0], a: this.qs[this.qi][1], e: this.qs[this.qi][2], ok: hum.filter(p => p.side === ans).length, n: hum.length, okAll: right.length, nAll: ps.length });
+    this.hist.push({ q: q.q, c: q.c, a: q.a, why: q.why, unit: q.unit, code: q.code, by: q.c.map((_, i) => hum.filter(p => p.side === i).length), ok: hum.filter(p => p.side === ans).length, n: hum.length, okAll: right.length, nAll: ps.length });
   }
   finish() {
     const ps = [...this.players.values()].filter(p => !p.gone || p.score > 0);
     const sv = this.settings.mode === 'survive';
     ps.sort((a, b) => (sv ? (a.ghost - b.ghost) : 0) || b.score - a.score || b.best - a.best);
     const h = this.hist, ok = h.reduce((s, x) => s + x.ok, 0), n = h.reduce((s, x) => s + x.n, 0);
-    this.end = { rank: ps.map(p => ({ id: p.id, name: p.name, kind: p.kind, hue: p.hue, score: p.score, correct: p.correct, best: p.best, ghost: p.ghost, bot: p.bot })), total: h.length, acc: n ? Math.round(ok / n * 100) : null, hist: h, mode: this.settings.mode, packs: this.settings.packs };
+    this.end = { rank: ps.map(p => ({ id: p.id, name: p.name, kind: p.kind, hue: p.hue, score: p.score, correct: p.correct, best: p.best, ghost: p.ghost, bot: p.bot })), total: h.length, acc: n ? Math.round(ok / n * 100) : null, hist: h, mode: this.settings.mode, units: this.settings.units };
     this.rd = { phase: 'end', at: this.now() }; this.gifts = [];
     this.send(null, { t: 'end', end: this.end }); this.sendRd();
   }
@@ -216,7 +215,7 @@ export class GameRoom {
       if (now >= rd.lockAt) { rd.phase = 'lock'; this.gifts = []; this.sendRd(); }
     } else if (rd.phase === 'lock') {
       if (!rd.judged && now >= rd.lockAt + GRACE) this.judge();
-      if (now >= rd.revealAt) { rd.phase = 'reveal'; rd.answer = this.qs[this.qi][1]; this.sendRd(); }
+      if (now >= rd.revealAt) { rd.phase = 'reveal'; rd.answer = this.qs[this.qi].a; this.sendRd(); }
     } else if (rd.phase === 'reveal' && !rd.hold && now >= rd.nextAt) this.nextQ();
 
     this.moveBots(now, dt);
@@ -231,41 +230,42 @@ export class GameRoom {
     if (l.length) this.send(null, { t: 'p', s: now, l });
   }
   dropGifts() {
-    const n = Math.max(2, Math.min(7, Math.round(this.players.size / 5)));
-    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, d = 1.6 + Math.random() * 5, s = i % 2 ? 1 : -1; this.gifts.push({ i: this.rd.n * 100 + i, x: s * SIDE_X + Math.cos(a) * d, z: Math.sin(a) * d }); }
+    const L = layoutOf(this.rd), n = Math.max(L.n, Math.min(8, Math.round(this.players.size / 5)));
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, d = 1.6 + Math.random() * (L.R - 2.9), c = L.centers[i % L.n]; this.gifts.push({ i: this.rd.n * 100 + i, x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d }); }
     this.send(null, { t: 'gifts', l: this.gifts });
   }
 
   // ---- 로봇 친구
   moveBots(now, dt) {
     const rd = this.rd, bots = [...this.players.values()].filter(p => p.bot); if (!bots.length || rd.phase === 'end') return;
-    const all = [...this.players.values()];
+    const all = [...this.players.values()], L = layoutOf(rd), any = () => Math.floor(Math.random() * L.n);
     for (const p of bots) {
       const b = p.body, ai = p.ai, inp = ai.input; inp.jump = inp.dash = false;
-      const spot = s => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * 5.8; ai.tx = s * SIDE_X + Math.cos(a) * d; ai.tz = Math.sin(a) * d; };
+      const spot = k => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * (L.R - 2), c = L.centers[k]; ai.to = k; ai.tx = c.x + Math.cos(a) * d; ai.tz = c.z + Math.sin(a) * d; };
       if (now > ai.think) {
         if (rd.phase === 'decide') {
-          const left = (rd.lockAt - now) / 1000, ans = this.qs[this.qi][1] ? -1 : 1;
-          if (!ai.choice) ai.choice = Math.random() < .5 ? -1 : 1;                  // 처음엔 아무 데나
-          else if (!ai.sure) { ai.choice = Math.random() < ai.skill ? ans : -ans; ai.sure = Math.random() < .8; }
+          const left = (rd.lockAt - now) / 1000, ans = this.qs[this.qi].a;
+          if (ai.choice === null) ai.choice = any();                  // 처음엔 아무 데나
+          else if (!ai.sure) { ai.choice = Math.random() < ai.skill ? ans : (ans + 1 + Math.floor(Math.random() * (L.n - 1))) % L.n; ai.sure = Math.random() < .8; }
           spot(ai.choice); ai.think = now + (left < 4 ? 900 : 1200) + Math.random() * 2200;
-        } else if (rd.phase === 'lobby' || rd.phase === 'intro') { ai.sure = false; spot(Math.random() < .5 ? -1 : 1); ai.think = now + 1800 + Math.random() * 4000; if (Math.random() < .1) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); }
+        } else if (rd.phase === 'lobby' || rd.phase === 'intro') { ai.sure = false; spot(any()); ai.think = now + 1800 + Math.random() * 4000; if (Math.random() < .1) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); }
         else if (rd.phase === 'reveal') { ai.think = now + 700 + Math.random() * 900; if (b.ground) { inp.jump = true; b.r = Math.random() * 6.28; if (Math.random() < .12) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); } }
       }
       let tx = ai.tx, tz = ai.tz;
       if (rd.phase === 'lock' || rd.phase === 'reveal') { tx = b.x; tz = b.z; }
-      const near = !b.swim && Math.sign(b.x) !== Math.sign(tx) || Math.abs(b.x) < MID_X + .6;
-      if (near && Math.abs(b.z) > 3 && Math.sign(b.x) !== Math.sign(tx)) { tx = Math.sign(b.x) * 3.6; tz = Math.sign(b.z) * 2.2; } else if (near) tz = Math.max(-2.8, Math.min(2.8, tz));
+      // 다른 섬으로 갈 때는 가운데를 거친다
+      const here = tileAt(L, b.x, b.z), zone = here < 0 ? b.side : L.tiles[here].zone;
+      if (!b.swim && ai.to !== undefined && zone >= 0 && zone !== ai.to && rd.phase !== 'lock' && rd.phase !== 'reveal') { tx = 0; tz = 0; }
       let dx = tx - b.x, dz = tz - b.z; const d = Math.hypot(dx, dz);
       if (d < .5) { inp.x = inp.z = 0; } else { inp.x = dx / d * .92; inp.z = dz / d * .92; }
       if (b.ground) {
-        const k = rd.gimmick === 'ice' ? .75 : .3, nx = b.x + b.vx * k, nz = b.z + b.vz * k, g = tileAt(nx, nz);
+        const k = rd.gimmick === 'ice' ? .75 : .3, nx = b.x + b.vx * k, nz = b.z + b.vz * k, g = tileAt(L, nx, nz);
         if (rd.phase !== 'lock' && rd.phase !== 'reveal' && (g < 0 || fallTime(g, rd) < now + 200)) {
-          const g2 = tileAt(b.x + b.vx * .62, b.z + b.vz * .62);
+          const g2 = tileAt(L, b.x + b.vx * .62, b.z + b.vz * .62);
           if (g2 >= 0 && fallTime(g2, rd) > now + 500 && d > 1.5) inp.jump = true;
-          else { const s = Math.sign(b.x) || 1; inp.x = s * SIDE_X - b.x; inp.z = -b.z; if (Math.random() < .2) ai.think = now; }
+          else { const c = L.centers[zone] || { x: 0, z: 0 }; inp.x = c.x - b.x; inp.z = c.z - b.z; if (Math.random() < .2) ai.think = now; }
         }
-        if (barOn(rd, now)) { const s = Math.sign(b.x) || 1, a = barAngle(rd, now + 170, s), ex = b.x - s * SIDE_X; if (Math.hypot(ex, b.z) < BAR_LEN + .5 && Math.abs(-ex * Math.sin(a) + b.z * Math.cos(a)) < 1.15 && Math.random() < ai.skill * .75) inp.jump = true; }
+        if (barOn(rd, now) && zone >= 0) { const c = L.centers[zone], a = barAngle(rd, now + 170, zone), ex = b.x - c.x, ez = b.z - c.z; if (Math.hypot(ex, ez) < L.bar + .5 && Math.abs(-ex * Math.sin(a) + ez * Math.cos(a)) < 1.15 && Math.random() < ai.skill * .75) inp.jump = true; }
         if (rd.phase === 'decide' || rd.phase === 'lobby') for (const o of all) if (o !== p && b.dashCd <= 0 && Math.hypot(o.x - b.x, o.z - b.z) < 2 && Math.random() < .012) { b.r = Math.atan2(o.x - b.x, o.z - b.z); inp.x = inp.z = 0; inp.dash = true; }
       }
       let left = dt; while (left > .001) { const h = Math.min(.034, left); step(b, inp, rd, now - (left - h) * 1000, h); inp.jump = inp.dash = false; left -= h; }
