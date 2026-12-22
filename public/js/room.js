@@ -8,6 +8,7 @@ import { SoloNet, RoomNet } from './net.js';
 import { UNIT_BY_ID } from './core/bank.js';
 import { GIMMICKS } from './core/layout.js';
 import { hardOnes, typesOf } from './core/report.js';
+import { share, sheet } from './first.js';
 import { $, toast, qrSvg, copy, HOME } from './util.js';
 export { toast };
 
@@ -20,7 +21,7 @@ const view = v => { body.dataset.room = v; };          // lobby, play, end
 
 const ui = {
   welcome(m) { mine = m.ans; if (m.rd.phase === 'end') this.result(m.end); this.count(); if (m.rd.phase === 'think') this.ask(m.rd); if (m.rd.phase === 'decide' || m.rd.phase === 'lock') { play.stage.pads.setChoices(m.rd.c); this.ask(m.rd); } },
-  count() { const n = [...play.people.values()].filter(p => !p.bot).length, b = play.people.size - n; html($('#inCount'), role === 'demo' ? `로봇 친구 ${b}명이 놀고 있어요` : n ? `${n}명이 들어왔어요` : '들어오기를 기다리고 있어요'); },
+  count() { const n = [...play.people.values()].filter(p => !p.bot).length, b = play.people.size - n; html($('#inCount'), role === 'demo' ? `로봇 친구 ${b}명이 놀고 있어요` : n ? `${n}명이 들어왔어요` : '학생이 들어오면 말랑이가 나타나요'); },
   ask(rd) { html($('#qText'), mathHTML(rd.q)); html($('#qNo'), `${rd.n} / ${rd.total} <em>${UNIT_BY_ID[rd.unit].name}</em>`); $('#choices').innerHTML = rd.c.map((c, i) => `<li style="--c:${CHOICE[i]}" class="${i === 1 ? 'dk' : ''}${i === mine ? ' mine' : ''}">${rd.phase === 'think' && player() ? `<button data-i="${i}" aria-pressed="${i === mine}">${mathHTML(c)}</button>` : mathHTML(c)}</li>`).join(''); $('#choices').className = 'n' + rd.c.length; $('#why').hidden = true; this.s = null;
     $('#ask').hidden = !rd.thinkAt || rd.phase === 'reveal'; $('#ask').textContent = rd.phase === 'think' ? (player() ? '먼저 혼자 답을 골라요' : '각자 기기에서 답을 골라요') : player() && mine < 0 ? '정답이라고 생각하는 섬으로 뛰어요!' : '이제 섬으로 뛰어요!'; },
   pick(i) { const rd = play.rd; if (rd.phase !== 'think' || !player() || i >= rd.c.length) return; mine = i; Sound.play('tap'); play.net.send({ t: 'ans', i }); [...$('#choices').children].forEach((e, k) => { e.classList.toggle('mine', k === i); e.firstElementChild?.setAttribute('aria-pressed', k === i); }); $('#ask').textContent = '골랐어요! 시간 안에는 바꿀 수 있어요'; },
@@ -61,14 +62,16 @@ async function boot() {
   $('#snd').onclick = () => { Sound.unlock(); $('#snd').textContent = Sound.toggle() ? '소리 끄기' : '소리 켜기'; }; $('#snd').textContent = Sound.on ? '소리 끄기' : '소리 켜기';
   $('#exit').onclick = () => player() || play.rd.phase === 'lobby' ? shut() : play.net.send({ t: 'lobby' }); $('#toHome').onclick = shut; $('#choices').onclick = e => { const b = e.target.closest('button'); if (b) ui.pick(+b.dataset.i); };
   $('#other').onclick = () => location.hash = 'quiz'; $('#toReport').onclick = () => location.hash = 'our-' + info.cls.id; $('#retry').onclick = () => { const l = hardOnes(play.end.hist, 20), types = typesOf(l); go({ types, count: types.length > 5 ? 10 : 5 }); };
-  $('#start').onclick = $('#again').onclick = () => { Sound.unlock(); play.net.send({ t: 'start' }); }; $('#hold').onclick = () => play.net.send({ t: 'hold' }); $('#next').onclick = () => play.net.send({ t: 'next' });
-  $('#copy').onclick = () => copy(info.url, '들어오는 주소를 복사했어요');
+  $('#start').onclick = $('#again').onclick = () => { Sound.unlock(); if (role === 'host' && !play.people.size) return empty(); play.net.send({ t: 'start' }); }; $('#hold').onclick = () => play.net.send({ t: 'hold' }); $('#next').onclick = () => play.net.send({ t: 'next' });
+  $('#invite').onclick = () => share(info.cls ? `${info.cls.name}, 풀랑말랑 방이 열렸어요! 지금 들어와요` : '풀랑말랑 방이 열렸어요! 지금 같이 해요', info.url); $('#copy').onclick = () => copy(info.url, '들어오는 주소를 복사했어요');
   await document.fonts.load('40px Jalnan', '정답 12').catch(() => {}); stage.av.redraw();
   let last = performance.now(); const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000); last = t; if (!running) return; const v = body.dataset.room; if (v === 'end') stage.frame(dt, Date.now(), { rd: party, view: 'party', leader: play.leader }); else play.frame(dt, player() ? 'me' : v === 'lobby' ? 'lobby' : 'tv'); }; requestAnimationFrame(loop); window.__t = { stage, play, ui };
 }
 function begin(r, back) { Sound.unlock(); play.close(); party = null; info = null; body.classList.remove('live'); role = r; leave = back; running = true; body.dataset.role = r; body.dataset.phase = 'lobby'; stage.cut = true; input.on = r === 'student' || r === 'solo'; $('#score').textContent = r === 'student' || r === 'solo' ? '0점' : ''; ui.item(null, 0); $('#qText').innerHTML = ''; view('lobby'); }
 export function exit() { if (!leave) return; running = false; info = null; body.classList.remove('live'); input.on = false; play.close(); const f = leave; leave = null; f?.(); }
 const shut = () => { if (role === 'host') { play.net.send({ t: 'close' }); sessionStorage.removeItem('malang.room'); setTimeout(exit, 120); } else exit(); };      // 선생님이 나가면 방도 닫는다
+// 아무도 없는 방에서 시작하기를 눌렀을 때
+function empty() { sheet('<h2>아직 아무도 들어오지 않았어요</h2><p>큰 화면에는 학생들의 말랑이만 나와요. 학생이 QR이나 코드로 들어온 뒤에 시작해 주세요.</p><p>직접 뛰어 보고 싶으시면 이 방을 닫고 혼자 해 볼 수 있어요.</p><div class="row"><button class="btn s" data-x>학생 기다리기</button><button class="btn w s" id="goSolo">혼자 해 보기</button></div>'); $('#goSolo').onclick = () => { $('#dlg').close(); shut(); setTimeout(() => $('#try').click(), 250); }; }
 // 선생님이 방을 열어 둔 채 다른 화면(퀴즈 고르기, 리포트)을 본다
 export const open = () => role === 'host' && !!leave;
 export function pause() { if (!open()) return exit(); running = false; Sound.setMood('off'); body.classList.add('live'); }
@@ -79,7 +82,7 @@ const state = s => { if (s === 'closed') { toast('선생님이 방을 닫았어�
 // 선생님이 방을 연다. room 이 없으면(서버가 없는 둘러보기) 로봇들로 보여 준다
 export async function host(room, settings, back) {
   await boot(); begin(room ? 'host' : 'demo', back); info = { url: HOME + (room ? room.cls ? '#ban-' + room.cls.code : '#join-' + room.code : ''), cls: room?.cls, settings }; if (room) sessionStorage.setItem('malang.room', JSON.stringify({ ...room, settings }));
-  $('#codeName').textContent = room?.cls ? `${room.cls.name} 코드` : '방 코드'; $('#code').textContent = room ? room.cls?.code || room.code : '둘러보기'; $('#roomNote').textContent = !room ? '지금은 화면을 둘러보는 시험판이에요. 학생은 아직 못 들어오고 로봇 친구들이 대신 뛰어요' : room.cls ? '우리 반 코드는 늘 같아요. 반에 등록한 학생이 들어와요' : '카메라로 QR을 찍거나, 이 사이트에서 코드를 넣어요';
+  $('#codeName').textContent = room?.cls ? `${room.cls.name} 코드` : '방 코드'; $('#invite').hidden = !room; $('#code').textContent = room ? room.cls?.code || room.code : '둘러보기'; $('#roomNote').textContent = !room ? '지금은 화면을 둘러보는 시험판이에요. 학생은 아직 못 들어오고 로봇 친구들이 대신 뛰어요' : room.cls ? '우리 반 코드는 늘 같아요. 반에 등록한 학생이 들어와요' : '카메라로 QR을 찍거나, 이 사이트에서 코드를 넣어요';
   $('#qr').innerHTML = room ? qrSvg(info.url, '방에 들어오는 QR 코드') : '<img src="img/star.webp" alt="">';
   play.open(room ? new RoomNet(room.code, { key: room.key }, m => play.on(m), state) : new SoloNet({ ...settings, bots: Math.max(settings.bots, 15) }, m => play.on(m))); if (!room) play.net.send({ t: 'join', host: true });
 }

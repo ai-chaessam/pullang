@@ -2,6 +2,7 @@
 import { UNITS, UNIT_BY_ID, build } from './core/bank.js';
 import { KINDS, KIND_NAMES, BEST_HUE as BEST } from './core/game.js';
 import { $, $$, store, math, api, toast } from './util.js';
+import { visit } from './first.js';
 import { semName } from './core/report.js';
 const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
 const MAPS = [
@@ -23,7 +24,7 @@ function page(p) { document.body.dataset.page = p; $$('header a[data-p]').forEac
 function route() {
   const h = location.hash.slice(1), m = h.match(/^join-(\d{5})$/), b = h.match(/^ban-(\d{6})$/), k = h.match(/^me-([\w-]{8,40})$/), o = h.match(/^our(-.*)?$/); const p = m ? 'join' : b || k ? 'ban' : o ? 'our' : PAGES.includes(h) ? h : 'home';
   if (document.body.dataset.page === 'room') { if (R?.open()) R.pause(); else if (R) { R.exit(); return; } }
-  $('#dlg').close(); if (m) $('#codeIn').value = m[1]; page(p); scrollTo(0, 0); if (p === 'maps') { bar(); classes(); } if (p === 'join') { $('#joinF .look').append($('#looks')); $('#looks').hidden = false; (m ? $('#nameIn') : $('#codeIn')).focus({ preventScroll: true }); }
+  $('#dlg').close(); if (m) $('#codeIn').value = m[1]; page(p); if (p === 'home') visit(); scrollTo(0, 0); if (p === 'maps') { bar(); classes(); } if (p === 'join') { $('#joinF .look').append($('#looks')); $('#looks').hidden = false; (m ? $('#nameIn') : $('#codeIn')).focus({ preventScroll: true }); }
   if (p === 'ban') { $('#p-ban .look').append($('#looks')); $('#looks').hidden = true; $('#banGo').hidden = true; ban().then(x => b ? x.show(ctx, b[1]) : x.byKey(ctx, k[1])); }
   if (o) our().then(x => x.show(ctx, o[1] || ''));
 }

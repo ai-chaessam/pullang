@@ -18,4 +18,5 @@
 - 구글 로그인 번호는 `wrangler.jsonc` 의 `GOOGLE_CLIENT_ID` 에 적는다(비밀이 아님). 비어 있으면 예시 반만 보인다.
 - 새로고침식 폴링은 쓰지 않는다. 방은 웹소켓 하나로 움직인다.
 - 주소는 pullang.chaessam.com, 저장소와 워커 이름은 `pullang`. main 에 올리면 Workers Builds 가 저절로 배포한다.
+- 처음 화면 기본 기능은 `public/js/first.js`. 파일을 바꿔 올릴 때는 `public/sw.js` 의 `CACHE` 숫자를 올린다.
 - 확인: `npm test`, `npx wrangler dev`

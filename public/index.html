@@ -7,14 +7,27 @@
 <meta name="description" content="퀴즈와 맵을 고르고 QR만 띄우면 반 전체가 말랑이가 되어 문제를 풀어요.">
 <meta name="theme-color" content="#ef3f36">
 <meta name="robots" content="noindex">
-<link rel="icon" href="img/star.webp">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-180.png">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="apple-mobile-web-app-title" content="풀랑말랑">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="풀랑말랑">
+<meta property="og:title" content="풀랑말랑: 떨어질랑 말랑, 맞히면 살아요!">
+<meta property="og:description" content="말랑이가 되어 함께 푸는 3D 퀴즈예요. 선생님이 QR만 띄우면 바로 시작해요.">
+<meta property="og:url" content="https://pullang.chaessam.com/">
+<meta property="og:image" content="https://pullang.chaessam.com/icons/og.jpg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="무너지는 젤리 섬 위에서 버티는 말랑이들">
+<meta name="twitter:card" content="summary_large_image">
 <link rel="preload" href="fonts/jalnan.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
 <link rel="stylesheet" href="css/game.css">
 </head>
 <body data-page="home">
 <header>
-  <a class="logo" href="#home">풀랑말랑</a>
+  <div class="brand"><a class="logo" href="#home">풀랑말랑</a><small id="visits"></small></div>
   <nav><a href="#quiz" data-p="quiz">퀴즈 고르기</a><a href="#maps" data-p="maps">맵 고르기</a><a href="#our" data-p="our">우리 반</a></nav>
   <a class="btn s y" href="#join" data-p="join">코드로 들어가기</a>
 </header>
@@ -25,6 +38,7 @@
     <img src="img/floor.webp" width="1664" height="936" alt="거대한 뽑기 기계 안에서 노란 젤리 섬이 무너지고, 말랑이들이 볼풀로 떨어지는 모습">
   </section>
   <section class="wrap"><h2>오늘 배운 곳에서 골라요</h2><div class="sems"><button data-go="5-1"><b>5학년 1학기</b>수학 6개 단원</button><button data-go="5-2"><b>5학년 2학기</b>수학 6개 단원</button><button data-go="6-1"><b>6학년 1학기</b>수학 6개 단원</button><button data-go="6-2"><b>6학년 2학기</b>수학 6개 단원</button></div><p class="hint">다른 학년과 과목은 차례로 채우고 있어요.</p></section>
+  <section class="spread"><div class="wrap"><h2>옆 반에도 알려 주세요</h2><div class="row"><button class="btn" id="tell">이 게임 알려 주기</button><button class="btn w" id="homeQr">주소 QR 보기</button><button class="btn w" id="install">앱 설치하기</button></div></div></section>
   <section class="report"><div class="wrap"><div><h2>놀고 나면 리포트가 남아요</h2><p>움직이기 전에 각자 답을 먼저 골라요. 친구를 따라가도 리포트에는 혼자 고른 답이 남아서, 누가 무엇을 어려워하는지 알 수 있어요.</p><div class="row"><a class="btn y" href="#our">우리 반 만들기</a><a class="btn w" href="#our-demo">예시 반 둘러보기</a></div></div></div></section>
   <section class="friends"><div class="wrap"><h2>어떤 말랑이가 될까요?</h2><p>별이 든 젤리부터 쭉 늘어나는 치즈까지, 들어올 때 마음에 드는 말랑이를 골라요.</p></div><img src="img/friends.webp" width="1672" height="690" loading="lazy" alt="별젤리, 꽃젤리, 물고기젤리, 찹쌀떡, 반짝이, 치즈, 푸딩, 슬라임 말랑이"></section>
   <footer><a href="https://chaessam.com">채쌤 스튜디오로 가기 →</a><a class="pv" href="privacy.html">개인정보처리방침</a><small>제목 글꼴은 (주)여기어때컴퍼니가 제공한 여기어때 잘난체예요.</small></footer>
@@ -64,7 +78,7 @@
 
 <section id="room">
   <canvas id="gl" aria-label="뽑기 기계 안의 말랑이들"></canvas>
-  <div id="lobby" class="panel"><div id="qr"></div><div><p id="codeName">방 코드</p><strong id="code"></strong><p id="roomNote"></p><p id="inCount" role="status"></p><button id="start" class="btn l">시작하기</button><button id="copy" class="txt">주소 복사하기</button></div></div>
+  <div id="lobby" class="panel"><div id="qr"></div><div><p id="codeName">방 코드</p><strong id="code"></strong><p id="roomNote"></p><p id="inCount" role="status"></p><button id="start" class="btn l">시작하기</button><button id="invite" class="btn w s">지금 같이 하기</button><button id="copy" class="txt">주소 복사하기</button></div></div>
   <p id="wait">선생님이 시작하면 출발해요. 먼저 몸을 풀어 보세요!</p>
   <div id="card"><div class="top"><span id="qNo"></span><span id="score"></span></div><div class="track"><i id="bar"></i></div><p id="ask" role="status"></p><p id="qText"></p><ol id="choices"></ol><p id="why" hidden></p></div>
   <div id="big" aria-live="polite"></div>
