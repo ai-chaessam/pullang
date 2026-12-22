@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>와르르 OX</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="description" content="틀리면 바닥이 와르르! 반 전체가 한 섬에서 함께 뛰는 3D OX 퀴즈입니다. 가입 없이 방 번호만 넣으면 됩니다.">
+<meta name="theme-color" content="#3aa7f2">
+<meta property="og:type" content="website">
+<meta property="og:title" content="와르르 OX">
+<meta property="og:description" content="틀리면 바닥이 와르르! 반 전체가 함께 뛰는 3D OX 퀴즈">
+<meta property="og:image" content="https://newgame.chaessam.com/img/og.jpg">
+<meta property="og:image:width" content="1200"><meta property="og:image:height" content="630">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="img/icon-192.png"><link rel="apple-touch-icon" href="img/icon-180.png">
+<link rel="preload" href="fonts/pretendard-bold.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body data-screen="load">
+<canvas id="gl" aria-label="하늘색 바다 위의 OX 섬"></canvas>
+<div id="load"><b class="logo sm"><span>와르르</span><i class="o"></i><i class="x"></i></b><p>섬을 띄우고 있어요</p></div>
+
+<!-- 처음 화면 -->
+<main id="home" class="screen">
+  <h1 class="logo" aria-label="와르르 OX"><span>와르르</span><i class="o"></i><i class="x"></i></h1>
+  <p class="visits" id="visits" hidden></p>
+  <p class="lead">틀리면 바닥이 와르르!<br>반 전체가 함께 뛰는 OX 퀴즈</p>
+  <div class="go">
+    <button class="btn y big" id="hHost">방 만들기<small>선생님 · 큰 화면</small></button>
+    <button class="btn b big" id="hJoin">방 들어가기<small>학생 · 태블릿이나 휴대 전화</small></button>
+    <button class="btn w" id="hSolo">혼자 해 보기</button>
+  </div>
+  <div class="mini">
+    <button id="hInvite"><svg><use href="#i-share"/></svg>친구 초대하기</button>
+    <button id="hQr"><svg><use href="#i-qr"/></svg>QR 코드 보기</button>
+    <button id="hInstall"><svg><use href="#i-down"/></svg>앱 설치하기</button>
+  </div>
+  <footer><a href="https://chaessam.com">채쌤 스튜디오로 가기 →</a><a class="tiny" href="privacy.html">개인정보처리방침</a></footer>
+</main>
+
+<!-- 캐릭터 고르기 -->
+<section id="pick" class="screen">
+  <button class="round back" data-home aria-label="처음으로 가기"><svg><use href="#i-back"/></svg></button>
+  <div class="sheet">
+    <div class="row name"><label for="nm">이름</label><input id="nm" maxlength="10" autocomplete="off" enterkeyhint="done"><button class="btn w s" id="nmRnd">바꾸기</button></div>
+    <div class="kinds" id="kinds" role="radiogroup" aria-label="동물"></div>
+    <div class="hues" id="hues" role="radiogroup" aria-label="색"></div>
+    <div class="row end"><button class="btn w" id="pkSet">문제 고르기</button><button class="btn y big" id="pkGo">시작하기</button></div>
+  </div>
+</section>
+
+<!-- 놀이 화면 -->
+<section id="play" class="screen">
+  <div id="card"><div class="meta"><span id="qNo"></span><span id="qPack"></span></div><p id="qText"></p><p id="qWhy"></p><div class="time"><i id="qBar"></i></div></div>
+  <div id="count"><span class="o" id="cO">0</span><span class="x" id="cX">0</span></div>
+  <div id="mine"><b id="mScore">0</b><span id="mRank"></span><span id="mCombo"></span></div>
+  <div id="tools">
+    <button class="round" id="tSound" aria-label="소리 켜고 끄기"><svg><use href="#i-sound"/></svg></button>
+    <button class="round" id="tFull" aria-label="화면 크게 보기"><svg><use href="#i-full"/></svg></button>
+    <button class="round" id="tExit" aria-label="나가기"><svg><use href="#i-close"/></svg></button>
+  </div>
+  <div id="big" aria-live="polite"><b></b><span></span></div>
+  <div id="pop"></div>
+  <ol id="board"></ol>
+  <div id="ctrl">
+    <div id="stick"><div class="base"><div class="nub"></div></div></div>
+    <div class="emo" id="emo"></div>
+    <button id="bBall" class="act"><svg><use href="#i-ball"/></svg><em id="ammo">3</em></button>
+    <button id="bDash" class="act"><svg><use href="#i-dash"/></svg><em>밀치기</em></button>
+    <button id="bJump" class="act"><svg><use href="#i-jump"/></svg><em>점프</em></button>
+  </div>
+  <p id="wait"></p>
+  <div id="hostbar"><button class="btn w s" id="hbHold">잠깐 멈추기</button><button class="btn y s" id="hbNext">다음 문제로 가기</button></div>
+  <p id="keys">방향키로 움직여요 · 스페이스 점프 · J 밀치기</p>
+</section>
+
+<!-- 선생님 대기실 -->
+<aside id="lobby">
+  <div class="code"><small>방 번호</small><b id="lbCode"></b><div id="lbQr"></div><p id="lbUrl"></p><button class="btn w s" id="lbShare">방 링크 보내기</button></div>
+  <div class="who"><h2><span id="lbN">0명</span> 들어왔어요</h2><p class="hint">이름을 누르면 내보낼 수 있어요</p><ul id="lbList"></ul></div>
+  <div class="acts"><p id="lbSum"></p><button class="btn w" id="lbSet">문제 고르기</button><button class="btn y big" id="lbGo">시작하기</button></div>
+</aside>
+
+<!-- 결과 -->
+<aside id="result">
+  <div class="me" id="rMe"></div>
+  <div class="stat" id="rStat"></div>
+  <div class="hard" id="rHard"></div>
+  <ol id="rRank"></ol>
+  <div class="acts" id="rActs"><button class="btn y" id="rAgain">한 판 더 하기</button><button class="btn w" id="rSet">문제 바꾸기</button><button class="btn w" id="rPhoto">결과 사진 저장하기</button><button class="btn w" id="rNote">알림장 문구 복사하기</button></div>
+</aside>
+
+<dialog id="dJoin"><form method="dialog"><h2>방 번호를 넣어요</h2><input id="jCode" inputmode="numeric" maxlength="5" autocomplete="off" placeholder="12345" aria-label="방 번호 다섯 자리"><p class="err" id="jErr"></p><div class="row end"><button class="btn w" value="x" type="button" data-close>닫기</button><button class="btn b" id="jGo" type="submit">들어가기</button></div></form></dialog>
+
+<dialog id="dSet" class="wide">
+  <h2>어떤 문제로 놀까요?</h2>
+  <div class="scroll">
+    <div id="packs"></div>
+    <div id="editor" hidden>
+      <div class="edh"><h3>우리 반 문제</h3><p>올해 있었던 일을 문제로 내 보세요. 이 기기에만 저장돼요.</p></div>
+      <div id="edRows"></div>
+      <div class="row"><button class="btn w s" id="edAdd">문제 더하기</button><button class="btn w s" id="edShare">문제 링크 복사하기</button></div>
+    </div>
+    <div id="opts"></div>
+  </div>
+  <div class="row end"><button class="btn w" data-close>닫기</button><button class="btn y" id="setOk">이대로 하기</button></div>
+</dialog>
+
+<dialog id="dInvite"><h2>친구 초대하기</h2><button class="btn y wide" id="ivTell">이 게임 알려 주기<small>게임 주소만 보내요</small></button><button class="btn b wide" id="ivRoom">지금 같이 하기<small>방을 만들고 링크를 보내요</small></button><div class="row end"><button class="btn w" data-close>닫기</button></div></dialog>
+<dialog id="dQr"><h2>QR 코드로 열기</h2><div id="qrBox"></div><p id="qrUrl"></p><div class="row end"><button class="btn w" data-close>닫기</button><button class="btn y" id="qrCopy">주소 복사하기</button></div></dialog>
+<dialog id="dInstall"><h2>앱으로 설치하기</h2><ol id="insHow"></ol><div class="row end"><button class="btn y" data-close>확인하기</button></div></dialog>
+<dialog id="dAsk"><h2 id="askT"></h2><p id="askP"></p><div class="row end"><button class="btn w" id="askNo"></button><button class="btn y" id="askYes"></button></div></dialog>
+<div id="toast" role="status"></div>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+<symbol id="i-share" viewBox="0 0 24 24"><path d="M12 15V4m0 0L8 8m4-4 4 4M5 12v7h14v-7"/></symbol>
+<symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 18h2v2h-2zM18 14h2M14 20h2"/></symbol>
+<symbol id="i-down" viewBox="0 0 24 24"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></symbol>
+<symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
+<symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+<symbol id="i-sound" viewBox="0 0 24 24"><path d="M5 9v6h4l5 4V5L9 9zM17 9a4 4 0 010 6"/></symbol>
+<symbol id="i-mute" viewBox="0 0 24 24"><path d="M5 9v6h4l5 4V5L9 9zM17 10l4 4m0-4l-4 4"/></symbol>
+<symbol id="i-full" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+<symbol id="i-jump" viewBox="0 0 24 24"><path d="M12 16V5m0 0L7 10m5-5l5 5M6 20h12"/></symbol>
+<symbol id="i-dash" viewBox="0 0 24 24"><path d="M9 12h11m0 0l-5-5m5 5l-5 5M3 8h4M2 12h3M3 16h4"/></symbol>
+<symbol id="i-ball" viewBox="0 0 24 24"><circle cx="13" cy="13" r="7"/><path d="M10 11a4 4 0 013-2M3 5l3 3M2 11l3 1M9 2l1 3"/></symbol>
+</defs></svg>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

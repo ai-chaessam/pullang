@@ -1,0 +1,286 @@
+// 게임 진행. 온라인 방(Durable Object)과 혼자 하기(브라우저)가 이 파일을 함께 쓴다.
+import { TILES, tileAt, fallTime, SIDE_X, SIDE_R, MID_X, BAR_LEN, barAngle, barOn, rngFrom, GIMMICKS } from './layout.js';
+import { newBody, step, respawn, flagsOf, F, RADIUS } from './physics.js';
+import { pickQuestions, PACK_BY_ID } from './questions.js';
+
+export const KINDS = ['penguin', 'bear', 'rabbit', 'cat', 'chick', 'frog', 'puppy', 'dino'];
+export const KIND_NAMES = { penguin: '펭귄', bear: '곰', rabbit: '토끼', cat: '고양이', chick: '병아리', frog: '개구리', puppy: '강아지', dino: '공룡' };
+const ADJ = ['용감한', '신나는', '졸린', '배고픈', '번개', '반짝', '포근한', '씩씩한', '느긋한', '수줍은', '엉뚱한', '날쌘', '말랑한', '든든한', '웃는', '춤추는'];
+export const randomName = (kind, rnd = Math.random) => `${ADJ[Math.floor(rnd() * ADJ.length)]} ${KIND_NAMES[kind]}`;
+export const HUES = 10, EMOTES = 6, MAX_PLAYERS = 45;
+const BAD = /시발|씨발|씨바|ㅅㅂ|ㅂㅅ|병신|개새|새끼|ㅈㄴ|존나|좆|지랄|닥쳐|꺼져|미친|fuck|shit|sex|섹스|보지|자지|느금|엠창|한남|한녀|장애인/i;
+
+export const DEFAULTS = { packs: ['safe', 'animal', 'word'], easy: true, count: 10, time: 13, mode: 'score', gimmick: true, bots: 0, custom: [] };
+export function cleanSettings(s = {}) {
+  const pick = (v, list, d) => list.includes(v) ? v : d;
+  const custom = (Array.isArray(s.custom) ? s.custom : []).filter(q => Array.isArray(q) && typeof q[0] === 'string' && q[0].trim()).slice(0, 40)
+    .map(q => [q[0].slice(0, 90), q[1] ? 1 : 0, String(q[2] || '').slice(0, 90), 1]);
+  let packs = (Array.isArray(s.packs) ? s.packs : DEFAULTS.packs).filter(p => PACK_BY_ID[p] || (p === 'custom' && custom.length));
+  if (!packs.length) packs = [...DEFAULTS.packs];
+  return { packs, custom, easy: s.easy !== false, count: pick(s.count, [5, 10, 15, 20], 10), time: pick(s.time, [9, 13, 20], 13),
+    mode: pick(s.mode, ['score', 'survive'], 'score'), gimmick: s.gimmick !== false, bots: Math.max(0, Math.min(30, s.bots | 0)) };
+}
+export function cleanName(n, kind) {
+  n = String(n || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 10);
+  return !n || BAD.test(n.replace(/\s/g, '')) ? randomName(kind) : n;
+}
+
+const INTRO = 3600, LOCK = 2600, REVEAL = 7200, GRACE = 380;
+
+export class GameRoom {
+  // send(clientId | null, message): null 이면 모두에게
+  constructor({ send, now = () => Date.now(), settings, solo = false }) {
+    this.send = send; this.now = now; this.solo = solo;
+    this.settings = cleanSettings(settings);
+    this.clients = new Map(); this.players = new Map(); this.nextId = 1;
+    this.rd = { phase: 'lobby', at: now() }; this.last = now(); this.balls = []; this.gifts = []; this.hist = []; this.qs = []; this.qi = 0;
+    this.syncBots();
+  }
+
+  // ---- 사람 드나들기
+  attach(cid) { this.clients.set(cid, { host: false, pid: null }); }
+  detach(cid) {
+    const c = this.clients.get(cid); if (!c) return; this.clients.delete(cid);
+    const p = this.players.get(c.pid); if (!p || p.cid !== cid) return;
+    if (this.rd.phase === 'lobby') this.remove(p.id); else { p.gone = this.now(); p.f |= F.AWAY; p.dirty = true; }
+  }
+  remove(id) { if (this.players.delete(id)) this.send(null, { t: 'leave', id }); }
+  get humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
+  spawnPoint() { const s = Math.random() < .5 ? -1 : 1; return [s * (4.5 + Math.random() * 8), (Math.random() - .5) * 8]; }
+  makePlayer(o) {
+    const [x, z] = this.spawnPoint();
+    const p = { id: this.nextId++, x, y: 0, z, r: 0, f: 0, score: 0, combo: 0, best: 0, correct: 0, ghost: false, streak: 0, side: x < 0 ? 'O' : 'X', ammo: 0, dirty: true, bot: false, ...o };
+    this.players.set(p.id, p); return p;
+  }
+  pub(p) { return { id: p.id, name: p.name, kind: p.kind, hue: p.hue, x: p.x, y: p.y, z: p.z, r: p.r, f: p.f, score: p.score, combo: p.combo, ghost: p.ghost, bot: p.bot }; }
+
+  join(cid, m) {
+    const c = this.clients.get(cid); if (!c) return;
+    c.host = !!m.host;
+    if (m.play) {
+      let p = m.token && [...this.players.values()].find(p => p.token === m.token);
+      if (p) { p.cid = cid; p.gone = 0; p.f &= ~F.AWAY; }
+      else {
+        if (this.humans >= MAX_PLAYERS) return this.send(cid, { t: 'full' });
+        const kind = KINDS.includes(m.kind) ? m.kind : KINDS[0];
+        p = this.makePlayer({ cid, token: String(m.token || ''), kind, hue: Math.abs(m.hue | 0) % HUES, name: cleanName(m.name, kind) });
+        this.send(null, { t: 'join', p: this.pub(p) });
+      }
+      c.pid = p.id;
+    }
+    this.send(cid, { t: 'welcome', you: c.pid, host: c.host, now: this.now(), players: [...this.players.values()].map(p => this.pub(p)), settings: c.host ? this.settings : { ...this.settings, custom: [] }, rd: this.pubRd(), gifts: this.gifts, end: this.end });
+  }
+
+  syncBots() {
+    const bots = [...this.players.values()].filter(p => p.bot);
+    for (let i = bots.length; i < this.settings.bots; i++) {
+      const kind = KINDS[Math.floor(Math.random() * KINDS.length)];
+      const p = this.makePlayer({ bot: true, kind, hue: Math.floor(Math.random() * HUES), name: randomName(kind) });
+      p.body = newBody(p.x, p.z); p.ai = { skill: .5 + Math.random() * .4, tx: p.x, tz: p.z, think: 0, choice: null, input: { x: 0, z: 0 } };
+      this.send(null, { t: 'join', p: this.pub(p) });
+    }
+    for (const p of bots.slice(this.settings.bots)) this.remove(p.id);
+  }
+
+  // ---- 메시지
+  onMsg(cid, m) {
+    const c = this.clients.get(cid); if (!c || !m) return;
+    const p = this.players.get(c.pid), now = this.now(), rd = this.rd;
+    switch (m.t) {
+      case 'ping': return this.send(cid, { t: 'pong', c: m.c, s: now });
+      case 'join': return this.join(cid, m);
+      case 'm': {
+        if (!p || !Array.isArray(m.p)) return;
+        const [x, y, z, r, f] = m.p; if (![x, y, z, r].every(Number.isFinite)) return;
+        p.x = Math.max(-40, Math.min(40, x / 100)); p.y = Math.max(-5, Math.min(20, y / 100)); p.z = Math.max(-40, Math.min(40, z / 100)); p.r = r / 100; p.f = f & 127; p.dirty = true;
+        if (p.y > -.3 && p.y < .3 && (rd.phase === 'decide' || rd.phase === 'lobby' || (rd.phase === 'lock' && !rd.judged))) {
+          const g = tileAt(p.x, p.z); if (g >= 0) p.side = TILES[g].zone === 'M' ? null : TILES[g].zone;
+        }
+        return;
+      }
+      case 'hit': return p && this.shove(p, m.id, +m.dx || 0, +m.dz || 0);
+      case 'ball': return p && this.throwBall(p, m);
+      case 'pick': return p && this.pick(p, m.i);
+      case 'emote': if (p && now - (p.emoteAt || 0) > 700) { p.emoteAt = now; this.send(null, { t: 'emote', id: p.id, e: Math.abs(m.e | 0) % EMOTES }); } return;
+      case 'look': if (p && rd.phase === 'lobby') { if (KINDS.includes(m.kind)) p.kind = m.kind; p.hue = Math.abs(m.hue | 0) % HUES; this.send(null, { t: 'join', p: this.pub(p) }); } return;
+    }
+    if (!c.host) return;
+    switch (m.t) {
+      case 'settings': if (rd.phase === 'lobby' || rd.phase === 'end') { this.settings = cleanSettings(m.s); this.syncBots(); this.send(cid, { t: 'settings', s: this.settings }); } return;
+      case 'start': if (rd.phase === 'lobby' || rd.phase === 'end') this.start(); return;
+      case 'lobby': return this.toLobby();
+      case 'next': if (rd.phase === 'reveal') { rd.hold = false; rd.nextAt = now; } return;
+      case 'hold': if (rd.phase === 'reveal') { rd.hold = !rd.hold; if (!rd.hold) rd.nextAt = Math.max(rd.nextAt, now + 1200); this.sendRd(); } return;
+      case 'kick': { const k = this.players.get(m.id); if (k && !k.bot) { this.send(k.cid, { t: 'kicked' }); const kc = this.clients.get(k.cid); if (kc) kc.pid = null; this.remove(k.id); } return; }
+    }
+  }
+
+  shove(from, id, dx, dz) {
+    const to = this.players.get(id), now = this.now(); if (!to || to === from || now - (from.hitAt || 0) < 220) return;
+    from.hitAt = now;
+    const l = Math.hypot(dx, dz) || 1, big = from.f & F.GIANT;
+    if ((to.f & F.GIANT) && !big) return;
+    const p = big ? 17 : 11.5; dx = dx / l * p; dz = dz / l * p;
+    this.send(null, { t: 'hit', id, by: from.id, dx, dz });
+    if (to.bot) { const b = to.body; b.vx = dx; b.vz = dz; b.vy = big ? 7 : 4.5; b.ground = false; }
+  }
+  throwBall(p, m) {
+    const now = this.now();
+    if (p.ghost ? now - (p.ballAt || 0) < 2400 : p.ammo <= 0) return;
+    if (!p.ghost) p.ammo--; p.ballAt = now;
+    const b = { t: 'ball', by: p.id, x: p.x, y: Math.max(0, p.y) + .9, z: p.z, r: +m.r || 0, at: now };
+    this.balls.push({ ...b }); this.send(null, b);
+  }
+  pick(p, i) {
+    const k = this.gifts.findIndex(g => g.i === i); if (k < 0) return;
+    const g = this.gifts[k]; if (Math.hypot(g.x - p.x, g.z - p.z) > 3) return;
+    this.gifts.splice(k, 1);
+    const item = ['giant', 'fast', 'ball'][Math.floor(Math.random() * 3)];
+    if (item === 'ball') p.ammo = 3;
+    if (p.bot) { if (item === 'giant') p.body.giant = 8; if (item === 'fast') p.body.fast = 8; }
+    this.send(null, { t: 'got', i, id: p.id, item });
+  }
+
+  // ---- 진행
+  toLobby() {
+    this.rd = { phase: 'lobby', at: this.now() }; this.gifts = []; this.end = null; this.resetScores();
+    for (const p of [...this.players.values()]) if (p.gone) this.remove(p.id);
+    this.sendRd();
+  }
+  resetScores() { for (const p of this.players.values()) { p.score = p.combo = p.best = p.correct = p.streak = p.ammo = 0; p.ghost = false; p.f &= ~F.GHOST; p.dirty = true; if (p.bot && p.body.swim) respawn(p.body, this.rd, this.now()); } }
+  start() {
+    this.qs = pickQuestions(this.settings); if (!this.qs.length) return;
+    this.qi = -1; this.hist = []; this.end = null; this.resetScores();
+    // 특별 규칙은 처음 한 문제 쉬고, 같은 것이 이어지지 않게
+    const all = Object.keys(GIMMICKS).filter(g => g !== 'none'); let bag = []; let prev = null;
+    this.gims = this.qs.map((_, i) => {
+      if (!this.settings.gimmick || i === 0) return 'none';
+      if (!bag.length) bag = all.map(g => [Math.random(), g]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
+      let g = bag.pop(); if (g === prev && bag.length) { bag.unshift(g); g = bag.pop(); }
+      return prev = g;
+    });
+    this.send(null, { t: 'begin', total: this.qs.length, mode: this.settings.mode });
+    this.nextQ();
+  }
+  nextQ() {
+    const now = this.now();
+    if (++this.qi >= this.qs.length) return this.finish();
+    const decideAt = now + INTRO, lockAt = decideAt + this.settings.time * 1000;
+    this.rd = { phase: 'intro', n: this.qi + 1, total: this.qs.length, gimmick: this.gims[this.qi], seed: Math.floor(Math.random() * 1e6), at: now, decideAt, lockAt, revealAt: lockAt + LOCK, nextAt: lockAt + LOCK + REVEAL, mode: this.settings.mode };
+    for (const p of this.players.values()) { p.ammo = 0; if (p.bot) { p.body.giant = p.body.fast = 0; if (p.body.swim) respawn(p.body, this.rd, now); p.ai.choice = null; p.ai.think = decideAt + Math.random() * 1500; } }
+    this.gifts = []; this.sendRd();
+  }
+  pubRd() {
+    const { judged, giftAt, ...r } = this.rd, q = this.qs[this.qi];
+    if (q && (r.phase === 'decide' || r.phase === 'lock' || r.phase === 'reveal')) { r.q = q[0]; r.pack = q[3]; }
+    if (r.phase === 'reveal') { r.answer = q[1]; r.why = q[2]; r.res = this.res; r.count = this.count; }
+    return r;
+  }
+  sendRd() { this.send(null, { t: 'rd', rd: this.pubRd(), now: this.now() }); }
+
+  judge() {
+    const rd = this.rd, ans = this.qs[this.qi][1] ? 'O' : 'X', ps = [...this.players.values()].filter(p => !p.gone);
+    rd.judged = true;
+    const right = ps.filter(p => p.side === ans), rare = ps.length >= 4 && right.length / ps.length <= .34;
+    const aliveBefore = ps.filter(p => !p.ghost), saveAll = this.settings.mode === 'survive' && aliveBefore.length && !aliveBefore.some(p => p.side === ans);
+    this.res = {};
+    for (const p of ps) {
+      const ok = p.side === ans; let d = 0, back = 0;
+      if (ok) { p.combo++; p.correct++; p.best = Math.max(p.best, p.combo); d = 100 + Math.min(p.combo - 1, 5) * 20 + (rare ? 50 : 0); p.score += d; }
+      else p.combo = 0;
+      if (this.settings.mode === 'survive') {
+        if (p.ghost) { p.streak = ok ? p.streak + 1 : 0; if (p.streak >= 2) { p.ghost = false; p.streak = 0; back = 1; } }
+        else if (!ok && !saveAll) { p.ghost = true; p.streak = 0; }
+      }
+      this.res[p.id] = [p.side || '', d, p.score, p.combo, p.ghost ? 1 : 0, back];
+    }
+    this.count = { O: ps.filter(p => p.side === 'O').length, X: ps.filter(p => p.side === 'X').length, ok: right.length, n: ps.length, rare: rare && right.length > 0, saveAll };
+    const hum = ps.filter(p => !p.bot);
+    this.hist.push({ q: this.qs[this.qi][0], a: this.qs[this.qi][1], e: this.qs[this.qi][2], ok: hum.filter(p => p.side === ans).length, n: hum.length, okAll: right.length, nAll: ps.length });
+  }
+  finish() {
+    const ps = [...this.players.values()].filter(p => !p.gone || p.score > 0);
+    const sv = this.settings.mode === 'survive';
+    ps.sort((a, b) => (sv ? (a.ghost - b.ghost) : 0) || b.score - a.score || b.best - a.best);
+    const h = this.hist, ok = h.reduce((s, x) => s + x.ok, 0), n = h.reduce((s, x) => s + x.n, 0);
+    this.end = { rank: ps.map(p => ({ id: p.id, name: p.name, kind: p.kind, hue: p.hue, score: p.score, correct: p.correct, best: p.best, ghost: p.ghost, bot: p.bot })), total: h.length, acc: n ? Math.round(ok / n * 100) : null, hist: h, mode: this.settings.mode, packs: this.settings.packs };
+    this.rd = { phase: 'end', at: this.now() }; this.gifts = [];
+    this.send(null, { t: 'end', end: this.end }); this.sendRd();
+  }
+
+  tick() {
+    const now = this.now(), rd = this.rd, dt = Math.min(.4, (now - this.last) / 1000); this.last = now;
+    if (rd.phase === 'intro' && now >= rd.decideAt) { rd.phase = 'decide'; rd.giftAt = now + 1500; this.sendRd(); }
+    else if (rd.phase === 'decide') {
+      if (rd.giftAt && now > rd.giftAt) { rd.giftAt = 0; this.dropGifts(); }
+      if (now >= rd.lockAt) { rd.phase = 'lock'; this.gifts = []; this.sendRd(); }
+    } else if (rd.phase === 'lock') {
+      if (!rd.judged && now >= rd.lockAt + GRACE) this.judge();
+      if (now >= rd.revealAt) { rd.phase = 'reveal'; rd.answer = this.qs[this.qi][1]; this.sendRd(); }
+    } else if (rd.phase === 'reveal' && !rd.hold && now >= rd.nextAt) this.nextQ();
+
+    this.moveBots(now, dt);
+    this.balls = this.balls.filter(b => { if (now - b.at > 1200) return false; for (const p of this.players.values()) if (p.bot && p.id !== b.by && p.body.giant <= 0 && ballHits(b, now, p.body)) { p.body.frozen = 1.4; p.body.vx = p.body.vz = 0; return false; } return true; });
+
+    const l = [];
+    for (const p of this.players.values()) {
+      if (p.gone && now - p.gone > 90000) { this.remove(p.id); continue; }
+      if (!p.dirty) continue; p.dirty = false;
+      l.push(p.id, Math.round(p.x * 100), Math.round(p.y * 100), Math.round(p.z * 100), Math.round(p.r * 100), p.f | (p.ghost ? F.GHOST : 0));
+    }
+    if (l.length) this.send(null, { t: 'p', s: now, l });
+  }
+  dropGifts() {
+    const n = Math.max(2, Math.min(7, Math.round(this.players.size / 5)));
+    for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, d = 1.6 + Math.random() * 5, s = i % 2 ? 1 : -1; this.gifts.push({ i: this.rd.n * 100 + i, x: s * SIDE_X + Math.cos(a) * d, z: Math.sin(a) * d }); }
+    this.send(null, { t: 'gifts', l: this.gifts });
+  }
+
+  // ---- 로봇 친구
+  moveBots(now, dt) {
+    const rd = this.rd, bots = [...this.players.values()].filter(p => p.bot); if (!bots.length || rd.phase === 'end') return;
+    const all = [...this.players.values()];
+    for (const p of bots) {
+      const b = p.body, ai = p.ai, inp = ai.input; inp.jump = inp.dash = false;
+      const spot = s => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * 5.8; ai.tx = s * SIDE_X + Math.cos(a) * d; ai.tz = Math.sin(a) * d; };
+      if (now > ai.think) {
+        if (rd.phase === 'decide') {
+          const left = (rd.lockAt - now) / 1000, ans = this.qs[this.qi][1] ? -1 : 1;
+          if (!ai.choice) ai.choice = Math.random() < .5 ? -1 : 1;                  // 처음엔 아무 데나
+          else if (!ai.sure) { ai.choice = Math.random() < ai.skill ? ans : -ans; ai.sure = Math.random() < .8; }
+          spot(ai.choice); ai.think = now + (left < 4 ? 900 : 1200) + Math.random() * 2200;
+        } else if (rd.phase === 'lobby' || rd.phase === 'intro') { ai.sure = false; spot(Math.random() < .5 ? -1 : 1); ai.think = now + 1800 + Math.random() * 4000; if (Math.random() < .1) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); }
+        else if (rd.phase === 'reveal') { ai.think = now + 700 + Math.random() * 900; if (b.ground) { inp.jump = true; b.r = Math.random() * 6.28; if (Math.random() < .12) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); } }
+      }
+      let tx = ai.tx, tz = ai.tz;
+      if (rd.phase === 'lock' || rd.phase === 'reveal') { tx = b.x; tz = b.z; }
+      const near = !b.swim && Math.sign(b.x) !== Math.sign(tx) || Math.abs(b.x) < MID_X + .6;
+      if (near && Math.abs(b.z) > 3 && Math.sign(b.x) !== Math.sign(tx)) { tx = Math.sign(b.x) * 3.6; tz = Math.sign(b.z) * 2.2; } else if (near) tz = Math.max(-2.8, Math.min(2.8, tz));
+      let dx = tx - b.x, dz = tz - b.z; const d = Math.hypot(dx, dz);
+      if (d < .5) { inp.x = inp.z = 0; } else { inp.x = dx / d * .92; inp.z = dz / d * .92; }
+      if (b.ground) {
+        const k = rd.gimmick === 'ice' ? .75 : .3, nx = b.x + b.vx * k, nz = b.z + b.vz * k, g = tileAt(nx, nz);
+        if (rd.phase !== 'lock' && rd.phase !== 'reveal' && (g < 0 || fallTime(g, rd) < now + 200)) {
+          const g2 = tileAt(b.x + b.vx * .62, b.z + b.vz * .62);
+          if (g2 >= 0 && fallTime(g2, rd) > now + 500 && d > 1.5) inp.jump = true;
+          else { const s = Math.sign(b.x) || 1; inp.x = s * SIDE_X - b.x; inp.z = -b.z; if (Math.random() < .2) ai.think = now; }
+        }
+        if (barOn(rd, now)) { const s = Math.sign(b.x) || 1, a = barAngle(rd, now + 170, s), ex = b.x - s * SIDE_X; if (Math.hypot(ex, b.z) < BAR_LEN + .5 && Math.abs(-ex * Math.sin(a) + b.z * Math.cos(a)) < 1.15 && Math.random() < ai.skill * .75) inp.jump = true; }
+        if (rd.phase === 'decide' || rd.phase === 'lobby') for (const o of all) if (o !== p && b.dashCd <= 0 && Math.hypot(o.x - b.x, o.z - b.z) < 2 && Math.random() < .012) { b.r = Math.atan2(o.x - b.x, o.z - b.z); inp.x = inp.z = 0; inp.dash = true; }
+      }
+      let left = dt; while (left > .001) { const h = Math.min(.034, left); step(b, inp, rd, now - (left - h) * 1000, h); inp.jump = inp.dash = false; left -= h; }
+      b.ev.length = 0;
+      if (b.swim && rd.phase !== 'lobby' && rd.phase !== 'decide' && rd.phase !== 'intro') { b.vx *= .9; b.vz *= .9; }
+      // 서로 밀어내기
+      for (const o of all) { if (o === p) continue; const ox = b.x - o.x, oz = b.z - o.z, od = Math.hypot(ox, oz), min = RADIUS * 2 * (b.giant > 0 || (o.f & F.GIANT) ? 1.5 : 1);
+        if (od < min && od > .001 && Math.abs(b.y - o.y) < 1.2) { const push = (min - od) * .5; if (b.giant <= 0) { b.x += ox / od * push; b.z += oz / od * push; } if (b.dashT > 0) this.shove(p, o.id, -ox, -oz); } }
+      if (rd.phase === 'decide') for (const g of this.gifts) if (Math.hypot(g.x - b.x, g.z - b.z) < 1.2 && b.y < 1) { this.pick(p, g.i); break; }
+      if (rd.phase === 'decide' && (p.ammo > 0 || p.ghost) && Math.random() < .03) this.throwBall(p, { r: b.r });
+      p.x = b.x; p.y = b.y; p.z = b.z; p.r = b.r; p.f = flagsOf(b, p.ghost); if (rd.phase !== 'lock' || !rd.judged) p.side = b.side; p.dirty = true;
+    }
+  }
+}
+
+export const BALL_SPEED = 17;
+export function ballPos(b, now) { const t = (now - b.at) / 1000; return [b.x + Math.sin(b.r) * (BALL_SPEED * t + .8), b.y + t * 1.6 - t * t * 3.2, b.z + Math.cos(b.r) * (BALL_SPEED * t + .8)]; }
+export function ballHits(b, now, t) { const [x, y, z] = ballPos(b, now); return Math.hypot(x - t.x, z - t.z) < 1.05 && Math.abs(y - (t.y + .8)) < 1.3; }
