@@ -5,11 +5,11 @@ import { $, $$, store, math, api, toast } from './util.js';
 import { semName } from './core/report.js';
 const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
 const MAPS = [
-  { id: 'floor', name: '바닥 무너지기', tip: '정답 섬으로 뛰어가요. 틀린 섬은 볼풀로 와르르 떨어져요.', on: true },
-  { id: 'door', name: '문 뚫고 달리기', tip: '정답이 적힌 문만 뚫려요. 틀린 문에는 철퍼덕 붙어요.' },
-  { id: 'roll', name: '구르는 통 건너기', tip: '빙글빙글 도는 통 위에서 정답 칸을 밟고 버텨요.' },
-  { id: 'tail', name: '꼬리 뺏기', tip: '문제를 맞히면 빨라져요. 친구 꼬리를 쏙 뽑아요.' },
-  { id: 'last', name: '마지막 한 마리', tip: '발판이 점점 줄어요. 끝까지 남는 말랑이는 누구일까요?' },
+  { id: 'floor', name: '바닥 무너지기', say: '떨어질랑 말랑', tip: '정답 섬으로 뛰어가요. 틀린 섬은 볼풀로 와르르 떨어져요.', on: true },
+  { id: 'door', name: '문 뚫고 달리기', say: '뚫릴랑 말랑', tip: '정답이 적힌 문만 뚫려요. 틀린 문에는 철퍼덕 붙어요.' },
+  { id: 'roll', name: '구르는 통 건너기', say: '미끄러질랑 말랑', tip: '빙글빙글 도는 통 위에서 정답 칸을 밟고 버텨요.' },
+  { id: 'tail', name: '꼬리 뺏기', say: '잡힐랑 말랑', tip: '문제를 맞히면 빨라져요. 친구 꼬리를 쏙 뽑아요.' },
+  { id: 'last', name: '마지막 한 마리', say: '살아남을랑 말랑', tip: '발판이 점점 줄어요. 끝까지 남는 말랑이는 누구일까요?' },
 ];
 const st = { sem: '5-2', units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, ...store.get('malang.pick', {}) }; st.units = st.units.filter(u => UNIT_BY_ID[u]);
 const look = { kind: 'star', hue: 4, name: '', ...store.get('malang.look', {}) }; const save = () => { const { ...s } = st; store.set('malang.pick', s); store.set('malang.look', look); };
@@ -46,7 +46,7 @@ $('#toMaps').onclick = () => location.hash = 'maps';
 $$('[data-go]').forEach(b => b.onclick = () => { st.sem = b.dataset.go; save(); units(); location.hash = 'quiz'; });
 
 // ---- 맵 고르기
-$('#mapList').innerHTML = MAPS.map(m => `<article class="${m.on ? 'on' : 'soon'}">${m.on ? '<img src="img/floor.webp" alt="뽑기 기계 안에서 노란 젤리 섬이 무너지고 말랑이들이 떨어지는 모습" width="1664" height="936">' : ''}<div><h3>${m.name}</h3><p>${m.tip}</p><small>${m.on ? '골랐어요' : '만들고 있어요'}</small></div></article>`).join('');
+$('#mapList').innerHTML = MAPS.map(m => `<article class="${m.on ? 'on' : 'soon'}">${m.on ? '<img src="img/floor.webp" alt="뽑기 기계 안에서 노란 젤리 섬이 무너지고 말랑이들이 떨어지는 모습" width="1664" height="936">' : ''}<div><h3>${m.name}</h3><b class="say2">${m.say}</b><p>${m.tip}</p><small>${m.on ? '골랐어요' : '만들고 있어요'}</small></div></article>`).join('');
 const seg = (id, key, l, after) => { const e = $(id); const d = () => e.innerHTML = l.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(st[key]) === String(v)}">${t}</button>`).join(''); e.onclick = x => { const v = x.target.dataset.v; if (v === undefined) return; st[key] = key === 'mode' ? v : +v; save(); d(); after?.(); }; d(); };
 const counts = () => seg('#sCount', 'count', [5, 10, 15, 20].map(n => [n, n + '문제'])); counts(); seg('#sTime', 'time', [12, 20, 30].map(n => [n, n + '초'])); seg('#sMode', 'mode', [['score', '점수 모으기'], ['survive', '끝까지 살아남기']]); seg('#sBots', 'bots', [[0, '없이'], [5, '5명'], [10, '10명'], [19, '19명']]); seg('#sFirst', 'first', [[1, '먼저 고르고 뛰기'], [0, '바로 뛰기']]);
 // 로그인한 적이 있는 선생님에게만 반을 물어본다 (다른 사람은 서버를 부르지 않는다)
