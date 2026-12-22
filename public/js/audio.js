@@ -1,9 +1,9 @@
 // 소리는 모두 브라우저가 그 자리에서 만든다 (음원 파일 없음)
-let ac, master, music, sfx, verb, timer, on = true; try { on = localStorage.getItem('warr.sound') !== '0'; } catch {}
+let ac, master, music, sfx, verb, timer, on = true; try { on = localStorage.getItem('malang.sound') !== '0'; } catch {}
 const hz = n => 440 * 2 ** ((n - 69) / 12);
 export const Sound = {
   get on() { return on; },
-  toggle() { on = !on; try { localStorage.setItem('warr.sound', on ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(on ? .8 : 0, ac.currentTime, .05); if (!on) speechSynthesis?.cancel(); return on; },
+  toggle() { on = !on; try { localStorage.setItem('malang.sound', on ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(on ? .8 : 0, ac.currentTime, .05); if (!on) speechSynthesis?.cancel(); return on; },
   unlock() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); master = ac.createGain(); master.gain.value = on ? .8 : 0; const c = ac.createDynamicsCompressor(); master.connect(c).connect(ac.destination);
@@ -16,8 +16,8 @@ export const Sound = {
   play(n, k = 1) {
     if (!ac || !on || ac.state !== 'running') return; const t = ac.currentTime, T = this.tone.bind(this), N = this.noise.bind(this), now = performance.now(); this.last ??= {}; if (now - (this.last[n] || 0) < 45) return; this.last[n] = now;
     ({
-      jump: () => T(330, t, .16, { to: 720, v: .22 * k, type: 'square' }), dash: () => N(t, .22, { f: 700, to: 2600, v: .35 * k }), land: () => T(150, t, .1, { to: 70, v: .28 * k, type: 'sine' }),
-      hit: () => { T(210, t, .16, { to: 80, v: .5 * k, type: 'square' }); N(t, .09, { f: 1800, v: .3 * k }); }, bonk: () => { T(520, t, .2, { to: 130, v: .4, type: 'square' }); T(780, t + .02, .16, { to: 200, v: .2 }); },
+      jump: () => { T(240, t, .2, { to: 640, v: .4 * k, type: 'sine' }); T(480, t + .03, .12, { to: 980, v: .12 * k, type: 'sine' }); }, dash: () => N(t, .22, { f: 700, to: 2600, v: .35 * k }), land: () => T(260, t, .13, { to: 95, v: .4 * k, type: 'sine' }), plop: () => T(180, t, .16, { to: 520, v: .3, type: 'sine' }), drop: () => T(420 - Math.random() * 160, t, .2, { to: 110, v: .16, type: 'sine' }), pit: () => { for (let i = 0; i < 7; i++) T(300 + Math.random() * 500, t + i * .035, .09, { to: 180, v: .22 * k, type: 'triangle' }); N(t, .18, { f: 900, v: .25 * k }); },
+      hit: () => { T(420, t, .2, { to: 120, v: .55 * k, type: 'sine' }); N(t, .09, { f: 1800, v: .3 * k }); }, bonk: () => { T(520, t, .2, { to: 130, v: .4, type: 'square' }); T(780, t + .02, .16, { to: 200, v: .2 }); },
       splash: () => { N(t, .5, { f: 900, to: 260, v: .6 * k, q: .5 }); N(t + .06, .5, { f: 3200, to: 1200, v: .22 * k }); }, freeze: () => [1800, 2400, 3100].forEach((f, i) => T(f, t + i * .05, .3, { v: .13, type: 'sine' })),
       throw: () => N(t, .2, { f: 1400, to: 500, v: .3 * k }), tick: () => T(880, t, .07, { v: .25, type: 'square' }), tock: () => { T(1320, t, .1, { v: .32, type: 'square' }); T(660, t, .1, { v: .2 }); }, pick: () => [72, 76, 79, 84].forEach((m, i) => T(hz(m), t + i * .06, .2, { v: .24, type: 'square' })),
       drum: () => { for (let i = 0; i < 30; i++) { const s = t + i * .075; N(s, .07, { f: 240, q: 1.2, v: .22 + i * .016 }); } T(98, t, 2.3, { to: 196, v: .16, type: 'sawtooth', a: 1.5 }); },

@@ -1,0 +1,49 @@
+// 거대한 뽑기 기계 안: 볼풀, 유리벽, 집게, 바깥의 오락실 불빛
+import { T, U, paint, mat, merge, vinyl, inst, damp, clamp } from './kit.js';
+import { SEA_Y, layoutOf } from '../core/layout.js';
+const RED = '#ef4b3f', WHITE = '#fffaf0', YEL = '#ffc52e', BALLS = ['#ff5b4d', '#ffbf1f', '#12b58c', '#2f86ff', '#ffffff', '#ff9ac0'];
+const W = 23, B = -19, H = 17;
+export class Machine {
+  constructor(scene) {
+    this.scene = scene; scene.fog = new T.Fog('#bfeee4', 60, 150);
+    this.sky = new T.Mesh(new T.SphereGeometry(140, 32, 20), new T.ShaderMaterial({ side: T.BackSide, depthWrite: false, uniforms: { t: U.time, dark: U.night },
+      vertexShader: 'varying vec3 p; void main(){ p = normalize(position); gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }',
+      fragmentShader: `varying vec3 p; uniform float t; uniform float dark; float h(vec2 v){ return fract(sin(dot(v, vec2(41.3, 289.1))) * 43758.5); }
+        void main(){ vec3 c = mix(vec3(.36,.78,.74), vec3(.86,.97,.90), smoothstep(-.35, .5, p.y)); vec2 uv = vec2(atan(p.x, -p.z) * 5.2, p.y * 6.5);
+          for (int k = 0; k < 2; k++) { vec2 g = uv * (k == 0 ? 1. : 1.9) + float(k) * 7.; vec2 id = floor(g); vec2 f = fract(g) - .5; float r = h(id + float(k)); vec2 o = (vec2(h(id + 3.), h(id + 9.)) - .5) * .5; float d = length(f - o), R = .13 + r * .2; float a = smoothstep(R, R - .05, d) * (.16 + .13 * sin(t * (.6 + r) + r * 40.)) * step(.35, r); vec3 q = r > .8 ? vec3(1.,.86,.45) : r > .6 ? vec3(1.,.66,.55) : vec3(1.); c = mix(c, q, a); }
+          c = mix(c, c * vec3(.10,.2,.34), dark); gl_FragColor = vec4(c, 1.);
+          #include <colorspace_fragment>
+        }` })); scene.add(this.sky);
+    this.hemi = new T.HemisphereLight('#f5fffb', '#6fc9b8', 1.35); scene.add(this.hemi);
+    const s = this.sun = new T.DirectionalLight('#fff3dc', 2.5); s.position.set(-13, 30, 17); s.target.position.set(0, 0, 0); s.castShadow = true; s.shadow.mapSize.set(2048, 2048); Object.assign(s.shadow.camera, { left: -21, right: 21, top: 20, bottom: -20, near: 5, far: 65 }); s.shadow.bias = -.0006; s.shadow.normalBias = .03; scene.add(s, s.target);
+    // 뼈대
+    const rb = (w, h, d, r = .5) => new T.RoundedBoxGeometry(w, h, d, 4, r), P = [], add = (g, c, ...m) => P.push(paint(g, c, mat(...m)));
+    for (const x of [-W, W]) { add(rb(2.2, 40, 2.2, .9), RED, x, H - 18, B); add(rb(2.2, 40, 2.2, .9), RED, x, H - 18, 21); add(rb(1.7, 1.7, 40, .8), WHITE, x, H - .4, 1); add(rb(2.6, 3, 40, .9), RED, x, SEA_Y - .8, 1); }
+    add(rb(W * 2 + 3, 4.6, 2.6, 1.1), RED, 0, H + .6, B); add(rb(W * 2 - 4, 2.7, .7, .3), WHITE, 0, H + .6, B + 1.3); add(rb(W * 2, 3, 2.4, .9), RED, 0, SEA_Y - .8, B); add(rb(W * 2, 3.2, 2.4, .9), RED, 0, SEA_Y - 1.4, 21);
+    const fr = new T.Mesh(merge(P), vinyl({ roughness: .28, envMapIntensity: .9 }, .4)); fr.receiveShadow = true; scene.add(fr);
+    // 전구
+    this.bulbs = inst(new T.SphereGeometry(.34, 14, 10), new T.MeshBasicMaterial(), 60, { cast: false }); this.bulbs.instanceColor = new T.InstancedBufferAttribute(new Float32Array(180), 3); this.bn = 0; const bp = (x, y, z) => this.bulbs.setMatrixAt(this.bn++, mat(x, y, z)); for (let i = 0; i < 20; i++) { const x = -W + 3 + i * (W * 2 - 6) / 19; bp(x, H + 2.35, B + 1.25); bp(x, H - 1.15, B + 1.25); } for (let i = 0; i < 8; i++) for (const x of [-W, W]) bp(x, H - 3 - i * 2.2, B + 1.2); this.bulbs.count = this.bn; scene.add(this.bulbs);
+    // 유리: 뒤와 옆, 비스듬한 빛줄기만 보인다
+    const glass = new T.ShaderMaterial({ transparent: true, depthWrite: false, side: T.DoubleSide, vertexShader: 'varying vec2 v; void main(){ v = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 v; void main(){ float s = v.x * 1.6 + v.y * .7; float a = smoothstep(.42,.44,s) * smoothstep(.60,.58,s) + .6 * smoothstep(.66,.67,s) * smoothstep(.70,.69,s) + .7 * smoothstep(1.5,1.52,s) * smoothstep(1.64,1.62,s); gl_FragColor = vec4(1., 1., 1., .05 + a * .17); }' });
+    const gb = new T.Mesh(new T.PlaneGeometry(W * 2, H - SEA_Y), glass); gb.position.set(0, (H + SEA_Y) / 2, B); scene.add(gb); for (const x of [-W, W]) { const g = new T.Mesh(new T.PlaneGeometry(40, H - SEA_Y), glass); g.rotation.y = Math.PI / 2; g.position.set(x, (H + SEA_Y) / 2, 1); scene.add(g); }
+    // 볼풀
+    const bs = []; for (let x = -W + 1; x < W; x += 1.42) for (let z = B + 1; z < 21; z += 1.34) bs.push({ x: x + (Math.random() - .5) * .8, z: z + (Math.random() - .5) * .8, y: SEA_Y - .8 + Math.random() * .5, v: 0, o: 0 }); this.pit = bs;
+    this.balls = inst(new T.SphereGeometry(.88, 11, 8), vinyl({ vertexColors: false, roughness: .25, envMapIntensity: .8 }, .35), bs.length, { cast: false, receive: true }); this.balls.count = bs.length; const c = new T.Color(); bs.forEach((b, i) => { this.balls.setMatrixAt(i, mat(b.x, b.y, b.z)); this.balls.setColorAt(i, c.set(BALLS[Math.random() * 6 | 0]).lerp(new T.Color('#0c7f79'), .42 + Math.random() * .12)); }); scene.add(this.balls);
+    const base = new T.Mesh(new T.PlaneGeometry(W * 2, 42).rotateX(-Math.PI / 2), new T.MeshLambertMaterial({ color: '#0f8f7c' })); base.position.set(0, SEA_Y - 1.1, 1); scene.add(base);
+    // 집게
+    const steel = new T.MeshStandardMaterial({ color: '#e9eef2', metalness: .85, roughness: .22 }), claw = this.claw = new T.Group(), cable = this.cable = new T.Mesh(new T.CylinderGeometry(.13, .13, 1, 10).translate(0, .5, 0), steel), hub = new T.Mesh(paint(new T.CapsuleGeometry(1.05, .8, 8, 24), RED), vinyl({ roughness: .25 }, .5)); hub.castShadow = true;
+    const cv = new T.CatmullRomCurve3([[0, -.6, 0], [1.6, -.7, 0], [2.35, -2.1, 0], [1.9, -3.6, 0], [.75, -4.5, 0]].map(p => new T.Vector3(...p))); this.arms = [0, 1, 2].map(i => { const h = new T.Group(), m = new T.Mesh(new T.TubeGeometry(cv, 26, .24, 10), steel), tip = new T.Mesh(new T.SphereGeometry(.42, 16, 12), hub.material); tip.geometry = paint(tip.geometry, YEL); tip.position.set(.75, -4.5, 0); m.castShadow = true; h.add(m, tip); h.rotation.y = i / 3 * 6.283 + .5; const g = new T.Group(); g.add(h); h.inner = [m, tip]; claw.add(h); return h; });
+    claw.add(cable, hub); scene.add(claw); this.rail = new T.Mesh(paint(rb(W * 2, .8, .8, .3), WHITE), vinyl({}, .3)); scene.add(this.rail); claw.position.set(0, 13, -9); this.cx = 0; this.cy = 13; this.cz = -9; this.open = .25;
+  }
+  poke(x, z, k = 1) { for (const b of this.pit) { const d = Math.hypot(b.x - x, b.z - z); if (d < 4.2) b.v += (d < 1.4 ? -9 : 7) * (1 - d / 4.4) * k; } }
+  update(dt, t, now, rd) {
+    const c = new T.Color(); for (let i = 0; i < this.bn; i++) { const on = (Math.floor(t * 3) + i) % 3 === 0; this.bulbs.setColorAt(i, c.set(on ? '#fff6c9' : '#ffb01f')); } this.bulbs.instanceColor.needsUpdate = true;
+    let dirty = false; this.pit.forEach((b, i) => { if (Math.abs(b.v) < .02 && Math.abs(b.o) < .004) return; dirty = true; b.v += (-b.o * 60 - b.v * 4.5) * dt; b.o = clamp(b.o + b.v * dt, -.9, 1.6); this.balls.setMatrixAt(i, mat(b.x, b.y + b.o, b.z)); }); if (dirty) this.balls.instanceMatrix.needsUpdate = true;
+    // 집게: 고르는 동안 어슬렁거리다가, 잠기면 멈칫, 정답 섬 위로 가서 활짝 연다
+    let x = Math.sin(t * .5) * 11, y = 13.2, z = -10 + Math.sin(t * .33) * 2, o = .22 + Math.sin(t * 1.4) * .08, k = 1.8;
+    if (rd.phase === 'lock') { x = Math.sin(t * 3.2) * 8; z = -7; y = 12.4; o = .1; k = 5; } else if (rd.phase === 'reveal') { const q = layoutOf(rd).centers[rd.answer]; x = q.x; z = q.z - 3.5; y = 11 + Math.sin(t * 5) * .3; o = .75; k = 4; } else if (rd.phase === 'end') { x = 0; z = -6; y = 12; o = .6; }
+    const px = this.cx; this.cx = damp(this.cx, x, k, dt); this.cy = damp(this.cy, y, k, dt); this.cz = damp(this.cz, z, k, dt); this.open = damp(this.open, o, 6, dt); const v = (this.cx - px) / Math.max(dt, .001);
+    this.claw.position.set(this.cx, this.cy, this.cz); this.claw.rotation.z = damp(this.claw.rotation.z, -v * .02, 5, dt); this.cable.scale.y = Math.max(.1, H + 3 - this.cy); this.rail.position.set(0, H + .4, this.cz); for (const a of this.arms) for (const m of a.inner) m.rotation.z = this.open, m.position.set(m === a.inner[1] ? .75 * Math.cos(this.open) + 4.5 * Math.sin(this.open) : 0, m === a.inner[1] ? .75 * Math.sin(this.open) - 4.5 * Math.cos(this.open) : 0, 0);
+    const n = rd.gimmick === 'night' && ['intro', 'decide', 'lock'].includes(rd.phase) ? 1 : 0; U.night.value = damp(U.night.value, n, 3, dt); this.hemi.intensity = 1.35 - U.night.value * 1.05; this.sun.intensity = 2.5 - U.night.value * 2.1; this.scene.environmentIntensity = 1 - U.night.value * .75;
+  }
+}

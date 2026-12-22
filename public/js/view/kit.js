@@ -60,3 +60,22 @@ export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
 export const lerp = (a, b, t) => a + (b - a) * t;
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const backOut = t => { t = clamp(t) - 1; return t * t * (2.9 * t + 1.9) + 1; };
+
+// GLB에서 모양만 꺼낸다 (이름 → 도형). 재질은 화면 쪽에서 입힌다.
+export async function loadShapes(url) {
+  const b = url instanceof ArrayBuffer ? url : await (await fetch(url)).arrayBuffer(), v = new DataView(b), n = v.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n))), bin = 28 + n, out = {};
+  const get = i => { const a = j.accessors[i], w = j.bufferViews[a.bufferView], C = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType], k = { SCALAR: 1, VEC3: 3 }[a.type]; return [new C(b.slice(bin + (w.byteOffset || 0) + (a.byteOffset || 0)).slice(0, a.count * k * C.BYTES_PER_ELEMENT)), k]; };
+  for (const o of j.nodes) if (o.mesh !== undefined) { const p = j.meshes[o.mesh].primitives[0], g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(...get(p.attributes.POSITION))); g.setAttribute('normal', new T.BufferAttribute(...get(p.attributes.NORMAL))); g.setIndex(new T.BufferAttribute(...get(p.indices))); out[o.name] = g; }
+  return out;
+}
+export const CHOICE = ['#ff5b4d', '#ffbf1f', '#12b58c', '#2f86ff'];     // 보기 색 (왼쪽 위부터)
+// 분수가 섞인 글을 캔버스에 그린다. {3/4}, {1 3/4}
+export function drawMath(g, text, cx, cy, size, maxW, font) {
+  const parts = String(text).split(/(\{[^}]+\})/).filter(Boolean).map(s => { const m = s.match(/^\{(?:(.+) )?(.+)\/(.+)\}$/); return m ? { w: m[1] || '', n: m[2], d: m[3] } : { s }; });
+  let z = size, W; const F = k => g.font = `${k}px ${font}`;
+  const measure = () => parts.reduce((a, p) => { if (p.s) { F(z); return a + (p.width = g.measureText(p.s).width); } F(z); p.ww = p.w ? g.measureText(p.w).width + z * .12 : 0; F(z * .68); p.fw = Math.max(g.measureText(p.n).width, g.measureText(p.d).width) + z * .16; return a + (p.width = p.ww + p.fw); }, 0);
+  while ((W = measure()) > maxW && z > 14) z *= .92;
+  let x = cx - W / 2; g.textBaseline = 'middle'; g.textAlign = 'left';
+  for (const p of parts) { if (p.s) { F(z); g.fillText(p.s, x, cy); } else { if (p.w) { F(z); g.fillText(p.w, x, cy); } const fx = x + p.ww + p.fw / 2; g.textAlign = 'center'; F(z * .68); g.fillText(p.n, fx, cy - z * .4); g.fillText(p.d, fx, cy + z * .44); g.fillRect(fx - p.fw / 2 + z * .04, cy - z * .035, p.fw - z * .08, z * .075); g.textAlign = 'left'; } x += p.width; }
+}
+export const mathHTML = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]).replace(/\{(?:([^{} ]+) )?([^{}/]+)\/([^{}]+)\}/g, (_, w, n, d) => `${w || ''}<span class="fr"><i>${n}</i><i>${d}</i></span>`);

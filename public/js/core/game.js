@@ -3,8 +3,8 @@ import { layoutOf, tileAt, fallTime, barAngle, barOn, GIMMICKS } from './layout.
 import { newBody, step, respawn, flagsOf, F, RADIUS } from './physics.js';
 import { pickQuestions, UNIT_BY_ID } from './bank.js';
 
-export const KINDS = ['penguin', 'bear', 'rabbit', 'cat', 'chick', 'frog', 'puppy', 'dino'];
-export const KIND_NAMES = { penguin: '펭귄', bear: '곰', rabbit: '토끼', cat: '고양이', chick: '병아리', frog: '개구리', puppy: '강아지', dino: '공룡' };
+export const KINDS = ['star', 'flower', 'fish', 'mochi', 'glitter', 'cheese'];
+export const KIND_NAMES = { star: '별젤리', flower: '꽃젤리', fish: '물고기젤리', mochi: '찹쌀떡', glitter: '반짝이', cheese: '치즈' };
 const ADJ = ['용감한', '신나는', '졸린', '배고픈', '번개', '반짝', '포근한', '씩씩한', '느긋한', '수줍은', '엉뚱한', '날쌘', '말랑한', '든든한', '웃는', '춤추는'];
 export const randomName = (kind, rnd = Math.random) => `${ADJ[Math.floor(rnd() * ADJ.length)]} ${KIND_NAMES[kind]}`;
 export const HUES = 10, EMOTES = 6, MAX_PLAYERS = 45;
@@ -90,7 +90,7 @@ export class GameRoom {
       case 'm': {
         if (!p || !Array.isArray(m.p)) return;
         const [x, y, z, r, f] = m.p; if (![x, y, z, r].every(Number.isFinite)) return;
-        p.x = Math.max(-40, Math.min(40, x / 100)); p.y = Math.max(-5, Math.min(20, y / 100)); p.z = Math.max(-40, Math.min(40, z / 100)); p.r = r / 100; p.f = f & 127; p.dirty = true;
+        p.x = Math.max(-40, Math.min(40, x / 100)); p.y = Math.max(-9, Math.min(20, y / 100)); p.z = Math.max(-40, Math.min(40, z / 100)); p.r = r / 100; p.f = f & 127; p.dirty = true;
         if (p.y > -.3 && p.y < .3 && (rd.phase === 'decide' || rd.phase === 'lobby' || (rd.phase === 'lock' && !rd.judged))) {
           const L = layoutOf(rd), g = tileAt(L, p.x, p.z); if (g >= 0) p.side = L.tiles[g].zone;
         }
@@ -249,7 +249,7 @@ export class GameRoom {
           else if (!ai.sure) { ai.choice = Math.random() < ai.skill ? ans : (ans + 1 + Math.floor(Math.random() * (L.n - 1))) % L.n; ai.sure = Math.random() < .8; }
           spot(ai.choice); ai.think = now + (left < 4 ? 900 : 1200) + Math.random() * 2200;
         } else if (rd.phase === 'lobby' || rd.phase === 'intro') { ai.sure = false; spot(any()); ai.think = now + 1800 + Math.random() * 4000; if (Math.random() < .1) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); }
-        else if (rd.phase === 'reveal') { ai.think = now + 700 + Math.random() * 900; if (b.ground) { inp.jump = true; b.r = Math.random() * 6.28; if (Math.random() < .12) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); } }
+        else if (rd.phase === 'reveal') { ai.think = now + 700 + Math.random() * 900; if (b.ground) { inp.jump = true; b.r = Math.random() * 6.28; if (Math.random() < .03) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); } }
       }
       let tx = ai.tx, tz = ai.tz;
       if (rd.phase === 'lock' || rd.phase === 'reveal') { tx = b.x; tz = b.z; }

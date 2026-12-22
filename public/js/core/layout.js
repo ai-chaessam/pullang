@@ -2,7 +2,7 @@
 // 보기가 2, 3, 4개일 때 섬이 그 수만큼 생기고, 가운데(zone -1)에서 갈라진다.
 export const HEX = 0.95;                    // 육각 바닥 반지름
 const DX = 1.5 * HEX, DZ = Math.sqrt(3) * HEX;
-export const SEA_Y = -2.6;
+export const SEA_Y = -6.4;                  // 볼풀 높이
 const key = (q, r) => q * 100 + r;
 const at = (deg, d) => [Math.cos(deg * Math.PI / 180) * d, Math.sin(deg * Math.PI / 180) * d];
 
