@@ -29,7 +29,7 @@ export class Stage {
     else if (view === 'party') { px = Math.sin(t * .25) * 4; py = 5; pz = nr ? 21 : 15; lx = nr ? 0 : 3.4; ly = nr ? 4 : 2; lz = 0; k = 1.8; }
     else if (view === 'tv' || view === 'lobby' || !me) { px = Math.sin(t * .2) * 5; py = 19; pz = 25; lx = 0; ly = -1; lz = -.5; k = 1.6; if (won) { px = ans.x * .6; py = 11; pz = ans.z + 17; lx = ans.x; lz = ans.z; k = 2.2; } if (nr) { py += 9; pz += 14; } }
     else {
-      const y = Math.max(-4, me.y); px = me.x * .72; py = 13.4 + y * .5; pz = me.z * .8 + 16.2; lx = me.x * .8; ly = .4 + y * .55; lz = me.z * .8 - 2.6; k = 6;
+      const y = Math.max(-4, me.y); px = me.x * .82; py = 11.4 + y * .5; pz = me.z * .97 + 13; lx = me.x * .9; ly = .4 + y * .55; lz = me.z * .97 - 1.6; k = 6;
       if (rd.phase === 'lock') { px *= .8; py += 2; pz += 3.5; lx *= .75; k = 3; } if (rd.phase === 'reveal') { py -= 1.5; pz -= .5; k = 3; }
       if (nr) { py += 4; pz += 5; }
     }
@@ -37,7 +37,7 @@ export class Stage {
     for (const [v, a] of [[P, [px, py, pz]], [K, [lx, ly, lz]]]) { v.x = damp(v.x, a[0], k, dt); v.y = damp(v.y, a[1], k, dt); v.z = damp(v.z, a[2], k, dt); }
     this.shake = damp(this.shake, 0, 3.2, dt); const s = this.shake * .3; this.cam.position.set(P.x + Math.sin(t * 53) * s, P.y + Math.sin(t * 61) * s, P.z); this.cam.lookAt(K);
     this.world.update(dt, t, now, rd); this.av.interp(now - 190, dt);
-    this.pads.update(dt, now, rd, this.av.map.values(), gifts, this.fx, cb); this.av.update(dt, now, { leader, party: view === 'party', names: view !== 'home', near: view === 'me' ? me : null });
+    this.pads.update(dt, now, rd, this.av.map.values(), gifts, this.fx, cb, view === 'me' ? me : null); this.av.update(dt, now, { leader, party: view === 'party', names: view !== 'home', near: view === 'me' ? me : null });
     this.fx.update(dt, now, balls, windAt(rd, now)); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
   }
 }

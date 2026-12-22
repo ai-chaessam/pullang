@@ -64,8 +64,9 @@ export const backOut = t => { t = clamp(t) - 1; return t * t * (2.9 * t + 1.9) +
 // GLB에서 모양만 꺼낸다 (이름 → 도형). 재질은 화면 쪽에서 입힌다.
 export async function loadShapes(url) {
   const b = url instanceof ArrayBuffer ? url : await (await fetch(url)).arrayBuffer(), v = new DataView(b), n = v.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n))), bin = 28 + n, out = {};
-  const get = i => { const a = j.accessors[i], w = j.bufferViews[a.bufferView], C = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType], k = { SCALAR: 1, VEC3: 3 }[a.type]; return [new C(b.slice(bin + (w.byteOffset || 0) + (a.byteOffset || 0)).slice(0, a.count * k * C.BYTES_PER_ELEMENT)), k]; };
-  for (const o of j.nodes) if (o.mesh !== undefined) { const p = j.meshes[o.mesh].primitives[0], g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(...get(p.attributes.POSITION))); g.setAttribute('normal', new T.BufferAttribute(...get(p.attributes.NORMAL))); g.setIndex(new T.BufferAttribute(...get(p.indices))); out[o.name] = g; }
+  const get = i => { const a = j.accessors[i], w = j.bufferViews[a.bufferView], C = { 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType], k = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type]; return [new C(b.slice(bin + (w.byteOffset || 0) + (a.byteOffset || 0)).slice(0, a.count * k * C.BYTES_PER_ELEMENT)), k]; };
+  for (const o of j.nodes) if (o.mesh !== undefined) { const p = j.meshes[o.mesh].primitives[0], g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(...get(p.attributes.POSITION))); g.setAttribute('normal', new T.BufferAttribute(...get(p.attributes.NORMAL))); g.setIndex(new T.BufferAttribute(...get(p.indices)));
+    const q = p.attributes; if (q.TEXCOORD_0 !== undefined) g.setAttribute('uv', new T.BufferAttribute(...get(q.TEXCOORD_0))); if (q.COLOR_0 !== undefined) { const [c, k] = get(q.COLOR_0), d = c instanceof Uint16Array ? 65535 : 1, r = new Float32Array(c.length / k * 3); for (let i = 0; i < r.length; i++) r[i] = c[(i / 3 | 0) * k + i % 3] / d; g.setAttribute('color', new T.BufferAttribute(r, 3)); } out[o.name] = g; }
   return out;
 }
 export const CHOICE = ['#ff5b4d', '#ffbf1f', '#12b58c', '#2f86ff'];     // 보기 색 (왼쪽 위부터)

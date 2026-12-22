@@ -3,10 +3,11 @@ import { layoutOf, tileAt, fallTime, barAngle, barOn, GIMMICKS } from './layout.
 import { newBody, step, respawn, flagsOf, F, RADIUS } from './physics.js';
 import { pickQuestions, UNIT_BY_ID } from './bank.js';
 
-export const KINDS = ['star', 'flower', 'fish', 'mochi', 'glitter', 'cheese'];
-export const KIND_NAMES = { star: '별젤리', flower: '꽃젤리', fish: '물고기젤리', mochi: '찹쌀떡', glitter: '반짝이', cheese: '치즈' };
+export const KINDS = ['star', 'flower', 'fish', 'mochi', 'glitter', 'cheese', 'pudding', 'slime'];
+export const KIND_NAMES = { star: '별젤리', flower: '꽃젤리', fish: '물고기젤리', mochi: '찹쌀떡', glitter: '반짝이', cheese: '치즈', pudding: '푸딩', slime: '슬라임' };
 const ADJ = ['용감한', '신나는', '졸린', '배고픈', '번개', '반짝', '포근한', '씩씩한', '느긋한', '수줍은', '엉뚱한', '날쌘', '말랑한', '든든한', '웃는', '춤추는'];
 export const randomName = (kind, rnd = Math.random) => `${ADJ[Math.floor(rnd() * ADJ.length)]} ${KIND_NAMES[kind]}`;
+export const BEST_HUE = { star: 4, flower: 2, fish: 5, mochi: 9, glitter: 8, cheese: 1, pudding: 0, slime: 3 };   // 원화에 그린 색
 export const HUES = 10, EMOTES = 6, MAX_PLAYERS = 45;
 const BAD = /시발|씨발|씨바|ㅅㅂ|ㅂㅅ|병신|개새|새끼|ㅈㄴ|존나|좆|지랄|닥쳐|꺼져|미친|fuck|shit|sex|섹스|보지|자지|느금|엠창|한남|한녀|장애인/i;
 
@@ -73,7 +74,7 @@ export class GameRoom {
     const bots = [...this.players.values()].filter(p => p.bot);
     for (let i = bots.length; i < this.settings.bots; i++) {
       const kind = KINDS[Math.floor(Math.random() * KINDS.length)];
-      const p = this.makePlayer({ bot: true, kind, hue: Math.floor(Math.random() * HUES), name: randomName(kind) });
+      const p = this.makePlayer({ bot: true, kind, hue: Math.random() < .6 ? BEST_HUE[kind] : Math.floor(Math.random() * HUES), name: randomName(kind) });
       p.body = newBody(p.x, p.z); p.ai = { skill: .5 + Math.random() * .4, tx: p.x, tz: p.z, think: 0, choice: null, input: { x: 0, z: 0 } };
       this.send(null, { t: 'join', p: this.pub(p) });
     }

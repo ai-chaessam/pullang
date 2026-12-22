@@ -1,8 +1,8 @@
 // 홈페이지: 퀴즈 고르기, 맵 고르기, 방 열기, 코드로 들어가기
 import { UNITS, UNIT_BY_ID, build } from './core/bank.js';
-import { KINDS, KIND_NAMES } from './core/game.js';
+import { KINDS, KIND_NAMES, BEST_HUE as BEST } from './core/game.js';
 const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const COLORS = ['#ff6f61', '#ff9f43', '#ffd23f', '#8fd14f', '#23c8a0', '#46b8ff', '#6f86ff', '#ff8fb8', '#c98b5e', '#eef4f7'], BEST = { star: 4, flower: 2, fish: 5, mochi: 9, glitter: 6, cheese: 1 };
+const COLORS = ['#f4483c', '#ffa726', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
 const MAPS = [
   { id: 'floor', name: '바닥 무너지기', tip: '정답 섬으로 뛰어가요. 틀린 섬은 볼풀로 와르르 떨어져요.', on: true },
   { id: 'door', name: '문 뚫고 달리기', tip: '정답이 적힌 문만 뚫려요. 틀린 문에는 철퍼덕 붙어요.' },

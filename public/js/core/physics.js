@@ -1,7 +1,7 @@
 import { tileAt, solidAt, layoutOf, SEA_Y, barAngle, barOn, rainDrop, RAIN_GAP, RAIN_FALL, RAIN_R, windAt } from './layout.js';
 
 export const F = { DASH: 1, FROZEN: 2, GIANT: 4, FAST: 8, GHOST: 16, SWIM: 32, AIR: 64, AWAY: 128 };
-export const RADIUS = .62;
+export const RADIUS = .7;
 
 export const newBody = (x = 0, z = 0) => ({
   x, y: 0, z, vx: 0, vy: 0, vz: 0, r: Math.PI, ground: true, swim: false,
