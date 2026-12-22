@@ -17,4 +17,5 @@
 - 문제마다 먼저 혼자 답을 고르고(`think`) 섬으로 뛴다(`decide`). 리포트에는 먼저 고른 답만 남긴다. 한 학생의 한 수업은 D1 한 줄이다.
 - 구글 로그인 번호는 `wrangler.jsonc` 의 `GOOGLE_CLIENT_ID` 에 적는다(비밀이 아님). 비어 있으면 예시 반만 보인다.
 - 새로고침식 폴링은 쓰지 않는다. 방은 웹소켓 하나로 움직인다.
+- 주소는 pullang.chaessam.com, 저장소와 워커 이름은 `pullang`. main 에 올리면 Workers Builds 가 저절로 배포한다.
 - 확인: `npm test`, `npx wrangler dev`
