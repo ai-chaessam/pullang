@@ -49,7 +49,7 @@ export class Malangs {
     this.M = new T.Matrix4(); this.R = new T.Matrix4(); this.c = new T.Color();
   }
   redraw() {
-    const g = this.eg; g.clearRect(0, 0, 768, 256); EMOTE_TEXT.forEach((s, i) => { const x = i % 3 * 256, y = (i / 3 | 0) * 128; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x + 14, y + 10, 228, 82, 40); g.fill(); g.beginPath(); g.moveTo(x + 108, y + 88); g.lineTo(x + 128, y + 122); g.lineTo(x + 146, y + 88); g.fill(); g.fillStyle = '#17434b'; g.font = "50px Jua, Pretendard, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x + 128, y + 54); }); this.bub.tex.needsUpdate = true;
+    const g = this.eg; g.clearRect(0, 0, 768, 256); EMOTE_TEXT.forEach((s, i) => { const x = i % 3 * 256, y = (i / 3 | 0) * 128; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x + 14, y + 10, 228, 82, 40); g.fill(); g.beginPath(); g.moveTo(x + 108, y + 88); g.lineTo(x + 128, y + 122); g.lineTo(x + 146, y + 88); g.fill(); g.fillStyle = '#17434b'; g.font = "50px Jalnan, Pretendard, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x + 128, y + 54); }); this.bub.tex.needsUpdate = true;
     for (const a of this.map.values()) this.label(a);
   }
   label(a) { const g = this.lg, x = a.cell % 4 * 256, y = (a.cell / 4 | 0) * 64; g.clearRect(x, y, 256, 64); g.font = '700 32px Pretendard, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = 'rgba(12,54,62,.9)'; g.strokeText(a.name, x + 128, y + 33, 236); g.fillStyle = a.me ? '#ffe14d' : '#fff'; g.fillText(a.name, x + 128, y + 33, 236); this.labels.tex.needsUpdate = true; }

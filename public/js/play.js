@@ -4,16 +4,16 @@ import { ballHits } from './core/game.js';
 const SEND = 190;            // 내 위치는 이 간격(밀리초)보다 자주 보내지 않는다
 export class Play {
   constructor(stage, input, sound, ui) { Object.assign(this, { stage, input, sound, ui }); this.reset(); }
-  reset() { this.stage.av.clear(); this.rd = { phase: 'lobby' }; this.gifts = []; this.balls = []; this.me = null; this.id = null; this.score = new Map(); this.leader = null; this.sent = 0; this.last = ''; this.ammo = 0; this.fired = {}; }
+  reset() { this.stage.av.clear(); this.people = new Map(); this.end = null; this.rd = { phase: 'lobby' }; this.gifts = []; this.balls = []; this.me = null; this.id = null; this.score = new Map(); this.leader = null; this.sent = 0; this.last = ''; this.ammo = 0; this.fired = {}; }
   open(net) { this.net = net; }
   close() { this.net?.close(); this.net = null; this.reset(); }
   now() { return this.net ? this.net.now() : Date.now(); }
   on(m) {
     const av = this.stage.av, snd = this.sound;
     switch (m.t) {
-      case 'welcome': av.clear(); this.id = m.you; this.gifts = m.gifts || []; for (const p of m.players) this.join(p); this.setRd(m.rd); this.ui.welcome?.(m); break;
-      case 'join': this.join(m.p); break;
-      case 'leave': av.remove(m.id); break;
+      case 'welcome': av.clear(); this.people.clear(); this.me = null; this.end = m.end; this.id = m.you; this.gifts = m.gifts || []; for (const p of m.players) this.join(p); this.setRd(m.rd); this.ui.welcome?.(m); break;
+      case 'join': this.join(m.p); this.ui.people?.(); break;
+      case 'leave': av.remove(m.id); this.people.delete(m.id); this.ui.people?.(); break;
       case 'p': for (let i = 0; i < m.l.length; i += 6) { const [id, x, y, z, r, f] = m.l.slice(i, i + 6), a = av.map.get(id); if (!a) continue; a.ghost = !!(f & F.GHOST); if (a.local) continue; const splash = (f & F.SWIM) && !(a.lf & F.SWIM); a.lf = f; a.buf.push({ t: m.s, x: x / 100, y: y / 100, z: z / 100, r: r / 100, f }); if (splash) { this.stage.fx.splash(x / 100, z / 100, .8); snd.play('pit', .5); } } break;
       case 'rd': this.setRd(m.rd); break;
       case 'hit': { const a = av.map.get(m.id); if (!a) break; av.bump(m.id, 8); av.bump(m.by, 5); this.stage.fx.puff(a.x, a.y + .6, a.z, 7); snd.play('hit', m.id === this.id || m.by === this.id ? 1 : .35); if (m.id === this.id) { Object.assign(this.me, { vx: m.dx, vz: m.dz, vy: 4.5, ground: false }); this.stage.shake = .8; } break; }
@@ -25,7 +25,9 @@ export class Play {
       default: this.ui.msg?.(m);
     }
   }
-  join(p) { const me = p.id === this.id, a = this.stage.av.add(p, me); a.local = me; this.score.set(p.id, p.score || 0); if (me && !this.me) this.me = newBody(p.x, p.z); }
+  // 결과 화면에서 줄 세웠던 말랑이들을 다시 판 위로
+  restore() { this.stage.av.clear(); for (const p of this.people.values()) this.join(p); this.score.clear(); this.leader = null; }
+  join(p) { this.people.set(p.id, p); if (this.rd.phase === 'end') return; const me = p.id === this.id, a = this.stage.av.add(p, me); a.local = me; this.score.set(p.id, p.score || 0); if (me && !this.me) this.me = newBody(p.x, p.z); }
   setRd(rd) {
     const prev = this.rd; this.rd = rd; const isNew = prev.phase !== rd.phase || prev.n !== rd.n; if (!isNew) return this.ui.rd?.(rd, false);
     this.fired = {}; if (rd.phase === 'intro') { this.ammo = 0; this.balls = []; if (this.me) this.me.giant = this.me.fast = 0; this.sound.play('card'); }

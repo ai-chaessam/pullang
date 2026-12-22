@@ -20,7 +20,7 @@ export class Pads {
   }
   setChoices(c) {
     const g = this.cv.getContext('2d'); g.clearRect(0, 0, 1024, 1024);
-    c?.forEach((s, i) => { const x = i % 2 * 512, y = (i >> 1) * 256; g.fillStyle = 'rgba(8,52,60,.28)'; g.beginPath(); g.roundRect(x + 22, y + 34, 468, 190, 95); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x + 22, y + 20, 468, 190, 95); g.fill(); g.fillStyle = CHOICE[i]; g.beginPath(); g.roundRect(x + 36, y + 34, 440, 162, 81); g.fill(); g.fillStyle = i === 1 ? '#4a2c00' : '#fff'; drawMath(g, s, x + 256, y + 117, 104, 380, 'Jua, Pretendard, sans-serif'); }); this.signs.tex.needsUpdate = true;
+    c?.forEach((s, i) => { const x = i % 2 * 512, y = (i >> 1) * 256; g.fillStyle = 'rgba(8,52,60,.28)'; g.beginPath(); g.roundRect(x + 22, y + 34, 468, 190, 95); g.fill(); g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x + 22, y + 20, 468, 190, 95); g.fill(); g.fillStyle = CHOICE[i]; g.beginPath(); g.roundRect(x + 36, y + 34, 440, 162, 81); g.fill(); g.fillStyle = i === 1 ? '#4a2c00' : '#fff'; drawMath(g, s, x + 256, y + 117, 104, 380, 'Jalnan, Pretendard, sans-serif'); }); this.signs.tex.needsUpdate = true;
   }
   update(dt, now, rd, bodies, gifts, fx, cb) {
     const L = layoutOf(rd), T0 = L.tiles; this.t += dt; if (L.n !== this.n2) { this.n2 = L.n; this.born = this.t; this.st.forEach(s => s.y = s.v = 0); this.fell = null; }

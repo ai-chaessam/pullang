@@ -2,35 +2,72 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8">
-<title>말랑이 바닥 무너지기 시험판</title>
+<title>말랑이 퀴즈</title>
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#7fd6c8">
+<meta name="description" content="퀴즈와 맵을 고르고 QR만 띄우면 반 전체가 말랑이가 되어 함께 뛰어요.">
+<meta name="theme-color" content="#ef3f36">
 <meta name="robots" content="noindex">
-<link rel="icon" href="data:,">
+<link rel="icon" href="img/star.webp">
+<link rel="preload" href="fonts/jalnan.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="css/style.css">
+<link rel="stylesheet" href="css/game.css">
 </head>
-<body data-screen="load">
-<canvas id="gl" aria-label="뽑기 기계 안의 말랑이들"></canvas>
-<p id="load">말랑이를 빚고 있어요</p>
+<body data-page="home">
+<header>
+  <a class="logo" href="#home">말랑이 퀴즈</a>
+  <nav><a href="#quiz" data-p="quiz">퀴즈 고르기</a><a href="#maps" data-p="maps">맵 고르기</a></nav>
+  <a class="btn s y" href="#join" data-p="join">코드로 들어가기</a>
+</header>
 
-<main id="home" class="screen">
-  <h1>말랑이<br>바닥 무너지기</h1>
-  <p class="lead">정답 섬으로 뛰어가세요. 틀린 섬은 와르르 떨어져요!</p>
-  <div class="set"><div id="sems" class="seg" role="group" aria-label="학기"></div><div id="kinds" class="seg" role="group" aria-label="말랑이 종류"></div><div id="hues" role="group" aria-label="색"></div></div>
-  <button id="go" class="btn">로봇 친구들과 놀기</button>
-  <p class="note">시험판이에요. 캐릭터는 임시 모습이고 이름도 아직 정하지 않았어요.</p>
+<main id="p-home" class="page">
+  <section class="hero">
+    <div class="say"><h1>정답으로 뛰어! 틀리면 와르르</h1><p>퀴즈와 맵을 고르고 QR만 띄우세요. 우리 반 모두가 말랑이가 되어 함께 뛰어요.</p><div class="row"><a class="btn y l" href="#quiz">퀴즈 고르기</a><a class="btn w l" href="#join">코드로 들어가기</a></div></div>
+    <img src="img/floor.webp" width="1664" height="936" alt="거대한 뽑기 기계 안에서 노란 젤리 섬이 무너지고, 말랑이들이 볼풀로 떨어지는 모습">
+  </section>
+  <section class="wrap"><h2>오늘 배운 곳에서 골라요</h2><div class="sems"><button data-go="5-1"><b>5학년 1학기</b>수학 6개 단원</button><button data-go="5-2"><b>5학년 2학기</b>수학 6개 단원</button><button data-go="6-1"><b>6학년 1학기</b>수학 6개 단원</button><button data-go="6-2"><b>6학년 2학기</b>수학 6개 단원</button></div><p class="hint">다른 학년과 과목은 차례로 채우고 있어요.</p></section>
+  <section class="friends"><div class="wrap"><h2>어떤 말랑이로 뛸까요?</h2><p>별이 든 젤리부터 쭉 늘어나는 치즈까지, 들어올 때 마음에 드는 말랑이를 골라요.</p></div><img src="img/friends.webp" width="1672" height="690" loading="lazy" alt="별젤리, 꽃젤리, 물고기젤리, 찹쌀떡, 반짝이, 치즈, 푸딩, 슬라임 말랑이"></section>
+  <footer><a href="https://chaessam.com">채쌤 스튜디오로 가기 →</a><small>제목 글꼴은 (주)여기어때컴퍼니가 제공한 여기어때 잘난체예요.</small></footer>
 </main>
 
-<section id="play" class="screen">
-  <div id="card"><div class="top"><span id="qNo"></span><span id="score">0점</span></div><div class="track"><i id="bar"></i></div><p id="qText"></p><ol id="choices"></ol><p id="why" hidden></p></div>
+<main id="p-quiz" class="page wrap">
+  <h1>어떤 퀴즈를 풀까요?</h1>
+  <div class="tools2"><div id="sems" class="seg" role="group" aria-label="학기"></div><button id="all" class="txt">이 학기 모두 고르기</button></div>
+  <div id="units"></div>
+  <div class="dock"><p id="picked" aria-live="polite"></p><button id="toMaps" class="btn">맵 고르기</button></div>
+</main>
+
+<main id="p-maps" class="page wrap">
+  <h1>어디에서 뛸까요?</h1>
+  <div id="mapList"></div>
+  <section class="opts"><h2>이렇게 놀아요</h2>
+    <dl><dt>퀴즈</dt><dd><span id="mPicked"></span> <a href="#quiz">바꾸기</a></dd><dt>문제 수</dt><dd id="sCount" class="seg"></dd><dt>한 문제 시간</dt><dd id="sTime" class="seg"></dd><dt>놀이 방식</dt><dd id="sMode" class="seg"></dd><dt>로봇 친구</dt><dd id="sBots" class="seg"></dd></dl>
+  </section>
+  <div class="dock"><button id="try" class="btn w">혼자 해 보기</button><button id="open" class="btn">방 열기</button></div>
+</main>
+
+<main id="p-join" class="page">
+  <form id="joinF" class="wrap"><h1>말랑이가 되어 들어가요</h1>
+    <div class="two"><label>방 코드<input id="codeIn" inputmode="numeric" autocomplete="off" maxlength="5" placeholder="숫자 5자리"></label><label>별명<input id="nameIn" maxlength="10" autocomplete="off" placeholder="열 글자까지"></label></div>
+    <p class="hint">진짜 이름이나 학교 이름 말고 별명을 써요. 비워 두면 재미있는 이름을 지어 줘요.</p>
+    <div id="kinds" role="group" aria-label="말랑이 종류"></div><div id="hues" role="group" aria-label="색"></div>
+    <p id="joinMsg" role="alert"></p><button id="joinGo" class="btn l">들어가기</button></form>
+</main>
+
+<dialog id="see"><h2 id="seeT"></h2><p class="hint">숫자는 할 때마다 바뀌어요.</p><ul id="seeL"></ul><form method="dialog" class="row"><button type="button" id="seeR" class="btn w s">숫자 바꿔 보기</button><button class="btn s">닫기</button></form></dialog>
+
+<section id="room">
+  <canvas id="gl" aria-label="뽑기 기계 안의 말랑이들"></canvas>
+  <div id="lobby" class="panel"><div id="qr"></div><div><p>방 코드</p><strong id="code"></strong><p id="roomNote"></p><p id="inCount" role="status"></p><button id="start" class="btn l">시작하기</button><button id="copy" class="txt">주소 복사하기</button></div></div>
+  <p id="wait">선생님이 시작하면 출발해요. 먼저 몸을 풀어 보세요!</p>
+  <div id="card"><div class="top"><span id="qNo"></span><span id="score"></span></div><div class="track"><i id="bar"></i></div><p id="qText"></p><ol id="choices"></ol><p id="why" hidden></p></div>
   <div id="big" aria-live="polite"></div>
   <div class="tools"><button id="snd">소리 끄기</button><button id="exit">그만하기</button></div>
+  <div class="ctl"><button id="hold" class="btn w s">잠깐 멈추기</button><button id="next" class="btn s">다음 문제로 가기</button></div>
   <div id="stick"><div class="base"><div class="nub"></div></div></div>
   <div class="acts"><button id="bBall" hidden>얼음 공 <em id="ammo">3</em></button><button id="bDash">밀치기</button><button id="bJump">점프하기</button></div>
   <p class="keys">방향키로 움직이고, 스페이스로 점프하고, J로 밀쳐요</p>
+  <div id="end"><div class="panel"><h2 id="rTitle"></h2><p id="rSub"></p><ol id="rank"></ol><div id="hard" hidden></div><div class="row"><button id="again" class="btn s">한 판 더 하기</button><button id="toHome" class="btn w s">방에서 나가기</button></div></div></div>
 </section>
-
-<section id="end" class="screen"><div class="panel"><h2 id="rTitle"></h2><p id="rSub"></p><ol id="rank"></ol><div class="row"><button id="again" class="btn">한 판 더 하기</button><button id="toHome" class="btn w">처음으로 가기</button></div></div></section>
 <div id="toast" role="status"></div>
 <script type="module" src="js/main.js"></script>
 </body>

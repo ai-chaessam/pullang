@@ -16,7 +16,7 @@ export class Stage {
     this.pos = new T.Vector3(0, 16, 30); this.look = new T.Vector3(); this.shake = 0; this.t = 0; this.max = Math.min(devicePixelRatio || 1, 2); this.q = this.max; this.ft = 16; this.qt = 0; this.cut = true;
     this.resize(); addEventListener('resize', () => this.resize());
   }
-  resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.q); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.narrow = w / h < 1; this.cam.fov = this.narrow ? 64 : 46; const off = this.play ? h * (this.narrow ? .06 : .1) : 0; this.cam.setViewOffset(w, h, 0, -off, w, h); }
+  resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.q); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.narrow = w / h < 1; this.cam.fov = this.narrow ? 64 : 46; const [ox, oy] = { me: [0, this.narrow ? .06 : .1], tv: [0, .16], lobby: [this.narrow ? 0 : .16, this.narrow ? -.2 : 0] }[this.play] || [0, 0]; this.cam.setViewOffset(w, h, -ox * w, -oy * h, w, h); }
   // 느린 기기에서는 화질을 스스로 낮춘다
   tune(dt) {
     if (document.hidden || dt > .3) return; this.ft = lerp(this.ft, dt * 1000, .04); this.qt += dt; if (this.qt < 2.5 || this.ft < 27) return; this.qt = 0;
@@ -24,10 +24,10 @@ export class Stage {
   }
   // view: 'me' 따라가기, 'tv' 전체, 'home' 처음 화면, 'party' 결과
   frame(dt, now, { rd, gifts = [], balls = [], view, me, leader, cb, tune = true }) {
-    if (this.play !== (view === 'me')) { this.play = view === 'me'; this.resize(); } this.t += dt; U.time.value = this.t; const t = this.t, P = this.pos, K = this.look, nr = this.narrow; let px, py, pz, lx, ly, lz, k = 4; const ans = rd.phase === 'reveal' ? layoutOf(rd).centers[rd.answer] : null, won = ans && now > rd.revealAt + 1500;
+    if (this.play !== view) { this.play = view; this.resize(); } this.t += dt; U.time.value = this.t; const t = this.t, P = this.pos, K = this.look, nr = this.narrow; let px, py, pz, lx, ly, lz, k = 4; const ans = rd.phase === 'reveal' ? layoutOf(rd).centers[rd.answer] : null, won = ans && now > rd.revealAt + 1500;
     if (view === 'home') { px = Math.sin(t * .13) * 5; py = 4.6; pz = 17 + (nr ? 6 : 0); lx = nr ? 0 : -4.2; ly = nr ? -7 : 1.6; lz = 0; k = 1.6; }
     else if (view === 'party') { px = Math.sin(t * .25) * 4; py = 5; pz = nr ? 21 : 15; lx = nr ? 0 : 3.4; ly = nr ? 4 : 2; lz = 0; k = 1.8; }
-    else if (view === 'tv' || !me) { px = Math.sin(t * .2) * 5; py = 19; pz = 25; lx = 0; ly = -1; lz = -.5; k = 1.6; if (won) { px = ans.x * .6; py = 11; pz = ans.z + 17; lx = ans.x; lz = ans.z; k = 2.2; } if (nr) { py += 9; pz += 14; } }
+    else if (view === 'tv' || view === 'lobby' || !me) { px = Math.sin(t * .2) * 5; py = 19; pz = 25; lx = 0; ly = -1; lz = -.5; k = 1.6; if (won) { px = ans.x * .6; py = 11; pz = ans.z + 17; lx = ans.x; lz = ans.z; k = 2.2; } if (nr) { py += 9; pz += 14; } }
     else {
       const y = Math.max(-4, me.y); px = me.x * .72; py = 13.4 + y * .5; pz = me.z * .8 + 16.2; lx = me.x * .8; ly = .4 + y * .55; lz = me.z * .8 - 2.6; k = 6;
       if (rd.phase === 'lock') { px *= .8; py += 2; pz += 3.5; lx *= .75; k = 3; } if (rd.phase === 'reveal') { py -= 1.5; pz -= .5; k = 3; }
@@ -37,7 +37,7 @@ export class Stage {
     for (const [v, a] of [[P, [px, py, pz]], [K, [lx, ly, lz]]]) { v.x = damp(v.x, a[0], k, dt); v.y = damp(v.y, a[1], k, dt); v.z = damp(v.z, a[2], k, dt); }
     this.shake = damp(this.shake, 0, 3.2, dt); const s = this.shake * .3; this.cam.position.set(P.x + Math.sin(t * 53) * s, P.y + Math.sin(t * 61) * s, P.z); this.cam.lookAt(K);
     this.world.update(dt, t, now, rd); this.av.interp(now - 190, dt);
-    this.pads.update(dt, now, rd, this.av.map.values(), gifts, this.fx, cb); this.av.update(dt, now, { leader, party: view === 'party' || view === 'home', names: view !== 'home', near: view === 'me' ? me : null });
+    this.pads.update(dt, now, rd, this.av.map.values(), gifts, this.fx, cb); this.av.update(dt, now, { leader, party: view === 'party', names: view !== 'home', near: view === 'me' ? me : null });
     this.fx.update(dt, now, balls, windAt(rd, now)); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
   }
 }
