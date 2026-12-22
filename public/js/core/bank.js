@@ -166,7 +166,7 @@ export function build(unit, i, rng = Math.random) {
   R = rng;
   try {
     for (let k = 0; k < 40; k++) {
-      const m = unit.t[i](); const base = { unit: unit.id, code: m.code, year: YEAR, q: m.q, why: m.why };
+      const m = unit.t[i](); const base = { unit: unit.id, i, code: m.code, year: YEAR, q: m.q, why: m.why };
       if (m.ox) return { ...base, c: ['O', 'X'], a: m.a ? 0 : 1 };
       const w = [...new Set(m.w)].filter(x => x !== m.a && !/^-|NaN|undefined|\{-/.test(x)); if (w.length < 3) continue;
       const c = [m.a, ...w.slice(0, 3)]; for (let j = 3; j > 0; j--) { const t = Math.floor(rng() * (j + 1)); [c[j], c[t]] = [c[t], c[j]]; }
@@ -176,10 +176,15 @@ export function build(unit, i, rng = Math.random) {
   } finally { R = Math.random; }
 }
 
-export function pickQuestions({ units, count }, rng = Math.random) {
+export function pickQuestions({ units, count, types }, rng = Math.random) {
   const sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
+  const out = [], seen = new Set();
+  if (types?.length) {                                  // 틀린 유형만, 숫자를 바꿔 다시 낸다
+    for (let n = 0; out.length < count; n++) { const [u, i] = types[n % types.length], q = build(UNIT_BY_ID[u], i, rng); if (seen.has(q.q) && n < count * 6) continue; seen.add(q.q); out.push(q); }
+    return sh(out);
+  }
   const us = sh(units.map(u => UNIT_BY_ID[u]).filter(Boolean)); if (!us.length) return [];
-  const bags = us.map(u => []), out = [], seen = new Set();
+  const bags = us.map(u => []);
   for (let n = 0; out.length < count; n++) {           // 고른 단원을 돌아가며, 같은 유형이 몰리지 않게
     const k = n % us.length; if (!bags[k].length) bags[k] = sh(us[k].t.map((_, i) => i));
     const q = build(us[k], bags[k].pop(), rng); if (seen.has(q.q) && n < count * 6) continue; seen.add(q.q); out.push(q);

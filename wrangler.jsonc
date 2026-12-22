@@ -8,5 +8,9 @@
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
   // id 를 적지 않으면 처음 배포할 때 D1 이 저절로 만들어진다
   "d1_databases": [{ "binding": "DB", "database_name": "newgame-db" }],
+  // 구글 로그인 번호(비밀이 아님). 구글 클라우드에서 만든 뒤 여기에 적는다
+  "vars": { "GOOGLE_CLIENT_ID": "" },
+  // 하루 한 번 1년 지난 수업 기록을 지운다
+  "triggers": { "crons": ["23 18 * * *"] },
   "observability": { "enabled": true }
 }

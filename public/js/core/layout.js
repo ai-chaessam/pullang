@@ -64,7 +64,7 @@ export const HOLE_WARN = 1800, HOLE_OPEN = 3400;
 
 // 바닥이 떨어지기 시작하는 시각 (안 떨어지면 Infinity)
 export function fallTime(i, rd) {
-  if (!rd || rd.phase === 'lobby' || rd.phase === 'intro' || rd.phase === 'end') return Infinity;
+  if (!rd || rd.phase === 'lobby' || rd.phase === 'intro' || rd.phase === 'think' || rd.phase === 'end') return Infinity;
   const L = layoutOf(rd), t = L.tiles[i];
   let f = Infinity;
   if (rd.gimmick === 'holes' && holesOf(rd).has(i)) f = rd.decideAt + HOLE_OPEN + t.h * 500;

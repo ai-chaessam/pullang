@@ -11,5 +11,9 @@
 - `public/js/main.js` 홈페이지, `public/js/room.js` 3D 방(필요할 때만 불러온다)
 - `public/js/core/` 게임 규칙과 문제. 서버(`src/worker.js`)와 브라우저가 함께 쓴다.
 - `public/js/view/` 3D 화면
+- 우리 반: 선생님 화면 `public/js/our.js`, 학생 화면 `public/js/ban.js`, 예시 반 `public/js/demo.js`, 서버 `src/ban.js`(반), `src/auth.js`(구글 로그인), `src/db.js`(D1 표). 리포트 계산은 `public/js/core/report.js`.
+- 학생의 진짜 이름은 선생님 기기에만 둔다. 서버에는 번호와 별명만 보낸다. 저장하는 정보를 바꾸면 `public/privacy.html` 도 고친다.
+- 문제마다 먼저 혼자 답을 고르고(`think`) 섬으로 뛴다(`decide`). 리포트에는 먼저 고른 답만 남긴다. 한 학생의 한 수업은 D1 한 줄이다.
+- 구글 로그인 번호는 `wrangler.jsonc` 의 `GOOGLE_CLIENT_ID` 에 적는다(비밀이 아님). 비어 있으면 예시 반만 보인다.
 - 새로고침식 폴링은 쓰지 않는다. 방은 웹소켓 하나로 움직인다.
 - 확인: `npm test`, `npx wrangler dev`

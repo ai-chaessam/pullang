@@ -1,62 +1,73 @@
 import { DurableObject } from 'cloudflare:workers';
 import { GameRoom, cleanSettings } from '../public/js/core/game.js';
+import { db, saveLesson, sweep, LIFE } from './db.js';
+import { ban, json, readBody, classFor, setRoom, studentBy } from './ban.js';
 
-const json = (o, s = 200) => Response.json(o, { status: s, headers: { 'cache-control': 'no-store' } });
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
 export default {
   async fetch(req, env) {
-    const url = new URL(req.url), p = url.pathname;
-    if (p === '/api/visit' && req.method === 'POST') return visit(env);
-    if (p === '/api/room' && req.method === 'POST') {
-      let body = {}; try { body = await req.json(); } catch {}
-      for (let i = 0; i < 12; i++) {
-        const code = String(10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000);
-        const key = await env.ROOM.get(env.ROOM.idFromName(code)).create(body.settings || {});
-        if (key) return json({ code, key });
+    const url = new URL(req.url), p = url.pathname, from = req.headers.get('origin');
+    if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (from && from !== url.origin) return json({ error: 'origin' }, 403);        // 다른 사이트가 몰래 부르지 못하게
+    const room = code => env.ROOM.get(env.ROOM.idFromName(code));
+    try {
+      if (p === '/api/visit' && req.method === 'POST') return await visit(env);
+      if (p === '/api/room' && req.method === 'POST') {
+        const body = await readBody(req); let cls = null;
+        if (body.cls) { cls = await classFor(env, req, body.cls); if (!cls) return json({ error: 'login' }, 401); const { room: old, ...c } = cls; cls = c; if (old) await room(old).replace(c.id); }      // 한 반에 방은 하나
+        for (let i = 0; i < 12; i++) {
+          const code = String(10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000);
+          const key = await room(code).create(body.settings || {}, cls);
+          if (key) { if (cls) await setRoom(env, cls.id, code); return json({ code, key, cls }); }
+        }
+        return json({ error: 'busy' }, 503);
       }
-      return json({ error: 'busy' }, 503);
-    }
-    const m = p.match(/^\/api\/room\/(\d{5})(\/ws)?$/);
-    if (m) {
-      const stub = env.ROOM.get(env.ROOM.idFromName(m[1]));
-      if (m[2]) return req.headers.get('upgrade') === 'websocket' ? stub.fetch(req) : json({ error: 'ws' }, 426);
-      return json({ ok: await stub.exists() });
-    }
-    if (p.startsWith('/api/')) return json({ error: 'not found' }, 404);
-    return env.ASSETS.fetch(req);
+      const m = p.match(/^\/api\/room\/(\d{5})(\/ws)?$/);
+      if (m) {
+        if (m[2]) return req.headers.get('upgrade') === 'websocket' ? await room(m[1]).fetch(req) : json({ error: 'ws' }, 426);
+        return json(await room(m[1]).exists());
+      }
+      return await ban(req, env, p, async code => (await room(code).exists()).ok) || json({ error: 'not found' }, 404);
+    } catch (e) { console.error(p, e.stack); return json({ error: 'server' }, 500); }
   },
+  scheduled(_, env) { return sweep(env); },          // 하루 한 번, 1년 지난 기록을 지운다
 };
 
 // 날짜별 입장 숫자만 저장한다
-let ready;
 async function visit(env) {
-  try {
-    ready ??= env.DB.prepare('CREATE TABLE IF NOT EXISTS visits (day TEXT PRIMARY KEY, n INTEGER NOT NULL)').run(); await ready;
-    const d = kst();
-    const [, r] = await env.DB.batch([
-      env.DB.prepare('INSERT INTO visits (day, n) VALUES (?1, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1').bind(d),
-      env.DB.prepare('SELECT (SELECT n FROM visits WHERE day = ?1) AS today, (SELECT SUM(n) FROM visits) AS total').bind(d),
-    ]);
-    return json(r.results[0]);
-  } catch (e) { ready = undefined; console.error('visit', e.message); return json({ error: 'db' }, 500); }
+  const D = await db(env), d = kst();
+  const [, r] = await D.batch([
+    D.prepare('INSERT INTO visits (day, n) VALUES (?1, 1) ON CONFLICT(day) DO UPDATE SET n = n + 1').bind(d),
+    D.prepare('SELECT (SELECT n FROM visits WHERE day = ?1) AS today, (SELECT SUM(n) FROM visits) AS total').bind(d),
+  ]);
+  return json(r.results[0]);
 }
 
-const LIFE = 6 * 3600e3;      // 방은 6시간 뒤에 사라진다
+const IDLE = 30 * 60e3;       // 대기실이나 결과 화면에서 30분 동안 그대로면 닫는다 (켜 둔 시간만큼 돈이 든다)
 export class Room extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.socks = new Map(); this.n = 0; ctx.blockConcurrencyWhile(async () => { this.meta = await ctx.storage.get('meta'); }); }
   live() { return this.meta && Date.now() - this.meta.at < LIFE; }
-  async exists() { return !!this.live(); }
-  async create(settings) {
+  async exists() { return { ok: !!this.live(), cls: this.live() && this.meta.cls?.code || null }; }
+  async create(settings, cls = null) {
     if (this.live()) return null;
-    this.stop(); this.meta = { key: crypto.randomUUID(), at: Date.now(), settings: cleanSettings(settings) };
+    await this.stop(); this.meta = { key: crypto.randomUUID(), at: Date.now(), settings: cleanSettings(cls ? { ...settings, first: true } : settings), cls };
     await this.ctx.storage.put('meta', this.meta); await this.ctx.storage.setAlarm(Date.now() + LIFE); return this.meta.key;
   }
-  async alarm() { for (const ws of this.socks.values()) try { ws.close(4003, 'end'); } catch {} this.stop(); this.meta = null; await this.ctx.storage.deleteAll(); }
-  stop() { clearInterval(this.iv); this.iv = null; this.game = null; }
+  async alarm() {
+    for (const [k, r] of await this.ctx.storage.list({ prefix: 'todo:' })) try { await saveLesson(this.env, r.cls, r); await this.ctx.storage.delete(k); } catch (e) { console.error('save', e.message); if (Date.now() - r.at < 86400e3) await this.ctx.storage.setAlarm(Date.now() + 5 * 60e3); else await this.ctx.storage.delete(k); return; }
+    if (this.live()) return this.ctx.storage.setAlarm(this.meta.at + LIFE);
+    for (const ws of this.socks.values()) try { ws.close(4003, 'end'); } catch {} await this.stop(); this.meta = null; if (!(await this.ctx.storage.list({ prefix: 'todo:', limit: 1 })).size) await this.ctx.storage.deleteAll();
+  }
+  // 기록을 저장한다. 안 되면 방에 잠깐 두었다가 다시 해 본다
+  async save(r) {
+    r.cls = this.meta.cls.id; const k = 'todo:' + r.id;
+    try { await saveLesson(this.env, r.cls, r); } catch (e) { console.error('save', e.message); await this.ctx.storage.put(k, r); await this.ctx.storage.setAlarm(Date.now() + 60e3); }
+  }
+  async stop() { clearInterval(this.iv); this.iv = null; const g = this.game; this.game = null; g?.leave(); await this.saving; }
   start() {
-    this.game = new GameRoom({ settings: this.meta.settings, send: (cid, m) => { const s = JSON.stringify(m); if (cid) this.out(this.socks.get(cid), s); else for (const ws of this.socks.values()) this.out(ws, s); } });
-    this.iv = setInterval(() => { try { this.game.tick(); } catch (e) { console.error('tick', e.stack); } }, 100);
+    this.game = new GameRoom({ settings: this.meta.settings, report: this.meta.cls ? r => { this.saving = this.save(r); this.ctx.waitUntil(this.saving); } : null, send: (cid, m) => { const s = JSON.stringify(m); if (cid) this.out(this.socks.get(cid), s); else for (const ws of this.socks.values()) this.out(ws, s); } });
+    this.iv = setInterval(() => { try { this.game.tick(); if (['lobby', 'end'].includes(this.game.rd.phase) && Date.now() - Math.max(this.game.rd.at, this.at || 0) > IDLE) for (const ws of this.socks.values()) ws.close(4006, 'idle'); } catch (e) { console.error('tick', e.stack); } }, 100);
   }
   out(ws, s) { try { ws?.send(s); } catch {} }
   async fetch() {
@@ -65,17 +76,27 @@ export class Room extends DurableObject {
     if (!this.live()) { ws.close(4004, 'no room'); return res; }
     if (this.socks.size > 60) { ws.close(4003, 'full'); return res; }
     if (!this.game) this.start();
-    const cid = 'c' + ++this.n; this.socks.set(cid, ws); this.game.attach(cid);
+    this.at = Date.now(); const cid = 'c' + ++this.n; this.socks.set(cid, ws); this.game.attach(cid);
     let budget = 60, at = Date.now();                     // 한 기기가 보낼 수 있는 양을 제한한다
     ws.addEventListener('message', e => {
       const now = Date.now(); budget = Math.min(60, budget + (now - at) / 1000 * 30); at = now; if (--budget < 0) return;
       if (typeof e.data !== 'string' || e.data.length > 24000) return;
       let m; try { m = JSON.parse(e.data); } catch { return; }
-      if (m?.t === 'join') m.host = m.key === this.meta?.key;
+      if (m?.t === 'join') { m.host = m.key === this.meta?.key; delete m.sid; if (this.meta?.cls && m.play) return this.enter(cid, m); }
+      if (m?.t === 'close') return this.game?.clients.get(cid)?.host ? this.shut() : null;
       try { this.game?.onMsg(cid, m); } catch (err) { console.error('msg', err.stack); }
       if (m?.t === 'settings' && this.game?.clients.get(cid)?.host) { this.meta.settings = this.game.settings; this.ctx.storage.put('meta', this.meta); }
     });
     const bye = () => { if (!this.socks.delete(cid)) return; this.game?.detach(cid); if (!this.socks.size) setTimeout(() => { if (!this.socks.size) this.stop(); }, 20000); };
     ws.addEventListener('close', bye); ws.addEventListener('error', bye); return res;
+  }
+  // 선생님이 방을 닫는다. 하던 판의 기록은 저장하고 끝낸다
+  async shut() { for (const ws of [...this.socks.values()]) try { ws.close(4005, 'closed'); } catch {} await this.stop(); if (this.meta) { this.meta.at = 0; await this.ctx.storage.put('meta', this.meta); } if (!(await this.ctx.storage.list({ prefix: 'todo:', limit: 1 })).size) await this.ctx.storage.setAlarm(Date.now() + 1000); }
+  async replace(id) { if (this.live() && this.meta.cls?.id === id) await this.shut(); }
+  // 우리 반 수업: 반에 등록한 학생인지 열쇠로 확인하고 들여보낸다
+  async enter(cid, m) {
+    let s = null; try { s = await studentBy(this.env, this.meta.cls.id, m.skey); } catch (e) { console.error('enter', e.message); return this.socks.get(cid)?.close(1013, 'db'); }
+    if (!s) return this.out(this.socks.get(cid), JSON.stringify({ t: 'stranger' }));
+    this.game?.onMsg(cid, { t: 'join', play: true, sid: s.id, token: 's' + s.id, no: s.no, name: s.nick, kind: s.kind, hue: s.hue });
   }
 }

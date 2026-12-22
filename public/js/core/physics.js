@@ -16,7 +16,7 @@ export function step(b, input, rd, now, dt) {
   if (b.swim) {                                    // 바다에 둥둥
     b.vx *= .96; b.vz *= .96; b.x += b.vx * dt; b.z += b.vz * dt;
     b.y += (SEA_Y - .25 - b.y) * Math.min(1, dt * 5);
-    const canBack = rd.phase === 'lobby' || rd.phase === 'decide' || rd.phase === 'intro' || rd.phase === 'end';
+    const canBack = ['lobby', 'intro', 'think', 'decide', 'end'].includes(rd.phase);
     if (canBack && now - b.swimAt > 1100) respawn(b, rd, now);
     return;
   }
@@ -72,7 +72,7 @@ export function step(b, input, rd, now, dt) {
 
   // 바닥
   const g = tileAt(L, b.x, b.z);
-  if (g < 0 && rd.phase === 'intro' && b.y < .1) return respawn(b, rd, now);   // 섬 모양이 바뀌면 다시 모인다
+  if (g < 0 && (rd.phase === 'intro' || rd.phase === 'think') && b.y < .1) return respawn(b, rd, now);   // 섬 모양이 바뀌면 다시 모인다
   const solid = solidAt(g, rd, now);
   if (solid && b.y <= 0 && b.y > -.7 && b.vy <= 0) {
     if (!b.ground) b.ev.push('land');

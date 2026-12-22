@@ -1,0 +1,85 @@
+// 우리 반: 선생님이 반과 학생, 수업 기록을 다루고, 학생이 반에 등록하는 길
+import { db, dropClasses, LIFE } from './db.js';
+import { verifyGoogle, login, logout, teacherOf, secret } from './auth.js';
+import { KINDS, HUES, BEST_HUE, cleanName } from '../public/js/core/game.js';
+
+const MAX_CLASS = 20, MAX_NO = 60;
+export const json = (o, s = 200, h = {}) => Response.json(o, { status: s, headers: { 'cache-control': 'no-store', ...h } });
+const no = (s, error) => json({ error }, s);
+const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
+const num = v => Number.isInteger(v) && v >= 1 && v <= MAX_NO ? v : 0;
+export async function readBody(req) { try { const t = await req.text(); if (t.length > 8000) return {}; const o = JSON.parse(t); return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
+const lookOf = b => { const kind = KINDS.includes(b.kind) ? b.kind : KINDS[0]; return [kind, Number.isInteger(b.hue) ? Math.abs(b.hue) % HUES : BEST_HUE[kind]]; };
+
+// 모르는 주소면 undefined
+export async function ban(req, env, p, live) {
+  const M = req.method, seg = p.split('/').slice(2), [a, id, sub] = seg;
+  if (!['login', 'logout', 'teacher', 'classes', 'students', 'lessons', 'class', 'me'].includes(a)) return;
+  const body = M === 'POST' || M === 'PATCH' ? await readBody(req) : {}, d = await db(env), now = Date.now();
+
+  // ---- 학생
+  if (a === 'class' && /^\d{6}$/.test(id || '')) {
+    const c = await d.prepare('SELECT id, name, open, room, room_at FROM classes WHERE code = ?1').bind(id).first(); if (!c) return no(404, 'none');
+    if (M === 'GET') {
+      const taken = c.open ? (await d.prepare("SELECT no FROM students WHERE class = ?1 AND nick != ''").bind(c.id).all()).results.map(r => r.no) : [];
+      return json({ name: c.name, open: !!c.open, taken, room: c.room && now - c.room_at < LIFE && await live(c.room) ? c.room : null });
+    }
+    if (M === 'POST') {
+      if (!c.open) return no(403, 'closed'); const n = num(body.no); if (!n) return no(400, 'no');
+      const [kind, hue] = lookOf(body), nick = cleanName(body.nick, kind);
+      // 선생님이 번호만 만들어 둔 자리는 채우고, 이미 쓰는 번호는 건드리지 않는다
+      const r = await d.prepare("INSERT INTO students (class, no, nick, kind, hue, key, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (class, no) DO UPDATE SET nick = excluded.nick, kind = excluded.kind, hue = excluded.hue WHERE nick = '' RETURNING no, nick, key").bind(c.id, n, nick, kind, hue, secret(12), now).first();
+      return r ? json(r) : no(409, 'taken');
+    }
+  }
+  if (a === 'me' && M === 'POST') {
+    const s = await d.prepare('SELECT s.id, s.no, s.nick, s.kind, s.hue, c.code, c.name FROM students s JOIN classes c ON c.id = s.class WHERE s.key = ?1').bind(String(body.key || '')).first(); if (!s) return no(404, 'none');
+    if (body.kind) { [s.kind, s.hue] = lookOf(body); if (!s.nick) s.nick = cleanName(body.nick, s.kind); await d.prepare('UPDATE students SET kind = ?2, hue = ?3, nick = ?4 WHERE id = ?1').bind(s.id, s.kind, s.hue, s.nick).run(); }
+    delete s.id; return json(s);
+  }
+
+  // ---- 선생님
+  if (a === 'login' && M === 'POST') { const g = await verifyGoogle(body.credential, env.GOOGLE_CLIENT_ID); return g ? json({ ok: true }, 200, await login(env, g)) : no(401, 'login'); }
+  if (a === 'logout' && M === 'POST') return json({ ok: true }, 200, await logout(env, req));
+  const me = await teacherOf(env, req);
+  if (a === 'teacher' && M === 'GET') return json({ in: !!me, gid: env.GOOGLE_CLIENT_ID || '', classes: me ? (await d.prepare('SELECT c.id, c.name, c.code, (SELECT COUNT(*) FROM students s WHERE s.class = c.id) AS n FROM classes c WHERE teacher = ?1 ORDER BY id').bind(me).all()).results : [] });
+  if (!me) return no(401, 'login');
+  if (a === 'teacher' && M === 'DELETE') { await d.batch([...dropClasses(d, 'teacher = ?1', me), d.prepare('DELETE FROM sessions WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM teachers WHERE id = ?1').bind(me)]); return json({ ok: true }, 200, await logout(env, req)); }
+
+  if (a === 'classes' && !id && M === 'POST') {
+    const name = clean(body.name, 20); if (!name) return no(400, 'name');
+    if ((await d.prepare('SELECT COUNT(*) AS n FROM classes WHERE teacher = ?1').bind(me).first()).n >= MAX_CLASS) return no(409, 'many');
+    for (let i = 0; i < 8; i++) { const code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000), r = await d.prepare('INSERT INTO classes (teacher, name, code, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (code) DO NOTHING RETURNING id, name, code').bind(me, name, code, now).first(); if (r) return json(r); }
+    return no(503, 'busy');
+  }
+  const n = /^\d{1,12}$/.test(id || '') ? +id : 0;
+  if (a === 'classes' && n) {
+    const c = await d.prepare('SELECT id, name, code, open FROM classes WHERE id = ?1 AND teacher = ?2').bind(n, me).first(); if (!c) return no(404, 'none');
+    if (sub === 'students' && M === 'POST') {
+      const to = num(body.to); if (!to) return no(400, 'to');
+      const st = d.prepare("INSERT INTO students (class, no, nick, kind, hue, key, at) VALUES (?1, ?2, '', ?3, ?4, ?5, ?6) ON CONFLICT (class, no) DO NOTHING");
+      await d.batch(Array.from({ length: to }, (_, i) => { const k = KINDS[i % KINDS.length]; return st.bind(n, i + 1, k, BEST_HUE[k], secret(12), now); })); return json({ ok: true });
+    }
+    if (sub) return no(404, 'none');
+    if (M === 'GET') { const [s, l] = await d.batch([d.prepare('SELECT id, no, nick, kind, hue, key FROM students WHERE class = ?1 ORDER BY no').bind(n), d.prepare('SELECT id, at, title, total, n, ok FROM lessons WHERE class = ?1 ORDER BY at DESC LIMIT 100').bind(n)]); return json({ ...c, open: !!c.open, students: s.results, lessons: l.results }); }
+    if (M === 'PATCH') { const name = clean(body.name ?? c.name, 20) || c.name, open = typeof body.open === 'boolean' ? +body.open : c.open; await d.prepare('UPDATE classes SET name = ?2, open = ?3 WHERE id = ?1').bind(n, name, open).run(); return json({ ...c, name, open: !!open }); }
+    if (M === 'DELETE') { await d.batch(dropClasses(d, 'id = ?1', n)); return json({ ok: true }); }
+  }
+  if (a === 'students' && n) {
+    const s = await d.prepare('SELECT s.id, s.class, s.no, s.nick FROM students s JOIN classes c ON c.id = s.class WHERE s.id = ?1 AND c.teacher = ?2').bind(n, me).first(); if (!s) return no(404, 'none');
+    if (M === 'GET') return json({ rows: (await d.prepare('SELECT l.id, l.at, l.title, l.total, l.qs, r.ans, r.ok, r.score FROM (SELECT * FROM lessons WHERE class = ?1 ORDER BY at DESC LIMIT 40) l JOIN results r ON r.lesson = l.id AND r.student = ?2 ORDER BY l.at DESC').bind(s.class, n).all()).results.map(r => ({ ...r, qs: JSON.parse(r.qs), ans: JSON.parse(r.ans) })) });
+    if (M === 'PATCH') { const nick = body.nick === undefined ? s.nick : body.nick === '' ? '' : cleanName(body.nick, 'star'), r = await d.prepare('UPDATE students SET nick = ?2, key = COALESCE(?3, key) WHERE id = ?1 RETURNING nick, key').bind(n, nick, body.rekey ? secret(12) : null).first(); return json(r); }
+    if (M === 'DELETE') { await d.batch([d.prepare('DELETE FROM results WHERE student = ?1 AND lesson IN (SELECT id FROM lessons WHERE class = ?2)').bind(n, s.class), d.prepare('DELETE FROM students WHERE id = ?1').bind(n)]); return json({ ok: true }); }
+  }
+  if (a === 'lessons' && /^[\w-]{10,40}$/.test(id || '')) {
+    const l = await d.prepare('SELECT l.* FROM lessons l JOIN classes c ON c.id = l.class WHERE l.id = ?1 AND c.teacher = ?2').bind(id, me).first(); if (!l) return no(404, 'none');
+    if (M === 'GET') return json({ ...l, qs: JSON.parse(l.qs), rows: (await d.prepare('SELECT r.student, r.ans, r.ok, r.score, s.no, s.nick FROM results r JOIN students s ON s.id = r.student WHERE r.lesson = ?1 ORDER BY s.no').bind(id).all()).results.map(r => ({ ...r, ans: JSON.parse(r.ans) })) });
+    if (M === 'DELETE') { await d.batch([d.prepare('DELETE FROM results WHERE lesson = ?1').bind(id), d.prepare('DELETE FROM lessons WHERE id = ?1').bind(id)]); return json({ ok: true }); }
+  }
+  return no(404, 'none');
+}
+
+// 방을 열 때: 내 반이 맞는지 보고, 반에 지금 방 번호를 적어 둔다
+export async function classFor(env, req, id) { const me = await teacherOf(env, req); return me && Number.isInteger(id) ? (await db(env)).prepare('SELECT id, name, code, room FROM classes WHERE id = ?1 AND teacher = ?2').bind(id, me).first() : null; }
+export const setRoom = async (env, id, code) => (await db(env)).prepare('UPDATE classes SET room = ?2, room_at = ?3 WHERE id = ?1').bind(id, code, Date.now()).run();
+export const studentBy = async (env, cls, key) => (await db(env)).prepare("SELECT id, no, nick, kind, hue FROM students WHERE key = ?1 AND class = ?2 AND nick != ''").bind(String(key || ''), cls).first();

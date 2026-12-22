@@ -14,7 +14,7 @@ export class Play {
       case 'welcome': av.clear(); this.people.clear(); this.me = null; this.end = m.end; this.id = m.you; this.gifts = m.gifts || []; for (const p of m.players) this.join(p); this.setRd(m.rd); this.ui.welcome?.(m); break;
       case 'join': this.join(m.p); this.ui.people?.(); break;
       case 'leave': av.remove(m.id); this.people.delete(m.id); this.ui.people?.(); break;
-      case 'p': for (let i = 0; i < m.l.length; i += 6) { const [id, x, y, z, r, f] = m.l.slice(i, i + 6), a = av.map.get(id); if (!a) continue; a.ghost = !!(f & F.GHOST); if (a.local) continue; const splash = (f & F.SWIM) && !(a.lf & F.SWIM); a.lf = f; a.buf.push({ t: m.s, x: x / 100, y: y / 100, z: z / 100, r: r / 100, f }); if (splash) { this.stage.fx.splash(x / 100, z / 100, .8); snd.play('pit', .5); } } break;
+      case 'p': for (let i = 0; i < m.l.length; i += 6) { const [id, x, y, z, r, f] = m.l.slice(i, i + 6), a = av.map.get(id); if (!a) continue; a.ghost = !!(f & F.GHOST); if (a.local) continue; const splash = (f & F.SWIM) && !(a.lf & F.SWIM); a.lf = f; if (a.buf.length > 30) a.buf.splice(0, 20); a.buf.push({ t: m.s, x: x / 100, y: y / 100, z: z / 100, r: r / 100, f }); if (splash) { this.stage.fx.splash(x / 100, z / 100, .8); snd.play('pit', .5); } } break;
       case 'rd': this.setRd(m.rd); break;
       case 'hit': { const a = av.map.get(m.id); if (!a) break; av.bump(m.id, 8); av.bump(m.by, 5); this.stage.fx.puff(a.x, a.y + .6, a.z, 7); snd.play('hit', m.id === this.id || m.by === this.id ? 1 : .35); if (m.id === this.id) { Object.assign(this.me, { vx: m.dx, vz: m.dz, vy: 4.5, ground: false }); this.stage.shake = .8; } break; }
       case 'ball': this.balls.push(m); snd.play('throw', .6); break;
@@ -44,7 +44,7 @@ export class Play {
       const inp = this.input.read(), quiet = rd.phase === 'end'; if (quiet) inp.x = inp.z = 0;
       let left = Math.min(dt, .1); while (left > 1e-4) { const h = Math.min(1 / 60, left); step(me, inp, rd, now - (left - h) * 1000, h); inp.jump = inp.dash = false; left -= h; }
       if (inp.ball && (this.ammo > 0 || a.ghost)) { this.ammo = Math.max(0, this.ammo - 1); this.net.send({ t: 'ball', r: me.r }); this.ui.item?.(null, this.ammo); }
-      if (inp.emote !== null) this.net.send({ t: 'emote', e: inp.emote });
+      if (inp.emote !== null && rd.phase === 'think') this.ui.pick(inp.emote); else if (inp.emote !== null) this.net.send({ t: 'emote', e: inp.emote });
       for (const o of av.map.values()) { if (o === a || o.f & F.SWIM) continue; const ox = me.x - o.x, oz = me.z - o.z, d = Math.hypot(ox, oz), min = RADIUS * 2 * (me.giant > 0 || o.f & F.GIANT ? 1.5 : 1.08); if (d > min || d < .001 || Math.abs(me.y - o.y) > 1.2 || me.swim) continue; const k = (min - d) * (me.giant > 0 ? .15 : .55); me.x += ox / d * k; me.z += oz / d * k; if (Math.hypot(me.vx, me.vz) > 3 && now - (o.touch || 0) > 260) { o.touch = now; av.bump(o.id, 3); av.bump(this.id, 3); } if (me.dashT > 0 && now - (this.hitAt || 0) > 240) { this.hitAt = now; this.net.send({ t: 'hit', id: o.id, dx: -ox, dz: -oz }); } }
       if (rd.phase === 'decide') for (const g of this.gifts) if (Math.hypot(g.x - me.x, g.z - me.z) < 1.25 && me.y < 1.2 && now - (g.asked || 0) > 500) { g.asked = now; this.net.send({ t: 'pick', i: g.i }); }
       for (const b of this.balls) if (b.by !== this.id && !b.done && me.giant <= 0 && ballHits(b, now, me)) { b.done = true; me.frozen = 1.4; me.vx = me.vz = 0; sound.play('freeze'); }
@@ -53,7 +53,7 @@ export class Play {
       const p = [me.x, me.y, me.z].map(v => Math.round(v * 100)), key = p.map(v => Math.round(v / 5)) + ',' + a.f; if (now - this.sent > SEND && key !== this.last) { this.sent = now; this.last = key; this.net.send({ t: 'm', p: [...p, Math.round(me.r * 100), a.f & 127] }); }
     }
     this.balls = this.balls.filter(b => now - b.at < 1200 && !b.done);
-    if (rd.phase === 'decide') { const s = Math.ceil((rd.lockAt - now) / 1000); if (s <= 3 && s > 0) this.once('c' + s, () => sound.play('tick')); }
+    if (rd.phase === 'decide' || rd.phase === 'think') { const s = Math.ceil(((rd.phase === 'think' ? rd.thinkEnd : rd.lockAt) - now) / 1000); if (s <= 3 && s > 0) this.once(rd.phase + s, () => sound.play('tick')); }
     if (rd.phase === 'reveal' && now > rd.revealAt) { this.once('fall', () => { sound.play('crumble'); stage.shake = 1.4; }); if (now > rd.revealAt + 1300) this.once('res', () => { const r = rd.res?.[this.id], ok = r && r[0] === rd.answer; sound.play(ok || !r ? 'good' : 'bad'); if (ok && me) stage.fx.confetti(me.x, 1.5, me.z, 70); for (const o of av.map.values()) if (rd.res?.[o.id]?.[0] === rd.answer && o.bot) { o.emote = [0, 1, 5][o.id % 3]; o.emoteT = o.id % 6 ? 0 : 1.9; } this.ui.judged?.(rd, r); }); }
     stage.frame(dt, now, { rd, gifts: this.gifts, balls: this.balls, view, me, leader: this.leader, cb: s => sound.play(s) });
     this.ui.tick?.(now, rd, me);
