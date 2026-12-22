@@ -3,7 +3,7 @@ import { T, U, inst, mat, Billboards, canvas, clamp, lerp, damp } from './kit.js
 import { F } from '../core/physics.js';
 import { SEA_Y } from '../core/layout.js';
 
-export const COLORS = ['#f4483c', '#ffa726', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
+export const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
 // 겉면: [불투명도, 무늬]  무늬 0 맑은 젤리, 1 반짝이, 2 소용돌이, 3 가루 묻은 떡, 4 속이 안 비침
 const LOOK = { star: [.16, 0], flower: [.14, 0], fish: [.14, 0], mochi: [1, 3], glitter: [.72, 1], cheese: [1, 4], pudding: [1, 4], slime: [1, 2] };
 const GEL = { star: 1, flower: 1, fish: 1, glitter: 1 };   // 속이 비쳐서 안쪽 면도 그리는 말랑이
