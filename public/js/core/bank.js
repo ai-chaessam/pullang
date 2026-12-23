@@ -8,6 +8,7 @@
 export const YEAR = 2026;
 import { KOR_LOW } from './kor-low.js'; import { KOR_MID } from './kor-mid.js'; import { KOR_HIGH } from './kor-high.js';
 import { SOC_MID } from './soc-mid.js'; import { SOC_HIGH } from './soc-high.js'; import { SCI_MID } from './sci-mid.js'; import { SCI_HIGH } from './sci-high.js';
+import { SAFE_LOW } from './safe-low.js'; import { SAFE_MID } from './safe-mid.js'; import { SAFE_HIGH } from './safe-high.js'; import { DAY_LOW } from './day-low.js'; import { DAY_MID } from './day-mid.js'; import { DAY_HIGH } from './day-high.js';
 import { ri, pk, gcd, lcm, divs, jo, ro, raw, fr, dec, cm, mc, ox, cop, prop, few, dif, sh, setR, R } from './kit.js';
 import { LOW } from './low.js';
 import { MID } from './mid.js';
@@ -180,9 +181,10 @@ const MATH = [...LOW, ...MID,
   ] },
 ];
 // 단원 번호의 가운데 칸이 과목을 알려 준다: 5-2-1 수학, 5-k-1 국어(학기 없음), 5-s2-1 사회, 5-c2-1 과학
-export const SUBS = { '': '수학', k: '국어', s: '사회', c: '과학' };
+// 창체는 두 학년씩 묶고(1, 3, 5), 학기 자리의 1은 안전교육, 2는 계기교육이다: 3-a1-5 = 3~4학년 안전교육 5번 주제
+export const SUBS = { '': '수학', k: '국어', s: '사회', c: '과학', a: '창체' };
 export const partOf = id => { const m = id.split('-')[1], sub = SUBS[m[0]] ? m[0] : ''; return { grade: +id[0], sub, sem: +m.at(-1) || 0 }; };
-export const UNITS = [...MATH, ...KOR_LOW, ...KOR_MID, ...KOR_HIGH, ...SOC_MID, ...SOC_HIGH, ...SCI_MID, ...SCI_HIGH].map(u => { const p = partOf(u.id); return { ...u, ...p, sub: SUBS[p.sub], no: +u.id.split('-')[2] }; });
+export const UNITS = [...MATH, ...KOR_LOW, ...KOR_MID, ...KOR_HIGH, ...SOC_MID, ...SOC_HIGH, ...SCI_MID, ...SCI_HIGH, ...SAFE_LOW, ...SAFE_MID, ...SAFE_HIGH, ...DAY_LOW, ...DAY_MID, ...DAY_HIGH].map(u => { const p = partOf(u.id); return { ...u, ...p, sub: SUBS[p.sub], no: +u.id.split('-')[2] }; });
 export const UNIT_BY_ID = Object.fromEntries(UNITS.map(u => [u.id, u]));
 
 // 문제 하나를 보기까지 섞어 완성한다
