@@ -1,6 +1,6 @@
 import * as T from '../vendor/three.min.js';
 export { T };
-export const U = { time: { value: 0 }, night: { value: 0 }, ice: { value: 0 } };
+export const U = { time: { value: 0 }, night: { value: 0 }, ice: { value: 0 }, yard: { value: 0 } };
 
 // 색을 입힌 도형들을 하나로 합쳐 그리는 횟수를 줄인다
 export function paint(geo, color, m) {
@@ -37,7 +37,7 @@ export function inst(geo, mat, n, { cast = true, receive = false } = {}) {
 }
 
 // 제 색과 입힌 색이 섞인 재질 (uv.x = 1 이면 제 색)
-export function toy(o) { const m = vinyl(o, .45), f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.vertexShader = 'attribute vec2 uv1x;\n' + s.vertexShader.replace('#include <color_vertex>', 'vColor.rgb = mix(color.rgb * instanceColor.rgb, color.rgb, uv1x.x);'); }; m.customProgramCacheKey = () => 'toy'; return m; }
+export function toy(o) { const m = vinyl(o, .45), f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.vertexShader = 'attribute vec2 uv1x;\n' + s.vertexShader.replace('#include <color_vertex>', 'vColor = vec4(mix(color.rgb * instanceColor.rgb, color.rgb, uv1x.x), 1.);'); }; m.customProgramCacheKey = () => 'toy'; return m; }
 export const colored = (g, m, n, o) => { if (g.attributes.uv) { g.setAttribute('uv1x', g.attributes.uv); g.deleteAttribute('uv'); } const i = inst(g, m, n, o); i.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); return i; };
 
 // 언제나 카메라를 보는 글자판 묶음 (이름표, 말풍선)

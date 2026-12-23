@@ -93,7 +93,7 @@ export class Malangs {
   }
   bump(id, k = 6) { const a = this.map.get(id); if (a) a.vsq -= k; }
 
-  update(dt, now, { leader, party, names = true, near = null, solo = false, floor = null, flow = null }) {
+  update(dt, now, { leader, party, names = true, near = null, solo = false, floor = null, flow = null, hide = null }) {
     const t = U.time.value, { M, R, c } = this; dt = Math.max(dt, .001); let i = 0, ic = 0, sh = 0, cr = 0; const L = this.L;
     this.labels.begin(); this.bub.begin(); this.ring.visible = false;
     for (const a of this.map.values()) { if (i >= MAX) break;
@@ -122,7 +122,7 @@ export class Malangs {
       if (a.id === leader) this.crown.setMatrixAt(cr++, R.multiplyMatrices(M, mat(jx, 1.48 + Math.sin(t * 3) * .05, jz, 1, 1, 1, 0, t * 2)));
       const over = !swim && y > fy - .4; if (over) { const k = B * .86 * clamp(1 - (y - fy) * .09, .3, 1); this.shade.setMatrixAt(sh++, mat(a.x, fy + .035, a.z, k, 1, k, ft)); }
       if (a.me && over && !party) { this.ring.visible = true; this.ring.position.set(a.x, fy + .06, a.z); this.ring.rotation.x = ft; const s = B * (1 + Math.sin(t * 5) * .05); this.ring.scale.set(s, 1, s); }
-      const head = y + 1.36 * B * sy + (a.id === leader ? .45 : 0); const close = !near || a.me ? 1 : solo ? 0 : clamp((7.5 - Math.hypot(a.x - near.x, a.z - near.z, (a.y - near.y) * 2)) / 1.5); if (names && close > .02) this.labels.add(a.x + a.wx * .4, head, a.z, a.me ? 2.6 : 2, a.me ? .65 : .5, a.cell, (a.me ? 1 : .8) * close);
+      const head = y + 1.36 * B * sy + (a.id === leader ? .45 : 0); const close = !near || a.me ? 1 : solo ? 0 : clamp((7.5 - Math.hypot(a.x - near.x, a.z - near.z, (a.y - near.y) * 2)) / 1.5); if (names && close > .02 && (a.me || !hide?.(a))) this.labels.add(a.x + a.wx * .4, head, a.z, a.me ? 2.6 : 2, a.me ? .65 : .5, a.cell, (a.me ? 1 : .8) * close);
       a.emoteT -= dt; if (a.emoteT > 0) { const q = clamp((1.9 - a.emoteT) * 6); this.bub.add(a.x, head + (names ? .6 : .1), a.z, 2.3, 1.15, a.emote, clamp(a.emoteT * 4), q < 1 ? q * 1.15 : 1); }
       i++;
     }
