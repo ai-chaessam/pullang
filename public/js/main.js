@@ -33,17 +33,20 @@ const ctx = { look, go, looks: () => looks(), chosen(id) { st.cls = id; save(); 
 async function busy(b, f) { const t = b.textContent; b.disabled = true; b.textContent = '말랑이를 부르고 있어요'; try { await f(); } catch (e) { console.error(e); $('#toast').textContent = '3D 화면을 열지 못했어요. 다른 브라우저로 열어 주세요.'; $('#toast').classList.add('on'); setTimeout(() => $('#toast').classList.remove('on'), 4000); back(); } b.disabled = false; b.textContent = t; }
 
 // ---- 퀴즈 고르기
-const semBtns = s => `<button data-sem="${s}" aria-pressed="${s === st.sem}">${semName(s)}</button>`;
+// 1~2학년 단원을 처음 고르면 읽을 시간을 넉넉히 준다
+const slow = () => { const low = st.units.some(u => u[0] < 3); if (low && !st.low && st.time < 30) { st.time = 30; times(); } st.low = low; };
+const G6 = [1, 2, 3, 4, 5, 6], semBtns = (l, on, name) => l.map(s => `<button data-sem="${s}" aria-pressed="${on(s)}">${name(s)}</button>`).join('');
 function units() {
-  $('#sems').innerHTML = ['5-1', '5-2', '6-1', '6-2'].map(semBtns).join('');
+  $('#grades').innerHTML = semBtns(G6.map(g => g + st.sem.slice(1)), s => s === st.sem, s => s[0] + '학년'); $('#sems').innerHTML = semBtns([1, 2].map(n => st.sem.slice(0, 2) + n), s => s === st.sem, s => s[2] + '학기');
   $('#units').innerHTML = UNITS.filter(u => u.id.startsWith(st.sem)).map(u => { const on = st.units.includes(u.id); return `<article class="${on ? 'on' : ''}"><h3>${u.no}. ${u.name}</h3><p class="ex">${math(build(u, 0, Math.random).q)}</p><div><button class="btn s ${on ? 'y' : ''}" data-u="${u.id}" aria-pressed="${on}">${on ? '골랐어요' : '고르기'}</button><button class="txt" data-see="${u.id}">문제 보기</button></div></article>`; }).join(''); bar();
 }
 function bar() { const n = retry ? 1 : st.units.length, f = st.units.length ? UNIT_BY_ID[st.units[0]] : null, t = retry ? `${retry.title.replace(/ 다시 풀기$/, '')}에서 틀린 유형 ${retry.types.length}개` : n ? `${semName(f.id)} ${f.name}${n > 1 ? ` 외 ${n - 1}개 단원` : ''}` : '단원을 하나 이상 골라 주세요'; $('#picked').textContent = t; $('#toMaps').disabled = !n; $('#mPicked').textContent = t; $('#open').disabled = $('#try').disabled = !n; }
-$('#sems').onclick = e => { const s = e.target.dataset.sem; if (s) { st.sem = s; save(); units(); } };
-$('#units').onclick = e => { if (e.target.dataset.u) retry = null; const u = e.target.dataset.u, v = e.target.dataset.see; if (u) { st.units = st.units.includes(u) ? st.units.filter(x => x !== u) : [...st.units, u]; save(); units(); $(`[data-u="${u}"]`)?.focus(); } if (v) see(v); };
-$('#all').onclick = () => { retry = null; const l = UNITS.filter(u => u.id.startsWith(st.sem)).map(u => u.id), full = l.every(u => st.units.includes(u)); st.units = full ? st.units.filter(u => !l.includes(u)) : [...new Set([...st.units, ...l])]; save(); units(); };
+$('#grades').onclick = $('#sems').onclick = e => { const s = e.target.dataset.sem, box = e.currentTarget; if (s) { st.sem = s; save(); units(); box.querySelector('[aria-pressed=true]').focus(); } };
+$('#units').onclick = e => { if (e.target.dataset.u) retry = null; const u = e.target.dataset.u, v = e.target.dataset.see; if (u) { st.units = st.units.includes(u) ? st.units.filter(x => x !== u) : [...st.units, u]; slow(); save(); units(); $(`[data-u="${u}"]`)?.focus(); } if (v) see(v); };
+$('#all').onclick = () => { retry = null; const l = UNITS.filter(u => u.id.startsWith(st.sem)).map(u => u.id), full = l.every(u => st.units.includes(u)); st.units = full ? st.units.filter(u => !l.includes(u)) : [...new Set([...st.units, ...l])]; slow(); save(); units(); };
 function see(id) { const u = UNIT_BY_ID[id]; $('#seeT').textContent = u.name; $('#seeL').innerHTML = u.t.map((_, i) => { const q = build(u, i, Math.random); return `<li><p>${math(q.q)}</p><div>${q.c.map((c, k) => `<span class="${k === q.a ? 'ok' : ''}">${math(c)}</span>`).join('')}</div><small>${math(q.why)} (${q.code})</small></li>`; }).join(''); $('#seeR').onclick = () => see(id); if (!$('#see').open) $('#see').showModal(); $('#seeL').scrollTop = 0; }
 $('#toMaps').onclick = () => location.hash = 'maps';
+const mon = new Date().getMonth(), half = mon > 1 && mon < 7 ? 1 : 2; $('#byGrade').innerHTML = G6.map(g => `<button data-go="${g}-${half}"><b>${g}학년</b>수학 ${UNITS.filter(u => u.grade === g).length}개 단원</button>`).join('');
 $$('[data-go]').forEach(b => b.onclick = () => { st.sem = b.dataset.go; save(); units(); location.hash = 'quiz'; });
 
 // ---- 맵 고르기
@@ -55,7 +58,7 @@ function maps() {
   seg('#sFirst', 'first', door ? [[1, '먼저 고르고 달리기'], [0, '바로 달리기']] : [[1, '먼저 고르고 뛰기'], [0, '바로 뛰기']]);
 }
 $('#mapList').onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return; st.map = m; save(); maps(); $(`[data-m=${m}]`).focus({ preventScroll: true }); };
-const counts = () => seg('#sCount', 'count', [5, 10, 15, 20].map(n => [n, n + '문제'])); counts(); seg('#sTime', 'time', [12, 20, 30].map(n => [n, n + '초'])); seg('#sMode', 'mode', [['score', '점수 모으기'], ['survive', '끝까지 살아남기']]); seg('#sBots', 'bots', [[0, '없이'], [5, '5명'], [10, '10명'], [19, '19명']]); maps();
+const counts = () => seg('#sCount', 'count', [5, 10, 15, 20].map(n => [n, n + '문제'])); counts(); const times = () => seg('#sTime', 'time', [12, 20, 30].map(n => [n, n + '초'])); times(); seg('#sMode', 'mode', [['score', '점수 모으기'], ['survive', '끝까지 살아남기']]); seg('#sBots', 'bots', [[0, '없이'], [5, '5명'], [10, '10명'], [19, '19명']]); maps();
 // 로그인한 적이 있는 선생님에게만 반을 물어본다 (다른 사람은 서버를 부르지 않는다)
 let mine = [];
 async function classes() {

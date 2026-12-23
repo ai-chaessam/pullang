@@ -1,7 +1,7 @@
 // 한 번 받은 파일을 기기에 두어, 인터넷이 느려도 빨리 연다.
 // 파일을 바꾸면 아래 숫자를 올린다.
-const CACHE = 'pullang-2';
-const FIRST = ['./', 'css/style.css', 'css/game.css', 'js/main.js', 'js/first.js', 'js/util.js', 'js/core/bank.js', 'js/core/door.js', 'js/core/game.js', 'js/core/layout.js', 'js/core/physics.js', 'js/core/report.js', 'js/vendor/qr.min.js', 'fonts/jalnan.woff2'];
+const CACHE = 'pullang-3';
+const FIRST = ['./', 'css/style.css', 'css/game.css', 'js/main.js', 'js/first.js', 'js/util.js', 'js/core/bank.js', 'js/core/door.js', 'js/core/game.js', 'js/core/kit.js', 'js/core/low.js', 'js/core/mid.js', 'js/core/layout.js', 'js/core/physics.js', 'js/core/report.js', 'js/vendor/qr.min.js', 'fonts/jalnan.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FIRST.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('pullang-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 const keep = (req, r) => { if (r.ok && r.type === 'basic' && !r.redirected) { const c = r.clone(); caches.open(CACHE).then(x => x.put(req, c)); } return r; };

@@ -1,27 +1,15 @@
-// 문제 은행: 2026학년도 5~6학년 수학. 숫자는 뽑을 때마다 새로 만들어진다.
+// 문제 은행: 2026학년도 1~6학년 수학. 숫자는 뽑을 때마다 새로 만들어진다.
+// 이 파일은 5~6학년과 뽑기, low.js 는 1~2학년, mid.js 는 3~4학년, kit.js 는 함께 쓰는 도구.
 // 문제마다 성취기준 코드를 적고, 오답은 아이들이 자주 하는 실수로 만든다.
 // 분수는 {3/4}, 대분수는 {1 3/4} 로 적고 화면에서 세로 분수로 그린다.
 // 단원 이름과 순서는 2026년판 문제집 목차와 학습 자료를 찾아 맞춘 것이다. 검정 교과서라 출판사마다 이름과 순서가 조금 다르다.
 // 6-1의 1단원과 3단원은 자료끼리 이름이 엇갈려 교과서로 확인해야 한다.
 export const YEAR = 2026;
-let R = Math.random;
-const ri = (a, b) => a + Math.floor(R() * (b - a + 1)), pk = a => a[ri(0, a.length - 1)];
-const gcd = (a, b) => b ? gcd(b, a % b) : Math.abs(a), lcm = (a, b) => a / gcd(a, b) * b;
-const divs = n => { const o = []; for (let i = 1; i <= n; i++) if (n % i === 0) o.push(i); return o; };
-// 받침에 따라 조사를 고른다: jo(6, '과와') → '6과'
-const jo = (n, p) => { const s = String(n).replace(/[}\s]|\{.*\//g, ''), c = s.at(-1); const has = /\d/.test(c) ? '013678'.includes(c) : (c.charCodeAt(0) - 0xac00) % 28 > 0; return n + p[has ? 0 : 1]; };
-const ro = n => String(n) + ('036'.includes(String(n).at(-1)) ? '으로' : '로');
-const raw = (n, d) => `{${n}/${d}}`;
-// 기약분수로 고쳐 대분수나 자연수로 적는다. 값이 같으면 글자도 같다.
-const fr = (n, d) => { const g = gcd(n, d); n /= g; d /= g; if (d === 1) return String(n); const w = Math.floor(n / d); return w ? `{${w} ${n - w * d}/${d}}` : `{${n}/${d}}`; };
-const dec = (n, p) => { const s = (n / 10 ** p).toFixed(p); return p ? s.replace(/\.?0+$/, '') : s; };
-const cm = n => n.toLocaleString('en-US');
-const mc = (code, q, a, w, why) => ({ code, q, a: String(a), w: w.map(String), why });
-const ox = (code, q, a, why) => ({ code, q, ox: true, a, why });
-const cop = (lo, hi) => { let a, b; do { a = ri(lo, hi); b = ri(lo, hi); } while (a === b || gcd(a, b) !== 1); return [a, b]; };
-const prop = (lo = 3, hi = 9) => { let n, d; do { d = ri(lo, hi); n = ri(1, d - 1); } while (gcd(n, d) !== 1); return [n, d]; };
+import { ri, pk, gcd, lcm, divs, jo, ro, raw, fr, dec, cm, mc, ox, cop, prop, setR, R } from './kit.js';
+import { LOW } from './low.js';
+import { MID } from './mid.js';
 
-export const UNITS = [
+export const UNITS = [...LOW, ...MID,
   { id: '5-1-1', name: '자연수의 혼합 계산', t: [
     () => { const a = ri(3, 20), b = ri(2, 9), c = ri(2, 9); return mc('6수01-01', `${a} + ${b} × ${c} = ?`, a + b * c, [(a + b) * c, a + b + c, a * b + c, a + b * c + b], `곱셈을 먼저 해요. ${b} × ${c} = ${b * c}, ${a} + ${b * c} = ${a + b * c}`); },
     () => { const b = ri(2, 9), a = b + ri(3, 12), c = ri(2, 8); return mc('6수01-01', `(${a} − ${b}) × ${c} = ?`, (a - b) * c, [a - b, a * c - b, (a - b) + c, (a + b) * c, (a - b) * c + c], `괄호 안을 먼저 해요. ${a} − ${b} = ${a - b}, ${a - b} × ${c} = ${(a - b) * c}`); },
@@ -163,31 +151,33 @@ export const UNIT_BY_ID = Object.fromEntries(UNITS.map(u => [u.id, u]));
 
 // 문제 하나를 보기까지 섞어 완성한다
 export function build(unit, i, rng = Math.random) {
-  R = rng;
+  setR(rng);
   try {
     for (let k = 0; k < 40; k++) {
       const m = unit.t[i](); const base = { unit: unit.id, i, code: m.code, year: YEAR, q: m.q, why: m.why };
       if (m.ox) return { ...base, c: ['O', 'X'], a: m.a ? 0 : 1 };
-      const w = [...new Set(m.w)].filter(x => x !== m.a && !/^-|NaN|undefined|\{-/.test(x)); if (w.length < 3) continue;
-      const c = [m.a, ...w.slice(0, 3)]; for (let j = 3; j > 0; j--) { const t = Math.floor(rng() * (j + 1)); [c[j], c[t]] = [c[t], c[j]]; }
+      const w = [...new Set(m.w)].filter(x => x !== m.a && !/^-|NaN|undefined|\{-/.test(x)); const need = m.k || 3; if (w.length < need) continue;
+      const c = [m.a, ...w.slice(0, need)]; for (let j = need; j > 0; j--) { const t = Math.floor(rng() * (j + 1)); [c[j], c[t]] = [c[t], c[j]]; }
       return { ...base, c, a: c.indexOf(m.a) };
     }
     throw new Error('보기를 만들지 못했어요: ' + unit.id + ' #' + i);
-  } finally { R = Math.random; }
+  } finally { setR(Math.random); }
 }
 
+// 글자만 있는 문제(가장 큰 수는?)는 보기까지 같아야 같은 문제로 본다
+const keyOf = q => /\d/.test(q.q) ? q.q : q.q + [...q.c].sort().join();
 export function pickQuestions({ units, count, types }, rng = Math.random) {
   const sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const out = [], seen = new Set();
   if (types?.length) {                                  // 틀린 유형만, 숫자를 바꿔 다시 낸다
-    for (let n = 0; out.length < count; n++) { const [u, i] = types[n % types.length], q = build(UNIT_BY_ID[u], i, rng); if (seen.has(q.q) && n < count * 6) continue; seen.add(q.q); out.push(q); }
+    for (let n = 0; out.length < count; n++) { const [u, i] = types[n % types.length], q = build(UNIT_BY_ID[u], i, rng); if (seen.has(keyOf(q)) && n < count * 6) continue; seen.add(keyOf(q)); out.push(q); }
     return sh(out);
   }
   const us = sh(units.map(u => UNIT_BY_ID[u]).filter(Boolean)); if (!us.length) return [];
   const bags = us.map(u => []);
   for (let n = 0; out.length < count; n++) {           // 고른 단원을 돌아가며, 같은 유형이 몰리지 않게
     const k = n % us.length; if (!bags[k].length) bags[k] = sh(us[k].t.map((_, i) => i));
-    const q = build(us[k], bags[k].pop(), rng); if (seen.has(q.q) && n < count * 6) continue; seen.add(q.q); out.push(q);
+    const q = build(us[k], bags[k].pop(), rng); if (seen.has(keyOf(q)) && n < count * 6) continue; seen.add(keyOf(q)); out.push(q);
   }
   return out;
 }
