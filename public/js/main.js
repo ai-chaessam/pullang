@@ -3,7 +3,7 @@ import { UNITS, UNIT_BY_ID, build } from './core/bank.js';
 import { KINDS, KIND_NAMES, BEST_HUE as BEST } from './core/game.js';
 import { $, $$, store, math, api, toast } from './util.js';
 import { visit } from './first.js';
-import { semName } from './core/report.js';
+import { pickName } from './core/report.js';
 const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
 const MAPS = [
   { id: 'floor', name: '바닥 무너지기', say: '떨어질랑 말랑', tip: '정답 섬으로 뛰어가요. 틀린 섬은 볼풀로 와르르 떨어져요.', img: ['img/floor.webp', 1664, 936, '뽑기 기계 안에서 노란 젤리 섬이 무너지고 말랑이들이 떨어지는 모습'] },
@@ -36,17 +36,19 @@ async function busy(b, f) { const t = b.textContent; b.disabled = true; b.textCo
 // 1~2학년 단원을 처음 고르면 읽을 시간을 넉넉히 준다
 const slow = () => { const low = st.units.some(u => u[0] < 3); if (low && !st.low && st.time < 30) { st.time = 30; times(); } st.low = low; };
 const G6 = [1, 2, 3, 4, 5, 6], semBtns = (l, on, name) => l.map(s => `<button data-sem="${s}" aria-pressed="${on(s)}">${name(s)}</button>`).join('');
+const subOf = s => s[2] === 'k' ? '국어' : '수학', half = new Date().getMonth() > 1 && new Date().getMonth() < 7 ? 1 : 2;
 function units() {
+  const kor = st.sem[2] === 'k'; $('#subs').innerHTML = semBtns([st.sem.slice(0, 2) + (kor ? half : st.sem[2]), st.sem.slice(0, 2) + 'k'], s => (s[2] === 'k') === kor, subOf); $('#sems').hidden = kor; $('#all').textContent = kor ? `${st.sem[0]}학년 국어 모두 고르기` : '이 학기 모두 고르기';
   $('#grades').innerHTML = semBtns(G6.map(g => g + st.sem.slice(1)), s => s === st.sem, s => s[0] + '학년'); $('#sems').innerHTML = semBtns([1, 2].map(n => st.sem.slice(0, 2) + n), s => s === st.sem, s => s[2] + '학기');
   $('#units').innerHTML = UNITS.filter(u => u.id.startsWith(st.sem)).map(u => { const on = st.units.includes(u.id); return `<article class="${on ? 'on' : ''}"><h3>${u.no}. ${u.name}</h3><p class="ex">${math(build(u, 0, Math.random).q)}</p><div><button class="btn s ${on ? 'y' : ''}" data-u="${u.id}" aria-pressed="${on}">${on ? '골랐어요' : '고르기'}</button><button class="txt" data-see="${u.id}">문제 보기</button></div></article>`; }).join(''); bar();
 }
-function bar() { const n = retry ? 1 : st.units.length, f = st.units.length ? UNIT_BY_ID[st.units[0]] : null, t = retry ? `${retry.title.replace(/ 다시 풀기$/, '')}에서 틀린 유형 ${retry.types.length}개` : n ? `${semName(f.id)} ${f.name}${n > 1 ? ` 외 ${n - 1}개 단원` : ''}` : '단원을 하나 이상 골라 주세요'; $('#picked').textContent = t; $('#toMaps').disabled = !n; $('#mPicked').textContent = t; $('#open').disabled = $('#try').disabled = !n; }
-$('#grades').onclick = $('#sems').onclick = e => { const s = e.target.dataset.sem, box = e.currentTarget; if (s) { st.sem = s; save(); units(); box.querySelector('[aria-pressed=true]').focus(); } };
+function bar() { const n = retry ? 1 : st.units.length, t = retry ? `${retry.title.replace(/ 다시 풀기$/, '')}에서 틀린 유형 ${retry.types.length}개` : n ? pickName(st.units) : '퀴즈를 하나 이상 골라 주세요'; $('#picked').textContent = t; $('#toMaps').disabled = !n; $('#mPicked').textContent = t; $('#open').disabled = $('#try').disabled = !n; }
+$('#subs').onclick = $('#grades').onclick = $('#sems').onclick = e => { const s = e.target.dataset.sem, box = e.currentTarget; if (s) { st.sem = s; save(); units(); box.querySelector('[aria-pressed=true]').focus(); } };
 $('#units').onclick = e => { if (e.target.dataset.u) retry = null; const u = e.target.dataset.u, v = e.target.dataset.see; if (u) { st.units = st.units.includes(u) ? st.units.filter(x => x !== u) : [...st.units, u]; slow(); save(); units(); $(`[data-u="${u}"]`)?.focus(); } if (v) see(v); };
 $('#all').onclick = () => { retry = null; const l = UNITS.filter(u => u.id.startsWith(st.sem)).map(u => u.id), full = l.every(u => st.units.includes(u)); st.units = full ? st.units.filter(u => !l.includes(u)) : [...new Set([...st.units, ...l])]; slow(); save(); units(); };
 function see(id) { const u = UNIT_BY_ID[id]; $('#seeT').textContent = u.name; $('#seeL').innerHTML = u.t.map((_, i) => { const q = build(u, i, Math.random); return `<li><p>${math(q.q)}</p><div>${q.c.map((c, k) => `<span class="${k === q.a ? 'ok' : ''}">${math(c)}</span>`).join('')}</div><small>${math(q.why)} (${q.code})</small></li>`; }).join(''); $('#seeR').onclick = () => see(id); if (!$('#see').open) $('#see').showModal(); $('#seeL').scrollTop = 0; }
 $('#toMaps').onclick = () => location.hash = 'maps';
-const mon = new Date().getMonth(), half = mon > 1 && mon < 7 ? 1 : 2; $('#byGrade').innerHTML = G6.map(g => `<button data-go="${g}-${half}"><b>${g}학년</b>수학 ${UNITS.filter(u => u.grade === g).length}개 단원</button>`).join('');
+$('#byGrade').innerHTML = G6.map(g => `<button data-go="${g}-${half}"><b>${g}학년</b>${['수학', '국어'].map(s => `${s} ${UNITS.filter(u => u.grade === g && u.sub === s).length}개`).join(', ')}</button>`).join('');
 $$('[data-go]').forEach(b => b.onclick = () => { st.sem = b.dataset.go; save(); units(); location.hash = 'quiz'; });
 
 // ---- 맵 고르기

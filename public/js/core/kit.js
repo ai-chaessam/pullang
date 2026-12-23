@@ -17,7 +17,7 @@ export const cop = (lo, hi) => { let a, b; do { a = ri(lo, hi); b = ri(lo, hi); 
 export const prop = (lo = 3, hi = 9) => { let n, d; do { d = ri(lo, hi); n = ri(1, d - 1); } while (gcd(n, d) !== 1); return [n, d]; };
 // 보기를 적게 낸다: few(문제, 2) 는 보기 세 개
 export const few = (m, k = 2) => ({ ...m, k });
-export const ye = x => { const s = String(x).replace(/[.\s]/g, ''), c = s.at(-1), b = /\d/.test(c) ? '013678'.includes(c) : (c.charCodeAt(0) - 0xac00) % 28 > 0; return x + (b ? '이에요' : '예요'); };
+export const ye = x => { const s = String(x).replace(/[.\s\]?!]/g, ''), c = s.at(-1), b = /\d/.test(c) ? '013678'.includes(c) : (c.charCodeAt(0) - 0xac00) % 28 > 0; return x + (b ? '이에요' : '예요'); };
 export const sh = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(R() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
 // 서로 다른 수 n개
 export const dif = (n, f) => { const s = new Set(); while (s.size < n) s.add(f()); return [...s]; };
@@ -28,3 +28,15 @@ const D = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'], f
 export const read = n => { if (!n) return '영'; const e = Math.floor(n / 1e8), m = Math.floor(n / 1e4) % 1e4, r = n % 1e4; return [e && four(e) + '억', m && (m === 1 && !e ? '만' : four(m) + '만'), r && four(r)].filter(Boolean).join(' '); };
 // 우리말로 세기: 23 → 스물셋
 export const count = n => ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'][Math.floor(n / 10)] + ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉'][n % 10];
+// 손으로 쓴 문제 묶음(국어). 한 줄에 '본문|답|오답/오답/오답|풀이'. 답이 O나 X면 O, X 문제가 된다.
+// 물음의 @ 자리에 본문이 들어가고, ~ 는 줄 바꿈, _ 는 빈칸이다. 풀이를 비우면 why 를 쓰고, why 의 % 는 '답이에요'로 바뀐다.
+const blank = s => s.replace(/~/g, '\n').replace(/_/g, '(\u2003)');
+export function rows(code, stem, text, why = '') {
+  const l = text.trim().split('\n').map(x => { const [b, a, w = '', y = ''] = x.trim().split('|').map(s => s.trim()); return { q: blank(stem.replace('@', () => b)), a, w: w ? w.split('/').map(s => s.trim()) : [], why: y || why.replace('%', () => ye(a)) }; });
+  const f = () => { const r = pk(l); return r.a === 'O' || r.a === 'X' ? ox(code, r.q, r.a === 'O', r.why) : { ...mc(code, r.q, r.a, sh(r.w), r.why), k: Math.min(3, r.w.length) }; };
+  f.rows = l; return f;
+}
+// 한글 낱자: 글자를 자음자, 모음자, 받침으로 나누고 합친다
+export const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'], JUNG = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'], JONG = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];
+export const split = s => { const n = s.charCodeAt(0) - 0xac00; return [CHO[Math.floor(n / 588)], JUNG[Math.floor(n / 28) % 21], JONG[n % 28]]; };
+export const join = (a, b, c = '') => String.fromCharCode(0xac00 + CHO.indexOf(a) * 588 + JUNG.indexOf(b) * 28 + JONG.indexOf(c));

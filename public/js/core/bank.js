@@ -1,15 +1,17 @@
-// 문제 은행: 2026학년도 1~6학년 수학. 숫자는 뽑을 때마다 새로 만들어진다.
+// 문제 은행: 2026학년도 1~6학년 수학과 국어. 수학 숫자는 뽑을 때마다 새로 만들어진다.
+// 국어는 단원이 아니라 주제로 나눈다. 번호는 5-k-1 처럼 가운데가 k 이고 kor-low.js, kor-mid.js, kor-high.js 에 있다.
 // 이 파일은 5~6학년과 뽑기, low.js 는 1~2학년, mid.js 는 3~4학년, kit.js 는 함께 쓰는 도구.
 // 문제마다 성취기준 코드를 적고, 오답은 아이들이 자주 하는 실수로 만든다.
 // 분수는 {3/4}, 대분수는 {1 3/4} 로 적고 화면에서 세로 분수로 그린다.
 // 단원 이름과 순서는 2026년판 문제집 목차와 학습 자료를 찾아 맞춘 것이다. 검정 교과서라 출판사마다 이름과 순서가 조금 다르다.
 // 6-1의 1단원과 3단원은 자료끼리 이름이 엇갈려 교과서로 확인해야 한다.
 export const YEAR = 2026;
+import { KOR_LOW } from './kor-low.js'; import { KOR_MID } from './kor-mid.js'; import { KOR_HIGH } from './kor-high.js';
 import { ri, pk, gcd, lcm, divs, jo, ro, raw, fr, dec, cm, mc, ox, cop, prop, setR, R } from './kit.js';
 import { LOW } from './low.js';
 import { MID } from './mid.js';
 
-export const UNITS = [...LOW, ...MID,
+const MATH = [...LOW, ...MID,
   { id: '5-1-1', name: '자연수의 혼합 계산', t: [
     () => { const a = ri(3, 20), b = ri(2, 9), c = ri(2, 9); return mc('6수01-01', `${a} + ${b} × ${c} = ?`, a + b * c, [(a + b) * c, a + b + c, a * b + c, a + b * c + b], `곱셈을 먼저 해요. ${b} × ${c} = ${b * c}, ${a} + ${b * c} = ${a + b * c}`); },
     () => { const b = ri(2, 9), a = b + ri(3, 12), c = ri(2, 8); return mc('6수01-01', `(${a} − ${b}) × ${c} = ?`, (a - b) * c, [a - b, a * c - b, (a - b) + c, (a + b) * c, (a - b) * c + c], `괄호 안을 먼저 해요. ${a} − ${b} = ${a - b}, ${a - b} × ${c} = ${(a - b) * c}`); },
@@ -146,7 +148,8 @@ export const UNITS = [...LOW, ...MID,
     () => { const r = ri(2, 10); return mc('6수03-08', `밑면의 반지름이 ${r} cm인 원기둥 전개도에서 옆면의 가로는? (원주율 3)`, r * 6 + ' cm', [r * 3 + ' cm', r * 2 + 1 + ' cm', r * r * 3 + 1 + ' cm', r * 6 + 3 + ' cm'], `옆면의 가로는 밑면의 둘레와 같아요. ${r} × 2 × 3 = ${r * 6}`); },
     () => { const [q, y, w] = pk([['원기둥의 밑면은 2개입니다.', 1, '위와 아래에 합동인 원이 있어요.'], ['원뿔의 밑면은 2개입니다.', 0, '원뿔의 밑면은 1개예요.'], ['구는 어느 쪽에서 보아도 원으로 보입니다.', 1, '위, 앞, 옆에서 보아도 모두 원이에요.'], ['원기둥에는 꼭짓점이 있습니다.', 0, '원뿔에는 있지만 원기둥에는 없어요.']]); return ox('6수03-07', q, y, w); },
   ] },
-].map(u => ({ ...u, grade: +u.id[0], sem: +u.id[2], no: +u.id[4] }));
+];
+export const UNITS = [...MATH, ...KOR_LOW, ...KOR_MID, ...KOR_HIGH].map(u => ({ ...u, sub: u.id[2] === 'k' ? '국어' : '수학', grade: +u.id[0], sem: +u.id[2] || 0, no: +u.id[4] }));
 export const UNIT_BY_ID = Object.fromEntries(UNITS.map(u => [u.id, u]));
 
 // 문제 하나를 보기까지 섞어 완성한다
@@ -164,8 +167,8 @@ export function build(unit, i, rng = Math.random) {
   } finally { setR(Math.random); }
 }
 
-// 글자만 있는 문제(가장 큰 수는?)는 보기까지 같아야 같은 문제로 본다
-const keyOf = q => /\d/.test(q.q) ? q.q : q.q + [...q.c].sort().join();
+// 글자만 있는 문제(가장 큰 수는?)는 보기까지 같아야 같은 문제로 본다. 국어는 물음과 답이 같으면 같은 문제다
+const keyOf = q => q.unit[2] === 'k' ? q.q + q.c[q.a] : /\d/.test(q.q) ? q.q : q.q + [...q.c].sort().join();
 export function pickQuestions({ units, count, types }, rng = Math.random) {
   const sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const out = [], seen = new Set();
