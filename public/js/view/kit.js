@@ -36,6 +36,10 @@ export function inst(geo, mat, n, { cast = true, receive = false } = {}) {
   m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = receive; m.count = 0; return m;
 }
 
+// 제 색과 입힌 색이 섞인 재질 (uv.x = 1 이면 제 색)
+export function toy(o) { const m = vinyl(o, .45), f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.vertexShader = 'attribute vec2 uv1x;\n' + s.vertexShader.replace('#include <color_vertex>', 'vColor.rgb = mix(color.rgb * instanceColor.rgb, color.rgb, uv1x.x);'); }; m.customProgramCacheKey = () => 'toy'; return m; }
+export const colored = (g, m, n, o) => { if (g.attributes.uv) { g.setAttribute('uv1x', g.attributes.uv); g.deleteAttribute('uv'); } const i = inst(g, m, n, o); i.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); return i; };
+
 // 언제나 카메라를 보는 글자판 묶음 (이름표, 말풍선)
 export class Billboards {
   constructor(canvas, cols, rows, max, order = 10) {

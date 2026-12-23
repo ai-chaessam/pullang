@@ -1,0 +1,66 @@
+// 마지막 한 마리의 화면: 3단 젤리 케이크, 과자 막대, 떨어지는 딸기. 모양은 블렌더에서 만든 models/cake.glb
+import { T, inst, mat, toy, colored, loadShapes, clamp, damp, backOut } from './kit.js';
+import { CAKES, cakeOf, Y, goneAt, whole, pieceAt, tierOf, barTurn, barOn, berry, DROPS, BERRY_FALL, BERRY_R } from '../core/cake.js';
+import { SEA_Y } from '../core/layout.js';
+import { F } from '../core/physics.js';
+const TINT = ['#ff4f5e', '#ffb224', '#35a9f2'], HOT = new T.Color('#fff4dc'), GOLD = new T.Color('#ffe14a'), MAX = Math.max(...CAKES.map(c => Math.max(...c.tiers.map(t => t.to - t.from))));
+// 볼풀에 떠 있는 간식: [모양, x, z, 크기, 기울기]
+const SNACK = [['donut', -17, -8, 1.9, .5], ['donut', 15.5, 9.5, 1.7, -.45], ['donut', 7, -15, 1.5, .7], ['cream', 17.5, -7, 2, .16], ['cream', -15.5, 9, 1.9, -.14], ['cream', -7.5, -15.5, 1.6, .12]];
+
+export class Cake {
+  constructor(scene) { this.g = new T.Group(); this.g.visible = false; scene.add(this.g); this.t = 0; this.st = Array.from({ length: Math.max(...CAKES.map(c => c.tiles.length)) }, () => ({ y: 0, v: 0, w: 0, up: 0, gone: false })); this.M = new T.Matrix4(); this.c = new T.Color(); this.fade = [1, 1, 1]; }
+  // 이 맵을 처음 열 때만 모형을 받아 온다
+  load(url = 'models/cake.glb') {
+    return this.wait ??= loadShapes(url).then(S => {
+      const add = (g, m, n, o) => { const i = colored(g.clone(), m, n, o); this.g.add(i); return i; }, tm = this.tm = toy({ roughness: .3, envMapIntensity: .75 });
+      this.tier = TINT.map(() => { const m = toy({ roughness: .16, envMapIntensity: .95 }); return { m, tile: add(S.tile, m, MAX, { receive: true }), sprinkle: add(S.sprinkle, m, MAX, { cast: false, receive: true }), star: add(S.star, m, MAX, { cast: false, receive: true }) }; });
+      this.pm = toy({ roughness: .22, envMapIntensity: .85 }); this.pole = add(S.pole, this.pm, 1, { receive: true }); this.topper = add(S.topper, this.pm, 1, { receive: true }); this.pole.setMatrixAt(0, mat());
+      this.wafer = add(S.wafer, tm, 3); this.berry = add(S.berry, tm, 6); this.snack = Object.fromEntries(['donut', 'cream'].map(k => [k, add(S[k], tm, 3, { cast: false, receive: true })]));
+      this.mark = inst(new T.CircleGeometry(1, 32).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#5a0f1c', transparent: true, opacity: .42, depthWrite: false }), 18, { cast: false }); this.g.add(this.mark); this.ready = true;
+    });
+  }
+  // 말랑이 발밑의 높이 (그림자와 내 동그라미 자리)
+  floor(rd, now, x, z, y) { for (let k = 0; k < 3; k++) if (y > Y[k] - .5 && whole(pieceAt(rd, k, x, z), rd, now)) return [Y[k], 0]; return [SEA_Y - 2, 0]; }
+  update(dt, now, rd, bodies, fx, cb, me, world, star) {
+    this.t += dt; if (!this.ready) { this.load(); return; }
+    const C = cakeOf(rd), t = this.t, c = this.c, st = this.st, M = this.M, live = rd.phase === 'run' || rd.phase === 'rest'; if (C !== this.C) { this.C = C; st.forEach(s => { s.gone = true; s.up = 0; s.y = s.v = 0; }); }
+    for (const a of bodies) if (!(a.f & (F.SWIM | F.AIR))) { const k = tierOf(a.y); if (k < 3 && Math.abs(a.y - Y[k]) < .3) { const i = pieceAt(rd, k, a.x, a.z); if (i >= 0) st[i].w = 1; } }
+    const mine = star && !(star.f & F.SWIM) ? tierOf(star.y) : me && !me.swim && live ? tierOf(me.y) : 0; let snd = 0;
+    this.tier.forEach((L, k) => {
+      // 내 머리 위의 단은 비쳐 보이게
+      const f = this.fade[k] = damp(this.fade[k], k < mine ? .2 : 1, 9, dt), thin = f < .97; L.m.opacity = f; if (L.m.transparent !== thin) { L.m.transparent = thin; L.m.depthWrite = !thin; L.m.needsUpdate = true; } L.tile.castShadow = !thin;
+      let n = 0, a = 0, b = 0; const T0 = C.tiers[k];
+      for (let i = T0.from; i < T0.to; i++) {
+        const q = C.tiles[i], s = st[i], g = goneAt(i, rd), e = (now - g) / 1000, fix = live && rd.fix?.[i]; let y = 0, sx = 1, sy = 1, hot = 0, rz = 0;
+        if (fix !== s.fix) { s.fix = fix; if (fix) { s.gone = false; s.up = t; } }
+        if (e >= 0) {                                   // 녹아 사라지는 중
+          if (!s.gone) { s.gone = true; if (e < .3) { snd++; if (thin || q.h > .35) fx.drip(q.x, Y[k] - .3, q.z, TINT[k], 2); } }
+          const u = e / .42; if (u >= 1) { s.w = 0; continue; } y = -.16 - u * u * 1.9; sy = 1 + u * .9; sx = (1 - u * u) * .9; hot = 1; s.y = s.v = 0;
+        } else {
+          if (s.gone) { s.gone = false; s.up = t + q.d * .035 + (2 - k) * .12 + q.h * .1; s.y = s.v = 0; }
+          s.v += (-(s.y + s.w * .15) * 230 - s.v * 11) * Math.min(dt, .03); s.y += s.v * Math.min(dt, .03); y = s.y;
+          hot = clamp(1 + e / .95); if (hot > 0) { y -= hot * hot * .15; sx = 1 - hot * .12; rz = Math.sin(now * .04 + i) * .05 * hot; }      // 곧 녹을 조각은 하얗게 달아오르며 떨린다
+          const p = clamp((t - s.up) / .38); if (p < 1) { const o = Math.max(.001, backOut(p)); sx *= o; sy *= o; } sy *= 1 + s.y * .8; sx *= 1 - s.y * .2;
+        }
+        s.w = 0; const m = mat(q.x, Y[k] + y, q.z, sx, sy, sx, rz, 0, rz); L.tile.setMatrixAt(n, m);
+        c.set(TINT[k]).offsetHSL((q.h - .5) * .025, 0, (q.h - .5) * .09); if (rd.gimmick === 'ice' && live) c.lerp(new T.Color('#fff0c9'), .3); if (fix) c.lerp(GOLD, .85); if (hot > 0) c.lerp(HOT, hot * .8); L.tile.setColorAt(n++, c);
+        if (q.h < .42) { M.copy(m).multiply(mat(0, 0, 0, 1, 1, 1, 0, q.h * 40)); if (q.h < .3) L.sprinkle.setMatrixAt(a++, M); else L.star.setMatrixAt(b++, M); }
+      }
+      L.tile.count = n; L.sprinkle.count = a; L.star.count = b; for (const o of [L.tile, L.sprinkle, L.star]) { o.visible = o.count > 0; o.instanceMatrix.needsUpdate = true; } L.tile.instanceColor.needsUpdate = true;
+    });
+    if (snd) cb?.('drop');
+    // 기둥과 꼭대기의 딸기. 내가 그 뒤에 있으면 비쳐 보인다
+    const hide = me && !me.swim && me.z < 1.2 && Math.abs(me.x) < 3.6, o = this.pf = damp(this.pf ?? 1, hide ? .22 : 1, 9, dt); this.pm.opacity = o; const thin = o < .97; if (this.pm.transparent !== thin) { this.pm.transparent = thin; this.pm.depthWrite = !thin; this.pm.needsUpdate = true; }
+    const sq = Math.sin(t * 2.2) * .025, by = Y[0] + 3.5; this.topper.setMatrixAt(0, mat(0, by * (1 - 1 - sq), 0, 1 - sq * .5, 1 + sq, 1 - sq * .5, 0, Math.sin(t * .6) * .35)); this.pole.count = this.topper.count = 1; this.topper.instanceMatrix.needsUpdate = true;
+    // 과자 막대
+    const bar = barOn(rd, now), grow = bar ? clamp((now - rd.runAt - 900) / 400) : 0; for (let k = 0; k < 3; k++) this.wafer.setMatrixAt(k, mat(0, Y[k] + .42, 0, C.tiers[k].R * grow || .001, 1, 1, 0, -barTurn(rd, now, k))); this.wafer.count = 3; this.wafer.visible = bar; this.wafer.instanceMatrix.needsUpdate = true;
+    // 하늘에서 떨어지는 딸기: 세 단을 뚫고 볼풀까지
+    let n = 0, m = 0; if (rd.gimmick === 'berry' && live) for (let i = 0; i < DROPS && n < 6; i++) {
+      const p = berry(rd, i), at = rd.runAt + p.land, h = (at - now) / BERRY_FALL; if (h > 1 || now > at + 620 || at > rd.runEnd + 300) continue;
+      const y = h > 0 ? Y[0] + .9 + h * h * 17 : Y[0] + .9 - (now - at) / 190 * 4; if (h <= 0 && this.hit !== i + rd.runAt) { this.hit = i + rd.runAt; fx.puff(p.x, Y[0], p.z, 12, '#ffffff', 5); fx.drip(p.x, Y[0], p.z, '#ff3b46', 10); fx.ring(p.x, Y[0] + .1, p.z, 3, .5, '#fff'); cb?.('plop'); if (me && Math.hypot(me.x - p.x, me.z - p.z) < 7) cb?.('hit'); } if (h <= 0 && now > at + 560 && this.sunk !== i) { this.sunk = i; fx.splash(p.x, p.z, 1.3); }
+      this.berry.setMatrixAt(n++, mat(p.x, y, p.z, 1.45, h > 0 ? 1.55 : 1.8, 1.45, 0, i * 2 + t)); if (h > 0) for (let k = 0; k < 3; k++) if (this.fade[k] > .6 && m < 18 && whole(pieceAt(rd, k, p.x, p.z), rd, now)) { const r = BERRY_R * (1.05 - h * .55); this.mark.setMatrixAt(m++, mat(p.x, Y[k] + .05, p.z, r, 1, r)); }
+    }
+    this.berry.count = n; this.mark.count = m; this.berry.visible = n > 0; this.mark.visible = m > 0; this.berry.instanceMatrix.needsUpdate = this.mark.instanceMatrix.needsUpdate = true;
+    const cnt = { donut: 0, cream: 0 }; SNACK.forEach(([k, x, z, s, r], i) => { const b = Math.sin(t * 1.1 + i * 2); this.snack[k].setMatrixAt(cnt[k]++, mat(x, SEA_Y + (k === 'donut' ? .5 : .1) + b * .16, z, s, s, s, r + b * .05, i * 1.7 + Math.sin(t * .3 + i) * .2, r * .6 - b * .05)); }); for (const k in cnt) { this.snack[k].count = cnt[k]; this.snack[k].instanceMatrix.needsUpdate = true; }
+  }
+}

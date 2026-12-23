@@ -1,5 +1,5 @@
 // 구르는 통 건너기의 화면: 방석 통, 뚜껑, 졸린 혹, 꽈배기 담장, 미끌미끌 슬라임. 모양은 블렌더에서 만든 models/roll.glb
-import { T, U, inst, mat, vinyl, Billboards, loadShapes, clamp, damp, backOut, CHOICE } from './kit.js';
+import { T, U, mat, Billboards, toy, colored, loadShapes, clamp, damp, backOut, CHOICE } from './kit.js';
 import { R, W, PADS, EDGE, spin, columns, lids, opening, bumps, walls, wallLen, risen, segOf, segX, surf, tilt } from '../core/roll.js';
 import { SEA_Y } from '../core/layout.js';
 const PAD = Math.PI * 2 / PADS, SLIME = '#7a35e8', NAP = ['#ff9ec4', '#8fd8ff', '#ffd76a', '#a5e887', '#c9a6ff'].map(c => new T.Color(c));
@@ -27,10 +27,6 @@ function cushion() {
   };
   m.customProgramCacheKey = () => 'cushion'; return m;
 }
-// 제 색과 입힌 색이 섞인 재질 (uv.x = 1 이면 제 색)
-function toy(o) { const m = vinyl(o, .45), f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.vertexShader = 'attribute vec2 uv1x;\n' + s.vertexShader.replace('#include <color_vertex>', 'vColor.rgb = mix(color.rgb * instanceColor.rgb, color.rgb, uv1x.x);'); }; m.customProgramCacheKey = () => 'toy'; return m; }
-const colored = (g, m, n, o) => { if (g.attributes.uv) { g.setAttribute('uv1x', g.attributes.uv); g.deleteAttribute('uv'); } const i = inst(g, m, n, o); i.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); return i; };
-
 export class Drum {
   constructor(scene, cv) {
     this.g = new T.Group(); this.g.visible = false; scene.add(this.g); this.signs = new Billboards(cv, 2, 4, 4, 9); this.g.add(this.signs.mesh);

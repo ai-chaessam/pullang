@@ -30,6 +30,8 @@ body:is([data-role=student],[data-role=solo]):is([data-room=lobby],[data-room=pl
 body[data-role=student][data-room=lobby] #wait{display:block}
 body:is([data-role=host],[data-role=demo])[data-room=lobby] #lobby{display:flex}
 body:is([data-role=host],[data-role=demo])[data-phase=reveal][data-room=play] .ctl{display:flex}
+/* 마지막 한 마리: 버티는 동안에는 문제를 접고 남은 수만 보여 준다 */
+body:is([data-phase=run],[data-phase=rest]) #card :is(#qText,#choices,#why){display:none}body[data-phase=run] #card{width:min(430px,calc(100vw - 230px))}body[data-phase=rest] #card{opacity:0}body[data-phase=run] #ask{margin:0;font-size:clamp(17px,3vmin,24px)}body[data-phase=run] #ask b{font:400 1.45em/1 var(--fat);color:var(--tomato)}
 body[data-room=end] #end{display:flex}body[data-room=end] :is(#big,.tools){display:none}#end .row{position:sticky;bottom:0;background:#fff;padding-top:8px}
 body[data-role=student] #again{display:none}
 @media(hover:hover) and (pointer:fine){body:is([data-role=student],[data-role=solo])[data-room=play] .keys{display:block}body #room #stick{display:none}.acts button:not(#bBall){display:none}}

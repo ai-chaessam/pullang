@@ -1,7 +1,8 @@
 import { tileAt, solidAt, layoutOf, SEA_Y, barAngle, barOn, rainDrop, RAIN_GAP, RAIN_FALL, RAIN_R, windAt } from './layout.js';
 import * as Door from './door.js';
 import * as Roll from './roll.js';
-const COURSE = { door: Door, roll: Roll };           // 바닥 맵이 아닌 맵은 제 파일의 pre 와 post 로 움직인다
+import * as Cake from './cake.js';
+const COURSE = { door: Door, roll: Roll, last: Cake };           // 바닥 맵이 아닌 맵은 제 파일의 pre 와 post 로 움직인다
 
 export const F = { DASH: 1, FROZEN: 2, GIANT: 4, FAST: 8, GHOST: 16, SWIM: 32, AIR: 64, AWAY: 128, SPLAT: 256 };
 export const SENT = 127 | F.SPLAT;          // 기기가 스스로 알리는 상태
@@ -20,7 +21,7 @@ export function step(b, input, rd, now, dt) {
   if (b.swim) {                                    // 바다에 둥둥
     b.vx *= .96; b.vz *= .96; b.x += b.vx * dt; b.z += b.vz * dt;
     b.y += (SEA_Y - .25 - b.y) * Math.min(1, dt * 5);
-    const canBack = rd.map === 'door' || (rd.map === 'roll' && rd.phase === 'lock') || ['lobby', 'intro', 'think', 'decide', 'end'].includes(rd.phase);
+    const canBack = rd.map === 'door' || (rd.map === 'roll' && rd.phase === 'lock') || (rd.map === 'last' && rd.phase === 'reveal') || ['lobby', 'intro', 'think', 'decide', 'end'].includes(rd.phase);
     if (canBack && now - b.swimAt > 1100) respawn(b, rd, now);
     return;
   }
@@ -92,7 +93,7 @@ function sink(b, now) {
 }
 
 export function respawn(b, rd, now, side = b.side) {
-  if (rd.map === 'door') return Door.respawnDoor(b, rd); if (rd.map === 'roll') return Roll.respawnRoll(b, rd);
+  if (rd.map === 'door') return Door.respawnDoor(b, rd); if (rd.map === 'roll') return Roll.respawnRoll(b, rd); if (rd.map === 'last') return Cake.respawnCake(b, rd);
   const L = layoutOf(rd), c = L.centers[side] || { x: 0, z: 0 }, w = L.centers[side] ? L.R * 1.1 : 3;
   let x = c.x, z = c.z;
   for (let k = 0; k < 16; k++) {
