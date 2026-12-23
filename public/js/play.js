@@ -2,20 +2,21 @@
 import { step, newBody, flagsOf, F, SENT, RADIUS } from './core/physics.js';
 import { ballHits } from './core/game.js';
 import { nearest, worth, flyAt, flyCount, READY } from './core/yard.js';
+import * as Drive from './drive.js';
 const SEND = 190;            // 내 위치는 이 간격(밀리초)보다 자주 보내지 않는다
 export class Play {
   constructor(stage, input, sound, ui) { Object.assign(this, { stage, input, sound, ui }); this.reset(); }
-  reset() { this.stage.av.clear(); this.people = new Map(); this.end = null; this.rd = { phase: 'lobby' }; this.gifts = []; this.tails = new Map(); this.king = null; this.balls = []; this.me = null; this.id = null; this.score = new Map(); this.leader = null; this.sent = 0; this.last = ''; this.ammo = 0; this.fired = {}; }
+  reset() { this.stage.av.clear(); this.people = new Map(); this.end = null; this.rd = { phase: 'lobby' }; this.gifts = []; this.tails = new Map(); this.king = null; this.balls = []; this.me = null; this.id = null; this.score = new Map(); this.leader = null; this.sent = 0; this.last = ''; this.ammo = 0; this.fired = {}; this.kart = false; this.item = null; this.race = { taken: {}, shots: [] }; }
   open(net) { this.net = net; }
-  close() { this.net?.close(); this.net = null; this.reset(); }
+  close() { this.sound.engine?.(0); this.net?.close(); this.net = null; this.reset(); }
   now() { return this.net ? this.net.now() : Date.now(); }
   on(m) {
     const av = this.stage.av, snd = this.sound;
     switch (m.t) {
-      case 'welcome': av.clear(); this.people.clear(); this.me = null; this.end = m.end; this.id = m.you; this.gifts = m.gifts || []; for (const p of m.players) this.join(p); this.setRd(m.rd); this.rd.melt = m.melt || {}; this.rd.fix = m.fix || {}; this.setTails(m.rd); this.ui.welcome?.(m); break;
+      case 'welcome': av.clear(); this.people.clear(); this.me = null; this.end = m.end; this.id = m.you; this.gifts = m.gifts || []; this.kart = m.rd.map === 'kart'; for (const p of m.players) this.join(p); this.setRd(m.rd); this.rd.melt = m.melt || {}; this.rd.fix = m.fix || {}; this.setTails(m.rd); this.ui.welcome?.(m); break;
       case 'join': this.join(m.p); this.ui.people?.(); break;
       case 'leave': this.tails.delete(m.id); av.remove(m.id); this.people.delete(m.id); this.ui.people?.(); break;
-      case 'p': for (let i = 0; i < m.l.length; i += 6) { const [id, x, y, z, r, f] = m.l.slice(i, i + 6), a = av.map.get(id); if (!a) continue; a.ghost = !!(f & F.GHOST); if (a.local) continue; const splash = (f & F.SWIM) && !(a.lf & F.SWIM); a.lf = f; if (a.buf.length > 30) a.buf.splice(0, 20); a.buf.push({ t: m.s, x: x / 100, y: y / 100, z: z / 100, r: r / 100, f }); if (splash) { this.stage.fx.splash(x / 100, z / 100, .8); snd.play('pit', .5); } } break;
+      case 'p': for (let i = 0; i < m.l.length; i += 6) { const [id, x, y, z, r, f] = m.l.slice(i, i + 6), a = av.map.get(id); if (!a) continue; a.ghost = !!(f & F.GHOST); if (a.local) continue; if (this.kart) { Drive.heard(a, m.s, x, y, z, r, f); continue; } const splash = (f & F.SWIM) && !(a.lf & F.SWIM); a.lf = f; if (a.buf.length > 30) a.buf.splice(0, 20); a.buf.push({ t: m.s, x: x / 100, y: y / 100, z: z / 100, r: r / 100, f }); if (splash) { this.stage.fx.splash(x / 100, z / 100, .8); snd.play('pit', .5); } } break;
       case 'rd': this.setRd(m.rd); break;
       case 'hit': { const a = av.map.get(m.id); if (!a) break; av.bump(m.id, 8); av.bump(m.by, 5); this.stage.fx.puff(a.x, a.y + .6, a.z, 7); snd.play('hit', m.id === this.id || m.by === this.id ? 1 : .35); if (m.id === this.id) { Object.assign(this.me, { vx: m.dx, vz: m.dz, vy: 4.5, ground: false }); this.stage.shake = .8; } break; }
       case 'melt': { const o = this.rd.melt; for (let i = 0; i < m.l.length; i += 2) if (!(o[m.l[i]] <= m.l[i + 1])) o[m.l[i]] = m.l[i + 1]; break; }
@@ -25,6 +26,7 @@ export class Play {
       case 'pull': { const o = this.tails.get(m.id), p = this.tails.get(m.by), a = av.map.get(m.id), b = av.map.get(m.by); if (!o || !p) break; const at = o.chain.splice(Math.max(0, o.h.length - m.n)), h = o.h.splice(-m.n); o.safe = m.safe; h.forEach((c, i) => { const q = at[i] || { x: a?.x || 0, y: 1, z: a?.z || 0 }; p.h.push(c); p.chain.push({ ...q, s: 1, ft: -i * .18, from: { x: q.x, y: q.y, z: q.z } }); });
         const mine = m.id === this.id || m.by === this.id; if (a) { av.bump(m.id, 7); this.stage.fx.confetti(a.x, a.y + .8, a.z, mine ? 26 : 12, 5); this.stage.fx.ring(a.x, a.y + .3, a.z, 2.2, .45, '#fff3b0'); } if (b) av.bump(m.by, 4); snd.play('pluck', mine ? 1 : .3); if (m.id === this.id) this.stage.shake = .7; this.crown(); this.ui.tails?.(m); break; }
       case 'fly': { this.rd.got?.push(m.i); const p = this.tails.get(m.id), a = av.map.get(m.id); if (p) p.h.push(m.h); if (a) this.stage.fx.ring(a.x, a.y + .6, a.z, 1.8, .4, '#e8ff7a'); snd.play('pick', m.id === this.id ? 1 : 0); this.crown(); this.ui.tails?.(m); break; }
+      case 'item': case 'use': case 'ungoo': if (this.kart) Drive.msg(this, m); break;
       case 'ball': this.balls.push(m); snd.play('throw', .6); break;
       case 'gifts': this.gifts = m.l; break;
       case 'got': { const g = this.gifts.find(g => g.i === m.i); this.gifts = this.gifts.filter(g => g.i !== m.i); if (g) this.stage.fx.confetti(g.x, 1, g.z, 16, 5); if (m.id === this.id) { snd.play('pick'); if (m.item === 'giant') this.me.giant = 8; if (m.item === 'fast') this.me.fast = 8; if (m.item === 'ball') this.ammo = 3; this.ui.item?.(m.item, this.ammo); } break; }
@@ -38,23 +40,26 @@ export class Play {
   // 꼬리를 나눠 받을 때와 도중에 들어왔을 때, 서버가 알려 준 대로 맞춘다
   setTails(rd) { if (!rd.tails) { this.tails.clear(); this.king = null; return; } for (const [id, h] of Object.entries(rd.tails)) { const o = this.tails.get(+id) || { chain: [], safe: 0 }; o.h = [...h]; o.id = +id; this.tails.set(+id, o); } this.crown(); }
   crown() { let b = 0; this.king = null; for (const [id, o] of this.tails) { const n = worth(o.h); if (n > b) { b = n; this.king = id; } } this.top = b; }
-  join(p) { if (this.rd.map === 'tail' && this.rd.phase === 'run' && !this.tails.has(p.id)) this.tails.set(p.id, { id: p.id, h: [p.hue], chain: [], safe: 0 }); this.people.set(p.id, p); if (this.rd.phase === 'end') return; const me = p.id === this.id, a = this.stage.av.add(p, me); a.local = me; this.score.set(p.id, p.score || 0); if (me && !this.me) { this.me = newBody(p.x, p.z); this.me.y = p.y; if (p.f & F.SWIM) this.me.swim = true; } }
+  join(p) { if (this.rd.map === 'tail' && this.rd.phase === 'run' && !this.tails.has(p.id)) this.tails.set(p.id, { id: p.id, h: [p.hue], chain: [], safe: 0 }); this.people.set(p.id, p); if (this.rd.phase === 'end') return; const me = p.id === this.id, a = this.stage.av.add(p, me); a.local = me; this.score.set(p.id, p.score || 0); if (this.kart) return Drive.seat(this, p); if (me && !this.me) { this.me = newBody(p.x, p.z); this.me.y = p.y; if (p.f & F.SWIM) this.me.swim = true; } }
+  // 카트에 타거나 내린다
+  swap(k) { this.kart = k; this.me = null; this.stage.cut = true; for (const p of this.people.values()) { const a = this.stage.av.map.get(p.id); if (!a) continue; a.buf.length = 0; const c = { ...p, x: k ? 890 - Math.random() * 34 : (Math.random() - .5) * 6, y: 0, z: (Math.random() - .5) * 6, r: 0 }; if (k) { Drive.seat(this, c); continue; } Drive.unseat(this, a); Object.assign(a, { x: c.x, y: 0, z: c.z, lx: c.x, ly: 0, lz: c.z, f: 0 }); if (a.local) this.me = newBody(c.x, c.z); } this.sound.engine?.(0); }
   setRd(rd) {
-    const prev = this.rd; this.rd = rd; const same = prev.n === rd.n; rd.melt = same && prev.melt || {}; rd.fix = same && prev.fix || {}; const isNew = prev.phase !== rd.phase || prev.n !== rd.n; if (!isNew) return this.ui.rd?.(rd, false); if (rd.map === 'tail') this.setTails(rd);
+    const prev = this.rd; this.rd = rd; if ((rd.map === 'kart') !== this.kart && rd.phase !== 'end') this.swap(rd.map === 'kart'); const same = prev.n === rd.n; rd.melt = same && prev.melt || {}; rd.fix = same && prev.fix || {}; const isNew = prev.phase !== rd.phase || prev.n !== rd.n; if (!isNew) return this.ui.rd?.(rd, false); if (rd.map === 'tail') this.setTails(rd); if (this.kart) Drive.phase(this, rd);
     this.fired = {}; if (rd.phase === 'intro') { this.ammo = 0; this.balls = []; if (this.me) this.me.giant = this.me.fast = 0; this.sound.play('card'); }
     if (rd.phase === 'decide') { this.stage.setChoices(rd.c); this.sound.play('go'); this.sound.setMood('run'); }
-    if (rd.phase === 'run') { const r = rd.res?.[this.id], good = !!r && r[0] === rd.answer; if (this.me) Object.assign(this.me, { good, cush: good ? 1 : 0, steps: [], patch: null }); this.sound.play('go'); this.sound.setMood('run'); }
-    if (rd.phase === 'rest') { this.sound.setMood('calm'); for (const [id, r] of Object.entries(rd.live || {})) this.score.set(+id, r[1]); this.sound.play(!this.id || rd.win?.includes(this.id) ? 'good' : 'gong'); const w = rd.win?.map(id => this.stage.av.map.get(id)).filter(Boolean) || []; for (const a of w.slice(0, 5)) { this.stage.fx.confetti(a.x, a.y + 1.5, a.z, 60); a.emote = 5; a.emoteT = 1.9; } }
+    if (rd.phase === 'run') { const r = rd.res?.[this.id], good = !!r && r[0] === rd.answer; if (this.me && !this.kart) Object.assign(this.me, { good, cush: good ? 1 : 0, steps: [], patch: null }); if (this.kart) this.sound.setMood('race'); else { this.sound.play('go'); this.sound.setMood('run'); } }
+    if (rd.phase === 'rest') { this.sound.setMood('calm'); for (const [id, r] of Object.entries(rd.live || {})) this.score.set(+id, r[1]); this.sound.play(!this.id || (this.kart ? rd.live?.[this.id]?.[2] <= 3 : rd.win?.includes(this.id)) ? 'good' : 'gong'); const w = rd.win?.map(id => this.stage.av.map.get(id)).filter(Boolean) || []; for (const a of w.slice(0, 5)) { this.stage.fx.confetti(a.x, a.y + 1.5, a.z, 60); a.emote = 5; a.emoteT = 1.9; } }
     if (rd.phase === 'lock') { this.gifts = []; this.sound.setMood('off'); this.sound.play('drum'); }
     if (rd.phase === 'reveal') { const r = rd.res?.[this.id]; if ((rd.map === 'door' || rd.map === 'roll') && this.me && r) this.me.side = r[0];      // 어느 문이었는지는 서버 판정을 따른다
       for (const [id, r] of Object.entries(rd.res || {})) { this.score.set(+id, r[2]); const a = this.stage.av.map.get(+id); if (a) a.ghost = !!r[4]; } let b = 0; this.leader = null; for (const [id, s] of this.score) if (s > b && this.stage.av.map.has(id)) { b = s; this.leader = id; } }
-    if (rd.phase === 'lobby' || rd.phase === 'end') this.sound.setMood('calm'); if (rd.phase === 'end') this.sound.play('fanfare');
+    if (rd.phase === 'lobby' || rd.phase === 'end') this.sound.setMood('calm'); if (rd.phase === 'end') { this.sound.engine?.(0); this.sound.play('fanfare'); }
     this.ui.rd?.(rd, true);
   }
   once(k, f) { if (!this.fired[k]) { this.fired[k] = 1; f(); } }
   frame(dt, view) {
     const now = this.now(), { rd, me, stage, sound } = this, av = stage.av, a = av.map.get(this.id);
-    if (me && a) {
+    if (this.kart && me && a) Drive.frame(this, dt, now, a);
+    else if (me && a) {
       const inp = this.input.read(), quiet = rd.phase === 'end'; if (quiet) inp.x = inp.z = 0;
       const hunt = rd.map === 'tail' && rd.phase === 'run' && now > rd.runAt + READY, prey = [...this.tails.values()]; me.tn = this.tails.get(this.id)?.h.length || 0;
       if (hunt && inp.dash && me.dashCd <= 0) { const q = nearest(prey, this.id, me.x, me.y, me.z, now, 3.6); if (q) { me.r = Math.atan2(q.x - me.x, q.z - me.z); inp.x = inp.z = 0; } this.reach = now + 420; }      // 가까운 꼬리 쪽으로 몸을 던져 준다
@@ -72,9 +77,9 @@ export class Play {
       const p = [me.x, me.y, me.z].map(v => Math.round(v * 100)), key = p.map(v => Math.round(v / 5)) + ',' + a.f; if (now - this.sent > SEND && (key !== this.last || me.steps?.length)) { this.sent = now; this.last = key; this.net.send({ t: 'm', p: [...p, Math.round(me.r * 100), a.f & SENT], ...(me.steps?.length && { s: me.steps.splice(0) }) }); }
     }
     this.balls = this.balls.filter(b => now - b.at < 1200 && !b.done);
-    if (rd.phase === 'decide' || rd.phase === 'think' || rd.phase === 'run') { const s = Math.ceil(((rd.phase === 'think' ? rd.thinkEnd : rd.runEnd || rd.lockAt) - now) / 1000); if (s <= 3 && s > 0) this.once(rd.phase + s, () => sound.play('tick')); }
-    if (rd.phase === 'reveal' && now > rd.revealAt) { this.once('fall', () => { sound.play({ door: 'burst', roll: 'slip', last: 'card', tail: 'card' }[rd.map] || 'crumble'); if (rd.map !== 'last' && rd.map !== 'tail') stage.shake = 1.4; }); if (now > rd.revealAt + 1300) this.once('res', () => { const r = rd.res?.[this.id], ok = r && r[0] === rd.answer; sound.play(ok || !r ? 'good' : 'bad'); if (ok && me) stage.fx.confetti(me.x, 1.5, me.z, 70); for (const o of av.map.values()) if (rd.res?.[o.id]?.[0] === rd.answer && o.bot) { o.emote = [0, 1, 5][o.id % 3]; o.emoteT = o.id % 6 ? 0 : 1.9; } this.ui.judged?.(rd, r); }); }
-    stage.frame(dt, now, { rd, gifts: this.gifts, balls: this.balls, view, me, tails: this.tails, leader: rd.map === 'tail' && (rd.phase === 'run' || rd.phase === 'rest') ? this.king : this.leader, cb: s => sound.play(s) });
+    if (rd.phase === 'decide' || rd.phase === 'think' || rd.phase === 'run') { const s = Math.ceil(((rd.phase === 'think' ? rd.thinkEnd : rd.runEnd || rd.lockAt) - now) / 1000); if (s <= 3 && s > 0 && !(this.kart && rd.phase === 'run')) this.once(rd.phase + s, () => sound.play('tick')); }
+    if (rd.phase === 'reveal' && now > rd.revealAt) { this.once('fall', () => { sound.play({ door: 'burst', roll: 'slip', last: 'card', tail: 'card', kart: 'card' }[rd.map] || 'crumble'); if (rd.map !== 'last' && rd.map !== 'tail' && !this.kart) stage.shake = 1.4; }); if (now > rd.revealAt + 1300) this.once('res', () => { const r = rd.res?.[this.id], ok = r && r[0] === rd.answer; sound.play(ok || !r ? 'good' : 'bad'); if (ok && me) stage.fx.confetti(a.x, (this.kart ? a.y : 0) + 1.5, a.z, 70); for (const o of av.map.values()) if (rd.res?.[o.id]?.[0] === rd.answer && o.bot) { o.emote = [0, 1, 5][o.id % 3]; o.emoteT = o.id % 6 ? 0 : 1.9; } this.ui.judged?.(rd, r); }); }
+    stage.frame(dt, now, { rd, gifts: this.gifts, balls: this.balls, view, me, tails: this.tails, race: this.race, leader: rd.map === 'tail' && (rd.phase === 'run' || rd.phase === 'rest') ? this.king : this.leader, cb: s => sound.play(s) });
     this.ui.tick?.(now, rd, me);
   }
 }

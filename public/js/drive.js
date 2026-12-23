@@ -1,0 +1,56 @@
+// 말랑 카트: 내 카트를 몰고, 부딪치고, 아이템을 쓰고, 소식을 주고받는다. play.js 가 부른다 (P)
+import { newKart, ride, crash, hurt, kflags, rolling, rowsOf, SLOT, ahead, place, level, startSpot, READY, RUN, THROW, SHIELD, KF, ITEMS } from './core/kart.js';
+const SEND = 180;
+
+export function seat(P, p) {              // 말랑이를 카트에 태운다
+  const a = P.stage.av.map.get(p.id); if (!a) return; const me = p.id === P.id; a.buf.length = 0; a.kart = me; a.kb = [];
+  if (me) a.k = P.me = Object.assign(newKart(p.x, p.z), { id: p.id }); else a.k = { s: p.x, u: p.z, h: 0, q: p.r || 0, v: 0, f: p.f | 0, y: level(p.x, p.z) };
+}
+export function unseat(P, a) { a.kart = false; a.k = a.kb = a.seat = null; a.big = 1; }
+export function heard(a, t, x, y, z, r, f) { if (!a.kb) return; a.f = f; a.kb.push({ t, s: x / 100, h: y / 100, u: z / 100, q: r / 100, f }); if (a.kb.length > 3) a.kb.shift(); }
+
+export function phase(P, rd) {
+  const { me } = P, av = P.stage.av;
+  if (rd.phase === 'intro' && rd.grid) {      // 순위대로 줄을 선다
+    for (const [id, [s, u]] of Object.entries(rd.grid)) { const a = av.map.get(+id); if (!a?.k) continue; if (a.kart) Object.assign(me, newKart(s, u), { id: me.id }); else { Object.assign(a.k, { s, u, h: 0, q: 0, v: 0, f: 0, y: level(s, u) }); a.kb.length = 0; a.f = 0; } } P.stage.cut = true;
+  }
+  if (rd.phase === 'intro' || rd.phase === 'lobby') { P.item = null; P.race = { taken: {}, shots: [] }; }
+  if (rd.phase === 'run') { rd.goo ||= []; P.race = { taken: {}, shots: [] }; P.rank = 0; if (me) { const r = rd.res?.[P.id]; me.fuel = r && r[0] === rd.answer ? 3 : 1; } }
+}
+export function msg(P, m) {
+  const { me, rd, stage, sound, race } = P, av = stage.av, a = av.map.get(m.id), mine = m.id === P.id;
+  if (m.t === 'item') { P.item = m.it; sound.play('pick'); return; }
+  if (m.t === 'ungoo') { if (rd.goo) rd.goo = rd.goo.filter(o => o.i !== m.i); if (a?.x) { stage.fx.drip(a.x, a.y + .4, a.z, '#7ddc3f', 6); if (!mine) sound.play('splat', .25); } return; }
+  if (m.t !== 'use') return; if (mine) P.item = null;
+  if (m.goo) { (rd.goo ||= []).push(m.goo); if (rd.goo.length > 24) rd.goo.shift(); sound.play('plop', mine ? 1 : .3); }
+  if (m.to) { const k = a?.k; race.shots.push({ by: m.id, id: m.to, at: m.at, s: k?.s, u: k?.u }); sound.play('throw', mine || m.to === P.id ? 1 : .3); if (m.to === P.id) P.ui.race?.('watch', name(P, m.id)); }
+  if (m.it === 'rocket') { sound.play('burst', mine ? 1 : .35); if (a?.x) stage.fx.ring(a.x, a.y + .5, a.z, 4, .5, '#ffb04a'); }
+  if (!mine) return; if (m.it === 'shield') { me.shield = SHIELD / 1000; sound.play('freeze'); } if (m.it === 'fuel') { me.fuel = Math.min(4, me.fuel + 2); sound.play('pick'); } if (m.it === 'rocket') { me.rocket = 3.2; me.spin = me.goo = 0; stage.shake = 1; }
+}
+const name = (P, id) => P.people.get(id)?.name || '';
+const pop = (P, b, a) => { if (!(b.shield > 0)) return false; b.shield = 0; P.sound.play('plop'); P.stage.fx.ring(a.x, a.y + .8, a.z, 3.4, .4, '#9be8ff'); P.stage.fx.puff(a.x, a.y + .8, a.z, 14, '#c8f4ff', 6); return true; };
+
+export function frame(P, dt, now, a) {
+  const { me, rd, stage, sound, race } = P, av = stage.av, inp = P.input.read(), live = rolling(rd, now), run = rd.phase === 'run', K = P.wheel ||= { x: 0, hold: false, dash: false };
+  K.x = Math.max(-1, Math.min(1, inp.x)); K.hold = inp.hold || inp.jump; K.dash = inp.dash; if (inp.emote !== null) { if (rd.phase === 'think') P.ui.pick(inp.emote); else P.net.send({ t: 'emote', e: inp.emote }); }
+  const all = [...av.map.values()].filter(o => o.k && !(o.f & 128)); me.lag = run ? Math.max(0, ...all.map(o => o.k.s - me.s)) : 0; if (rd.phase === 'lobby') me.fuel = 1;
+  let left = Math.min(dt, .1); while (left > 1e-4) { const h = Math.min(1 / 60, left); ride(me, K, rd, now - (left - h) * 1000, h); K.dash = false; left -= h; }
+  if (live) {
+    const hit = crash(me, P.id, all.map(o => ({ id: o.id, s: o.k.s, u: o.k.u, y: o.k.y, f: o.f })), now); if (hit) { av.bump(hit.id, 4); av.bump(P.id, 4); }
+    if (run && me.lost <= 0) {
+      for (const s of rowsOf(rd)) if (Math.abs(ahead(me.s, s)) < 1.7) SLOT.forEach((u, i) => { const k = s + ',' + i; if (Math.abs(u - me.u) > 1.35 || me.y - level(me.s, me.u) > 2.4 || now - (race.taken[k] || 0) < 2900) return; race.taken[k] = now; place(s, u, a.at ||= {}); stage.fx.puff(a.at.x, me.y + 1.2, a.at.z, 16, '#fff0fb', 7); sound.play('plop'); if (!P.item) P.net.send({ t: 'bub' }); });
+      if (me.ground) for (const o of rd.goo || []) if (!o.hit && (o.by !== P.id || me.s - o.s < -1 || me.s - o.s > 400) && Math.abs(ahead(me.s, o.s)) < 1.7 && Math.abs(me.u - o.u) < 1.55) { o.hit = true; P.net.send({ t: 'ungoo', i: o.i }); if (me.rocket > 0 || pop(P, me, a)) continue; me.goo = 1.3; me.boost = 0; sound.play('splat'); stage.shake = .5; }
+      if (inp.ball && P.item && now - (P.used || 0) > 300) { P.used = now; P.net.send({ t: 'use' }); }
+    }
+  }
+  for (const o of race.shots) if (!o.done && now >= o.at) { o.done = true; const q = av.map.get(o.id); if (!q?.x) continue; stage.fx.drip(q.x, q.y + 1.2, q.z, '#5cc8ff', 22); stage.fx.ring(q.x, q.y + .3, q.z, 3.6, .45, '#8fe0ff'); sound.play('splash', o.id === P.id || o.by === P.id ? .8 : .2); if (o.id === P.id && !pop(P, me, a)) hurt(me); if (o.by === P.id) P.ui.race?.('hit', name(P, o.id)); }
+  for (const e of me.ev.splice(0)) {
+    if (e === 'boost' || e === 'pad' || e === 'mini' || e === 'mini2') { sound.play('zoom', e === 'mini' ? .6 : 1); if (e !== 'mini') stage.shake = .5; if (e === 'mini2') stage.fx.confetti(a.x, a.y + .4, a.z, 14, 5); }
+    else if (e === 'hop') sound.play('jump', .5); else if (e === 'trick') { sound.play('pick'); stage.fx.confetti(a.x, a.y + .8, a.z, 18, 6); } else if (e === 'wall') { sound.play('bonk'); stage.shake = .7; stage.fx.puff(a.x, a.y + .5, a.z, 6); } else if (e === 'land') { sound.play('land'); stage.shake = .5; av.bump(P.id, 7); } else if (e === 'fall') sound.play('slip'); else if (e === 'back') sound.play('boing'); else if (e === 'spin') { sound.play('splat'); stage.shake = 1; av.bump(P.id, 8); P.ui.race?.('spin'); } else if (e === 'bonk') sound.play('hit', .5);
+  }
+  me.f = a.f = kflags(me) | (a.f & 128); sound.engine?.(live || me.v > 1 ? .18 + me.v / 42 : 0, me.drift ? 1 : 0, me.boost > 0 || me.rocket > 0 ? 1 : 0);
+  const p = [me.s, me.lost > 0 ? -9 : me.y - level(me.s, me.u), me.u, me.q].map(v => Math.round(v * 100)), key = p.map(v => Math.round(v / 4)) + ',' + a.f; if (now - P.sent > SEND && key !== P.last && ['lobby', 'run', 'rest'].includes(rd.phase)) { P.sent = now; P.last = key; P.net.send({ t: 'm', p: [...p, a.f] }); }
+}
+// 지금 순위 (앞선 차례대로 말랑이 번호)
+export function order(P) { const { rd } = P; if (rd.phase === 'rest' && rd.live) return Object.entries(rd.live).sort((a, b) => a[1][2] - b[1][2]).map(e => +e[0]); return [...P.stage.av.map.values()].filter(a => a.k && !(a.f & 128)).sort((a, b) => b.k.s - a.k.s).map(a => a.id); }
+export { READY, RUN, ITEMS, KF };

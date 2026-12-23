@@ -7,13 +7,13 @@ const HUE = [...COLORS, '#ffd21e'].map(c => new T.Color(c).lerp(new T.Color('#ff
 const JELLY = ['#7c6bff', '#23c7b4', '#ff8a4c'].map(c => new T.Color(c)), PADS = ['#ffc02e', '#38b6ff', '#8be04e'].map(c => new T.Color(c)), LAMPS = [152, 196, 236, 278, 318, 358, 32], SHOW = 16, BEADS = 420;
 
 // 스스로 빛나는 곳이 있는 재질 (uv.x: 1 제 색, 0 입힌 색, 2 제 색으로 빛남, -1 입힌 색으로 빛남)
-function lit(o) {
+export function lit(o) {
   const m = vinyl(o, .45), f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.vertexShader = 'attribute vec2 uv1x; varying float vG;\n' + s.vertexShader.replace('#include <color_vertex>', 'vColor = vec4(mix(color.rgb * instanceColor.rgb, color.rgb, clamp(uv1x.x, 0., 1.)), 1.); vG = step(1.5, uv1x.x) + step(.5, -uv1x.x);');
     s.fragmentShader = 'varying float vG;\n' + s.fragmentShader.replace('#include <opaque_fragment>', 'outgoingLight = mix(outgoingLight, diffuseColor.rgb * (.78 + .34 * clamp(dot(normalize(vViewPosition), normal), 0., 1.)) + vec3(.22) * rimF, clamp(vG, 0., 1.));\n#include <opaque_fragment>'); };
   m.customProgramCacheKey = () => 'lit'; return m;
 }
 // 빛 번짐: 카메라를 보는 것(flat 0)과 바닥에 깔리는 것(flat 1)
-class Glow {
+export class Glow {
   constructor(max, flat) {
     const g = new T.PlaneGeometry(1, 1); this.a = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); this.b = new T.InstancedBufferAttribute(new Float32Array(max * 4), 4); for (const x of [this.a, this.b]) x.setUsage(T.DynamicDrawUsage); g.setAttribute('aPos', this.a); g.setAttribute('aCol', this.b); this.max = max; this.n = 0;
     this.mesh = new T.InstancedMesh(g, new T.ShaderMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending, vertexShader: `attribute vec4 aPos; attribute vec4 aCol; varying vec2 q; varying vec4 c; void main(){ q = position.xy * 2.; c = aCol; ${flat ? 'vec4 p = viewMatrix * vec4(aPos.xyz + vec3(position.x, 0., -position.y) * aPos.w, 1.);' : 'vec4 p = viewMatrix * vec4(aPos.xyz, 1.); p.xy += position.xy * aPos.w;'} gl_Position = projectionMatrix * p; ${flat ? '' : 'vec4 f = projectionMatrix * (p + vec4(0., 0., min(aPos.w * .8, 1.8), 0.)); gl_Position.z = f.z / f.w * gl_Position.w;'} }`,

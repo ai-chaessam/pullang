@@ -11,6 +11,7 @@ const MAPS = [
   { id: 'roll', name: '구르는 통 건너기', say: '미끄러질랑 말랑', tip: '빙글빙글 도는 통 위에서 정답 칸을 밟고 버텨요. 틀린 칸에는 슬라임이 퍼져 주르륵 미끄러져요.', img: ['img/roll.webp', 1664, 936, '말랑이들이 볼풀 위에서 구르는 색깔 통에 올라타 버티는 모습'] },
   { id: 'last', name: '마지막 한 마리', say: '살아남을랑 말랑', tip: '밟은 젤리는 녹아 사라져요. 3단 케이크에서 끝까지 버텨요. 문제를 맞히면 새 젤리가 한 번 받쳐 줘요.', img: ['img/last.webp', 1664, 936, '말랑이들이 3단 젤리 케이크 위에서 녹아내리는 바닥을 피해 뛰는 모습'] },
   { id: 'tail', name: '꼬리 뺏기', say: '잡힐랑 말랑', tip: '밤의 젤리 놀이터에서 친구 꼬리를 쏙 뽑아요. 뽑은 꼬리는 내 뒤에 줄줄이 붙어요. 문제를 맞히면 꼬리를 하나 더 받고 빨라져요.', img: ['img/tail.webp', 1664, 936, '밤의 젤리 놀이터에서 말랑이들이 빛나는 꼬리를 줄줄이 달고 쫓고 쫓기는 모습'] },
+  { id: 'kart', name: '말랑 카트', say: '따라잡힐랑 말랑', tip: '노을 지는 화산섬을 카트로 달려요. 문제를 맞히면 부스터를 세 칸 받아요. 드리프트로 돌고, 아이템으로 순위를 뒤집어요.', img: ['img/kart.webp', 1664, 936, '말랑이들이 카트를 타고 노을 지는 화산섬의 해변 도로를 달리는 모습'] },
 ];
 const st = { sem: '5-2', units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, map: 'floor', ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; st.units = st.units.filter(u => UNIT_BY_ID[u]);
 const look = { kind: 'star', hue: 4, name: '', ...store.get('malang.look', {}) }; const save = () => { const { ...s } = st; store.set('malang.pick', s); store.set('malang.look', look); };

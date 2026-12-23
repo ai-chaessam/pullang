@@ -5,6 +5,7 @@ import { Track } from './track.js';
 import { Drum } from './drum.js';
 import { Cake } from './cake.js';
 import { Yard } from './yard.js';
+import { Kart } from './kart.js';
 import { Y as TIER } from '../core/cake.js';
 import { inTunnel } from '../core/yard.js';
 import { segX } from '../core/roll.js';
@@ -20,7 +21,7 @@ export class Stage {
     r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(46, 1, .3, 300); this.world = new Machine(this.scene);
     const pm = new T.PMREMGenerator(r), es = new T.Scene(); es.add(this.world.sky.clone()); const lamp = new T.Mesh(new T.SphereGeometry(16, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(7, 6.8, 6.2) })); lamp.position.set(-40, 70, 40); es.add(lamp); this.scene.environment = pm.fromScene(es, 0, .1, 300).texture; pm.dispose();
-    this.pads = new Pads(this.scene); this.track = new Track(this.scene, this.pads.cv, puckGeo()); this.drum = new Drum(this.scene, this.pads.cv); this.cake = new Cake(this.scene); this.yard = new Yard(this.scene); this.av = new Malangs(this.scene, shapes); this.fx = new Fx(this.scene, this.world);
+    this.pads = new Pads(this.scene); this.track = new Track(this.scene, this.pads.cv, puckGeo()); this.drum = new Drum(this.scene, this.pads.cv); this.cake = new Cake(this.scene); this.yard = new Yard(this.scene); this.kart = new Kart(this.scene); this.av = new Malangs(this.scene, shapes); this.fx = new Fx(this.scene, this.world);
     this.pos = new T.Vector3(0, 16, 30); this.look = new T.Vector3(); this.shake = 0; this.t = 0; this.max = Math.min(devicePixelRatio || 1, 2); this.q = this.max; this.ft = 16; this.qt = 0; this.cut = true;
     this.resize(); addEventListener('resize', () => this.resize());
   }
@@ -29,12 +30,13 @@ export class Stage {
   // 느린 기기에서는 화질을 스스로 낮춘다
   tune(dt) {
     if (document.hidden || dt > .3) return; this.ft = lerp(this.ft, dt * 1000, .04); this.qt += dt; if (this.qt < 2.5 || this.ft < 27) return; this.qt = 0;
-    if (this.q > .8) { this.q = Math.max(.75, this.q * .8); this.resize(); } else if (this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.world.sun.castShadow = false; }
+    if (this.q > .8) { this.q = Math.max(.75, this.q * .8); this.resize(); } else if (this.r.shadowMap.enabled) { this.r.shadowMap.enabled = false; this.world.sun.castShadow = false; } else this.lite = true;
   }
   // view: 'me' 따라가기, 'tv' 전체, 'home' 처음 화면, 'party' 결과
-  frame(dt, now, { rd, gifts = [], balls = [], view, me, leader, cb, tails, tune = true }) {
-    if (this.play !== view) { this.play = view; this.resize(); } this.t += dt; U.time.value = this.t; const t = this.t, P = this.pos, K = this.look, nr = this.narrow; let px, py, pz, lx, ly, lz, k = 4, hero = null; const map = view === 'party' || view === 'home' ? 'floor' : rd.map || 'floor', door = map === 'door', roll = map === 'roll', cake = map === 'last', yard = map === 'tail'; if (map !== this.map) { this.map = map; this.cut = true; this.track.g.visible = door; this.drum.g.visible = roll; this.cake.g.visible = cake; this.yard.g.visible = yard; if (this.yard.moon) this.yard.moon.visible = yard; this.pads.g.visible = map === 'floor'; } const ans = rd.phase === 'reveal' && map === 'floor' ? layoutOf(rd).centers[rd.answer] : null, won = ans && now > rd.revealAt + 1500;
-    if (view === 'home') { px = Math.sin(t * .13) * 5; py = 4.6; pz = 17 + (nr ? 6 : 0); lx = nr ? 0 : -4.2; ly = nr ? -7 : 1.6; lz = 0; k = 1.6; }
+  frame(dt, now, { rd, gifts = [], balls = [], view, me, leader, cb, tails, race = {}, tune = true }) {
+    if (this.play !== view) { this.play = view; this.resize(); } this.t += dt; U.time.value = this.t; const t = this.t, P = this.pos, K = this.look, nr = this.narrow; let px, py, pz, lx, ly, lz, k = 4, hero = null; const map = view === 'party' || view === 'home' ? 'floor' : rd.map || 'floor', door = map === 'door', roll = map === 'roll', cake = map === 'last', yard = map === 'tail', kart = map === 'kart'; if (map !== this.map) { this.kart.g.visible = kart; if (kart) { this.kart.load(this); this.kart.enter(this); } else this.kart.leave(this); this.map = map; this.cut = true; this.track.g.visible = door; this.drum.g.visible = roll; this.cake.g.visible = cake; this.yard.g.visible = yard; if (this.yard.moon) this.yard.moon.visible = yard; this.pads.g.visible = map === 'floor'; } const ans = rd.phase === 'reveal' && map === 'floor' ? layoutOf(rd).centers[rd.answer] : null, won = ans && now > rd.revealAt + 1500;
+    if (kart) ;      // 섬의 카메라는 따로 움직인다 (view/kart.js)
+    else if (view === 'home') { px = Math.sin(t * .13) * 5; py = 4.6; pz = 17 + (nr ? 6 : 0); lx = nr ? 0 : -4.2; ly = nr ? -7 : 1.6; lz = 0; k = 1.6; }
     else if (view === 'party') { px = Math.sin(t * .25) * 4; py = 5; pz = nr ? 21 : 15; lx = nr ? 0 : 3.4; ly = nr ? 4 : 2; lz = 0; k = 1.8; }
     else if (door) {
       const O = z0(rd), D = O - LEN, shut = rd.phase === 'lock' || rd.phase === 'reveal';
@@ -68,11 +70,17 @@ export class Stage {
       if (rd.phase === 'lock') { px *= .8; py += 2; pz += 3.5; lx *= .75; k = 3; } if (rd.phase === 'reveal') { py -= 1.5; pz -= .5; k = 3; }
       if (nr) { py += 4; pz += 5; }
     }
+    if (kart) return this.race(dt, now, { rd, view, me, leader, cb, race, tune });
     if (this.cut) { P.set(px, py, pz); K.set(lx, ly, lz); this.cut = false; }
     for (const [v, a] of [[P, [px, py, pz]], [K, [lx, ly, lz]]]) { v.x = damp(v.x, a[0], k, dt); v.y = damp(v.y, a[1], k, dt); v.z = damp(v.z, a[2], k, dt); }
     this.shake = damp(this.shake, 0, 3.2, dt); const s = this.shake * .3; this.cam.position.set(P.x + Math.sin(t * 53) * s, P.y + Math.sin(t * 61) * s, P.z); this.cam.lookAt(K);
     this.world.follow(door, K.z + (door ? 9 : 0)); this.world.update(dt, t, now, { ...rd, map }); this.av.interp(now - 190, dt);
     if (door) { this.track.update(dt, now, rd, [...this.av.map.values()], this.fx, cb, P, view === 'me' ? me : null); this.pads.extras(dt, gifts); } else if (roll) { this.drum.update(dt, now, rd, [...this.av.map.values()], this.fx, cb, P, view === 'me' ? me : null, this.world); this.pads.extras(dt, gifts); } else if (cake) { this.cake.update(dt, now, rd, [...this.av.map.values()], this.fx, cb, view === 'me' ? me : null, this.world, hero); this.pads.extras(dt, gifts); } else if (yard) { this.yard.update(dt, now, rd, [...this.av.map.values()], this.fx, cb, view === 'me' ? me : null, this.world, tails); this.pads.extras(dt, gifts); } else this.pads.update(dt, now, rd, this.av.map.values(), gifts, this.fx, cb, view === 'me' ? me : null); this.av.update(dt, now, { leader, party: view === 'party', names: view !== 'home', near: view === 'me' ? me : null, floor: roll ? (x, z) => this.drum.floor(x, z) : cake ? (x, z, y) => this.cake.floor(rd, now, x, z, y) : yard ? (x, z, y) => this.yard.floor(rd, x, z, y) : null, hide: yard ? a => inTunnel(rd, a.x, a.z, a.y) >= 0 : null, flow: roll ? a => this.drum.flow(a, rd, now) : null, solo: door && view === 'me' && (rd.phase === 'lock' || rd.phase === 'reveal') });
     this.fx.update(dt, now, balls, windAt(rd, now), door ? K.z : 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
+  }
+  race(dt, now, { rd, view, me, leader, cb, race, tune }) {
+    const l = [...this.av.map.values()], my = view === 'me' ? me : null, K = this.kart; if (!this.kart.ready) { this.r.clear(); this.cut = true; return; }
+    K.view(this, dt, rd, my, view, now, l); this.shake = damp(this.shake, 0, 3.2, dt); this.cam.position.copy(this.pos); this.cam.lookAt(this.look); this.cam.updateMatrixWorld(); U.night.value = damp(U.night.value, 0, 3, dt); U.yard.value = 0;
+    K.update(dt, now, rd, l, this.fx, cb, my, this, race); this.av.update(dt, now, { leader, near: my ? this.av.map.get(my.id) : null, eye: this.cam.position }); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
   }
 }
