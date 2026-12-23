@@ -34,3 +34,23 @@ test('국어, 사회, 과학 한 단원으로 20문제를 풀어도 같은 문�
 test('속력 문제는 계산이 맞는다', () => { const u = UNIT_BY_ID['6-c1-2']; for (const i of [0, 1, 2]) for (let k = 0; k < 300; k++) { const q = build(u, i), [a, b] = i < 2 ? q.q.match(/거리 (\d+)k?m, 걸린 시간 (\d+)/).slice(1).map(Number) : q.q.match(/에 (\d+)m씩.* (\d+)초/).slice(1).map(Number); assert.equal(parseInt(q.c[q.a]), i < 2 ? a / b : a * b, q.q); } });
 test('국어사전 차례 문제의 답은 정말 맨 앞이나 맨 뒤이다', () => { for (const i of [0, 1, 2]) for (let k = 0; k < 300; k++) { const q = build(UNIT_BY_ID['3-k-3'], i), s = [...q.c].sort(new Intl.Collator('ko').compare); assert.equal(q.c[q.a], q.q.includes('먼저') ? s[0] : s.at(-1), q.c.join()); } });
 test('과목이 섞여도 이름과 설정이 맞는다', () => { assert.equal(semName('6-k-1'), '6학년 국어'); assert.equal(pickName(['6-k-1', '6-k-2']), '6학년 국어 속담 외 1개 주제'); assert.equal(pickName(['5-2-2', '5-2-1', '5-2-3']), '5학년 2학기 분수의 곱셈 외 2개 단원'); assert.equal(pickName(['5-s2-3', '5-s2-4']), '5학년 2학기 사회 고려 시대 사람들 외 1개 단원'); assert.equal(semName('4-c1-2'), '4학년 1학기 과학'); assert.equal(semName('5-2-1'), '5학년 2학기'); assert.equal(pickName(['5-2-2', '6-k-1']), '5학년 2학기 분수의 곱셈 외 1개'); assert.deepEqual(cleanSettings({ units: ['6-k-1', '9-k-1'] }).units, ['6-k-1']); });
+
+test('늘린 수학 단원은 넉넉하고, 답을 글만 보고 다시 계산해도 맞는다', () => {
+  const key = q => /\d/.test(q.q) ? q.q : q.q + [...q.c].sort().join(), num = s => (s.match(/\d+(\.\d+)?/g) || []).map(Number), G = { 삼: 3, 사: 4, 오: 5, 육: 6, 칠: 7, 팔: 8 };
+  const el = (pr, k, w) => w === '면' ? k + (pr ? 2 : 1) : w === '모서리' ? k * (pr ? 3 : 2) : pr ? k * 2 : k + 1;
+  // [물음에서 찾을 말, 숫자들과 물음으로 답 구하기]
+  const R = {
+    '1-1-2': [[/^(\D+)\n.*(상자|둥근기둥|공) 모양/, (n, q, m) => [...m[1]].filter(x => ({ 상자: '📦🎁', 둥근기둥: '🥁🥫', 공: '⚽🏀🏐' })[m[2]].includes(x)).length]],
+    '1-2-3': [[/^(\D+)\n(네모|세모|동그라미)/, (n, q, m) => [...m[1]].filter(x => ({ 네모: '■□', 세모: '▲△', 동그라미: '●○' })[m[2]].includes(x)).length]],
+    '2-1-2': [[/^(\D+)\n(삼각형|사각형|원)/, (n, q, m) => [...m[1]].filter(x => ({ 삼각형: '▲△▼▽', 사각형: '■□◆◇', 원: '●○' })[m[2]].includes(x)).length], [/^원 .*꼭짓점/, n => n[1] * 3 + n[2] * 4], [/나란히.*몇 층/, n => n[1] + 1], [/나란히.*모두/, n => n[0] + n[1]], [/2층 모양을/, n => n[0] - n[3]]],
+    '3-2-3': [[/그리려면/, n => n[0] / 2], [/정사각형 안에.*반지름은/, n => n[0] / 2], [/정사각형 안에.*지름은/, n => n[0]], [/맞닿아/, n => n[0] + n[1]], [/차이 나요/, n => (n[0] - n[1]) * 2], [/겹쳤어요/, n => n[0] * 2 + n[0] * (n[1] - 1)]],
+    '4-2-6': [[/덮으려면/, n => n[1] * n[2]], [/한 각은 \d/, (n, q) => ({ 정삼각형: 180, 정사각형: 360, 정오각형: 540, 정육각형: 720, 정팔각형: 1080 })[q.match(/^\S+형/)[0]]], [/남은 철사/, (n, q) => n[0] - n[1] * ({ 삼: 3, 사: 4, 오: 5, 육: 6, 팔: 8 })[q.match(/정(.)각형/)[1]]], [/두 대각선의 길이의 합/, n => n[0] * 2], [/꼭짓점까지는/, n => n[0] / 2], [/합이 같은/, (n, q) => { const [a, b] = [...q.matchAll(/정(.)각형/g)].map(m => G[m[1]]); return n[0] * a / b; }]],
+    '6-1-2': [[/^(\S+?)[이가] \d+개인 각(기둥|뿔)이 있어요. (\S+?)[은는]/, (n, q, m) => { const pr = m[2] === '기둥'; for (let k = 3; k < 9; k++) if (el(pr, k, m[1]) === n[0]) return el(pr, k, m[3]); }], [/한 밑면이.*정(.)각형.*모든 모서리/, (n, q, m) => 2 * G[m[1]] * n[0] + G[m[1]] * n[1]], [/인 (.)각뿔이에요/, (n, q, m) => G[m[1]] * (n[0] + n[1])], [/정(.)각형인 각기둥의 전개도/, (n, q, m) => G[m[1]] * n[0]]],
+    '6-1-5': [[/가운데.*몇 %/, n => n[1] / n[0] * 100], [/조사한 학생은/, n => n[1] / n[0] * 100], [/몇 배/, n => n[0] / n[1]], [/항목의 길이/, n => n[0] * n[1] / 100], [/몇 명 더/, n => n[0] * (n[1] - n[2]) / 100]],
+    '6-2-5': [[/3\.1\)/, n => Math.round(n[0] * 62) / 10], [/^지름이.*넓이/, n => n[0] ** 2 / 4 * 3], [/^넓이가/, n => Math.sqrt(n[0] / 3)], [/반으로 잘랐/, n => n[0] ** 2 * 3 / 2], [/오려 냈/, n => 3 * (n[0] ** 2 - n[1] ** 2)], [/바퀴 굴렀/, n => n[0] * 3 * n[1]], [/^원주가.*넓이/, n => (n[0] / 6) ** 2 * 3]],
+    '6-2-6': [[/직사각형을 세로를.*지름은/, (n, q) => /반지름은/.test(q) ? n[0] : n[0] * 2], [/직사각형을 세로를.*높이는/, n => n[1]], [/직각삼각형을 \d.*지름은/, (n, q) => /반지름은/.test(q) ? n[0] : n[0] * 2], [/직각삼각형을 \d.*높이는/, n => n[1]], [/^지름이.*구의 반지름/, n => n[0] / 2], [/^반지름이.*구의 지름/, n => n[0] * 2], [/옆면의 넓이/, n => n[0] * 6 * n[1]], [/옆면의 가로가/, n => n[0] / 6], [/앞에서 본 모양/, n => n[0] * 2 * n[1]]],
+  };
+  for (const [id, rules] of Object.entries(R)) { const seen = new Set(), hit = new Set();
+    UNIT_BY_ID[id].t.forEach((_, i) => { for (let k = 0; k < 800; k++) { const q = build(UNIT_BY_ID[id], i); seen.add(key(q)); const j = rules.findIndex(r => r[0].test(q.q)); if (j < 0 || q.c[0] === 'O') continue; hit.add(j); assert.equal(num(q.c[q.a].replace(/²/, ''))[0], rules[j][1](num(q.q), q.q, q.q.match(rules[j][0])), `${q.q} | ${q.c} | ${q.c[q.a]}`); assert.equal(q.c.length, 4, q.q); } });
+    assert.equal(hit.size, rules.length, id + ' 안 나온 유형'); assert.ok(seen.size >= 240, `${id} ${seen.size}`); for (let k = 0; k < 40; k++) assert.equal(new Set(pickQuestions({ units: [id], count: 20 }).map(key)).size, 20, id); }
+});
