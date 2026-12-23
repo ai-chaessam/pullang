@@ -28,13 +28,13 @@ const D = ['', '일', '이', '삼', '사', '오', '육', '칠', '팔', '구'], f
 export const read = n => { if (!n) return '영'; const e = Math.floor(n / 1e8), m = Math.floor(n / 1e4) % 1e4, r = n % 1e4; return [e && four(e) + '억', m && (m === 1 && !e ? '만' : four(m) + '만'), r && four(r)].filter(Boolean).join(' '); };
 // 우리말로 세기: 23 → 스물셋
 export const count = n => ['', '열', '스물', '서른', '마흔', '쉰', '예순', '일흔', '여든', '아흔'][Math.floor(n / 10)] + ['', '하나', '둘', '셋', '넷', '다섯', '여섯', '일곱', '여덟', '아홉'][n % 10];
-// 손으로 쓴 문제 묶음(국어). 한 줄에 '본문|답|오답/오답/오답|풀이'. 답이 O나 X면 O, X 문제가 된다.
+// 손으로 쓴 문제 묶음(국어, 사회, 과학). 한 줄에 '본문|답|오답/오답/오답|풀이'. 답이 O나 X면 O, X 문제가 된다.
 // 물음의 @ 자리에 본문이 들어가고, ~ 는 줄 바꿈, _ 는 빈칸이다. 풀이를 비우면 why 를 쓰고, why 의 % 는 '답이에요'로 바뀐다.
 const blank = s => s.replace(/~/g, '\n').replace(/_/g, '(\u2003)');
 export function rows(code, stem, text, why = '') {
   const l = text.trim().split('\n').map(x => { const [b, a, w = '', y = ''] = x.trim().split('|').map(s => s.trim()); return { q: blank(stem.replace('@', () => b)), a, w: w ? w.split('/').map(s => s.trim()) : [], why: y || why.replace('%', () => ye(a)) }; });
   const f = () => { const r = pk(l); return r.a === 'O' || r.a === 'X' ? ox(code, r.q, r.a === 'O', r.why) : { ...mc(code, r.q, r.a, sh(r.w), r.why), k: Math.min(3, r.w.length) }; };
-  f.rows = l; return f;
+  f.rows = l; f.code = code; return f;
 }
 // 한글 낱자: 글자를 자음자, 모음자, 받침으로 나누고 합친다
 export const CHO = [...'ㄱㄲㄴㄷㄸㄹㅁㅂㅃㅅㅆㅇㅈㅉㅊㅋㅌㅍㅎ'], JUNG = [...'ㅏㅐㅑㅒㅓㅔㅕㅖㅗㅘㅙㅚㅛㅜㅝㅞㅟㅠㅡㅢㅣ'], JONG = ['', ...'ㄱㄲㄳㄴㄵㄶㄷㄹㄺㄻㄼㄽㄾㄿㅀㅁㅂㅄㅅㅆㅇㅈㅊㅋㅌㅍㅎ'];

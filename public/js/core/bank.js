@@ -7,6 +7,7 @@
 // 6-1의 1단원과 3단원은 자료끼리 이름이 엇갈려 교과서로 확인해야 한다.
 export const YEAR = 2026;
 import { KOR_LOW } from './kor-low.js'; import { KOR_MID } from './kor-mid.js'; import { KOR_HIGH } from './kor-high.js';
+import { SOC_MID } from './soc-mid.js'; import { SOC_HIGH } from './soc-high.js'; import { SCI_MID } from './sci-mid.js'; import { SCI_HIGH } from './sci-high.js';
 import { ri, pk, gcd, lcm, divs, jo, ro, raw, fr, dec, cm, mc, ox, cop, prop, setR, R } from './kit.js';
 import { LOW } from './low.js';
 import { MID } from './mid.js';
@@ -149,7 +150,10 @@ const MATH = [...LOW, ...MID,
     () => { const [q, y, w] = pk([['원기둥의 밑면은 2개입니다.', 1, '위와 아래에 합동인 원이 있어요.'], ['원뿔의 밑면은 2개입니다.', 0, '원뿔의 밑면은 1개예요.'], ['구는 어느 쪽에서 보아도 원으로 보입니다.', 1, '위, 앞, 옆에서 보아도 모두 원이에요.'], ['원기둥에는 꼭짓점이 있습니다.', 0, '원뿔에는 있지만 원기둥에는 없어요.']]); return ox('6수03-07', q, y, w); },
   ] },
 ];
-export const UNITS = [...MATH, ...KOR_LOW, ...KOR_MID, ...KOR_HIGH].map(u => ({ ...u, sub: u.id[2] === 'k' ? '국어' : '수학', grade: +u.id[0], sem: +u.id[2] || 0, no: +u.id[4] }));
+// 단원 번호의 가운데 칸이 과목을 알려 준다: 5-2-1 수학, 5-k-1 국어(학기 없음), 5-s2-1 사회, 5-c2-1 과학
+export const SUBS = { '': '수학', k: '국어', s: '사회', c: '과학' };
+export const partOf = id => { const m = id.split('-')[1], sub = SUBS[m[0]] ? m[0] : ''; return { grade: +id[0], sub, sem: +m.at(-1) || 0 }; };
+export const UNITS = [...MATH, ...KOR_LOW, ...KOR_MID, ...KOR_HIGH, ...SOC_MID, ...SOC_HIGH, ...SCI_MID, ...SCI_HIGH].map(u => { const p = partOf(u.id); return { ...u, ...p, sub: SUBS[p.sub], no: +u.id.split('-')[2] }; });
 export const UNIT_BY_ID = Object.fromEntries(UNITS.map(u => [u.id, u]));
 
 // 문제 하나를 보기까지 섞어 완성한다
@@ -167,8 +171,8 @@ export function build(unit, i, rng = Math.random) {
   } finally { setR(Math.random); }
 }
 
-// 글자만 있는 문제(가장 큰 수는?)는 보기까지 같아야 같은 문제로 본다. 국어는 물음과 답이 같으면 같은 문제다
-const keyOf = q => q.unit[2] === 'k' ? q.q + q.c[q.a] : /\d/.test(q.q) ? q.q : q.q + [...q.c].sort().join();
+// 글자만 있는 문제(가장 큰 수는?)는 보기까지 같아야 같은 문제로 본다. 손으로 쓴 과목은 물음과 답이 같으면 같은 문제다
+const keyOf = q => partOf(q.unit).sub ? q.q + q.c[q.a] : /\d/.test(q.q) ? q.q : q.q + [...q.c].sort().join();
 export function pickQuestions({ units, count, types }, rng = Math.random) {
   const sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const out = [], seen = new Set();

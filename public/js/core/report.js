@@ -1,7 +1,7 @@
 // 수업 기록 계산. 서버와 브라우저가 함께 쓴다.
 // 답 하나는 [고른 보기, 걸린 밀리초]. 고르지 못했으면 보기가 -1, 그때 없었으면 null.
-import { UNIT_BY_ID } from './bank.js';
-export const semName = s => `${s[0]}학년 ${s[2] === 'k' ? '국어' : s[2] + '학기'}`;
+import { UNIT_BY_ID, SUBS, partOf } from './bank.js';
+export const semName = s => { const p = partOf(s); return `${p.grade}학년${p.sem ? ` ${p.sem}학기` : ''}${p.sub ? ' ' + SUBS[p.sub] : ''}`; };
 // 고른 단원을 한 줄로: 5학년 2학기 분수의 곱셈 외 2개 단원
 export const pickName = units => { const u = UNIT_BY_ID[units[0]], n = units.length - 1, kor = units.filter(x => x[2] === 'k').length; return `${semName(u.id)} ${u.name}${n ? ` 외 ${n}개${!kor ? ' 단원' : kor > n ? ' 주제' : ''}` : ''}`; };
 export const titleOf = ({ units, types }) => pickName(units) + (types ? ' 다시 풀기' : '');

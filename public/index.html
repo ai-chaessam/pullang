@@ -37,7 +37,7 @@
     <div class="say"><h1>떨어질랑 말랑,<br>맞히면 살아요!</h1><p>퀴즈와 맵을 고르고 QR만 띄우세요. 우리 반 모두가 말랑이가 되어 문제를 풀어요.</p><div class="row"><a class="btn y l" href="#quiz">퀴즈 고르기</a><a class="btn w l" href="#join">코드로 들어가기</a></div></div>
     <img src="img/floor.webp" width="1664" height="936" alt="거대한 뽑기 기계 안에서 노란 젤리 섬이 무너지고, 말랑이들이 볼풀로 떨어지는 모습">
   </section>
-  <section class="wrap"><h2>오늘 배운 곳에서 골라요</h2><div class="sems" id="byGrade"></div><p class="hint">1학년부터 6학년까지 수학과 국어를 풀 수 있어요. 다른 과목은 차례로 채우고 있어요.</p></section>
+  <section class="wrap"><h2>오늘 배운 곳에서 골라요</h2><div class="sems" id="byGrade"></div><p class="hint">수학과 국어는 1학년부터, 사회와 과학은 3학년부터 풀 수 있어요.</p></section>
   <section class="spread"><div class="wrap"><h2>옆 반에도 알려 주세요</h2><div class="row"><button class="btn" id="tell">이 게임 알려 주기</button><button class="btn w" id="homeQr">주소 QR 보기</button><button class="btn w" id="install">앱 설치하기</button></div></div></section>
   <section class="report"><div class="wrap"><div><h2>놀고 나면 리포트가 남아요</h2><p>움직이기 전에 각자 답을 먼저 골라요. 친구를 따라가도 리포트에는 혼자 고른 답이 남아서, 누가 무엇을 어려워하는지 알 수 있어요.</p><div class="row"><a class="btn y" href="#our">우리 반 만들기</a><a class="btn w" href="#our-demo">예시 반 둘러보기</a></div></div></div></section>
   <section class="friends"><div class="wrap"><h2>어떤 말랑이가 될까요?</h2><p>별이 든 젤리부터 쭉 늘어나는 치즈까지, 들어올 때 마음에 드는 말랑이를 골라요.</p></div><img src="img/friends.webp" width="1672" height="690" loading="lazy" alt="별젤리, 꽃젤리, 물고기젤리, 찹쌀떡, 반짝이, 치즈, 푸딩, 슬라임 말랑이"></section>
@@ -74,7 +74,7 @@
 <dialog id="dlg"></dialog>
 <div id="livebar"><p>방을 열어 두었어요</p><button id="liveGo" class="btn y s">방으로 돌아가기</button></div>
 
-<dialog id="see"><h2 id="seeT"></h2><p class="hint">할 때마다 다른 문제가 나와요.</p><ul id="seeL"></ul><form method="dialog" class="row"><button type="button" id="seeR" class="btn w s">다른 문제 보기</button><button class="btn s">닫기</button></form></dialog>
+<dialog id="see"><h2 id="seeT"></h2><p class="hint" id="seeN"></p><ul id="seeL"></ul><form method="dialog" class="row"><button type="button" id="seeR" class="btn w s">다른 문제 보기</button><button class="btn s">닫기</button></form></dialog>
 
 <section id="room">
   <canvas id="gl" aria-label="뽑기 기계 안의 말랑이들"></canvas>
