@@ -13,7 +13,7 @@
 - `public/js/core/` 게임 규칙과 문제. 서버(`src/worker.js`)와 브라우저가 함께 쓴다.
 - `public/js/view/` 3D 화면
 - 문제: `core/bank.js`(5~6학년과 뽑기), `core/low.js`(1~2학년), `core/mid.js`(3~4학년), 도구는 `core/kit.js`. 성취기준 이름은 `core/standards.js`. 단원을 더하면 `npm test` 가 유형마다 200번씩 검사한다.
-- 맵: `settings.map` 이 `floor`(바닥 무너지기, `core/layout.js`, `view/pads.js`)와 `door`(문 뚫고 달리기, `core/door.js`, `view/track.js`)를 가른다. 맵 목록과 소개 글은 `main.js` 의 `MAPS`, 게임 중 문구는 `room.js` 의 `SAY`.
+- 맵: `settings.map` 이 `floor`(바닥 무너지기, `core/layout.js`, `view/pads.js`), `door`(문 뚫고 달리기, `core/door.js`, `view/track.js`), `roll`(구르는 통 건너기, `core/roll.js`, `view/drum.js`)을 가른다. 통 모형은 `tools/blender/roll.py` 가 만들고(`public/models/roll.glb`), 이 맵을 열 때만 받아 온다. 맵 목록과 소개 글은 `main.js` 의 `MAPS`, 게임 중 문구는 `room.js` 의 `SAY`.
 - 우리 반: 선생님 화면 `public/js/our.js`, 학생 화면 `public/js/ban.js`, 예시 반 `public/js/demo.js`, 서버 `src/ban.js`(반), `src/auth.js`(구글 로그인), `src/db.js`(D1 표). 리포트 계산은 `public/js/core/report.js`.
 - 학생의 진짜 이름은 선생님 기기에만 둔다. 서버에는 번호와 별명만 보낸다. 저장하는 정보를 바꾸면 `public/privacy.html` 도 고친다.
 - 문제마다 먼저 혼자 답을 고르고(`think`) 섬으로 뛴다(`decide`). 리포트에는 먼저 고른 답만 남긴다. 한 학생의 한 수업은 D1 한 줄이다.

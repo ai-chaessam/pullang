@@ -2,6 +2,8 @@ import { T, U, damp, lerp, clamp, loadShapes } from './kit.js';
 import { Machine } from './machine.js';
 import { Pads, puckGeo } from './pads.js';
 import { Track } from './track.js';
+import { Drum } from './drum.js';
+import { segX } from '../core/roll.js';
 import { LEN, W, z0, laneX, opened } from '../core/door.js';
 import { Malangs } from './malang.js';
 import { Fx } from './fx.js';
@@ -14,12 +16,12 @@ export class Stage {
     r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(46, 1, .3, 300); this.world = new Machine(this.scene);
     const pm = new T.PMREMGenerator(r), es = new T.Scene(); es.add(this.world.sky.clone()); const lamp = new T.Mesh(new T.SphereGeometry(16, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(7, 6.8, 6.2) })); lamp.position.set(-40, 70, 40); es.add(lamp); this.scene.environment = pm.fromScene(es, 0, .1, 300).texture; pm.dispose();
-    this.pads = new Pads(this.scene); this.track = new Track(this.scene, this.pads.cv, puckGeo()); this.av = new Malangs(this.scene, shapes); this.fx = new Fx(this.scene, this.world);
+    this.pads = new Pads(this.scene); this.track = new Track(this.scene, this.pads.cv, puckGeo()); this.drum = new Drum(this.scene, this.pads.cv); this.av = new Malangs(this.scene, shapes); this.fx = new Fx(this.scene, this.world);
     this.pos = new T.Vector3(0, 16, 30); this.look = new T.Vector3(); this.shake = 0; this.t = 0; this.max = Math.min(devicePixelRatio || 1, 2); this.q = this.max; this.ft = 16; this.qt = 0; this.cut = true;
     this.resize(); addEventListener('resize', () => this.resize());
   }
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.q); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.narrow = w / h < 1; this.cam.fov = this.narrow ? 64 : 46; const [ox, oy] = { me: [0, this.narrow ? .06 : .1], tv: [0, .16], lobby: [this.narrow ? 0 : .16, this.narrow ? -.2 : 0] }[this.play] || [0, 0]; this.cam.setViewOffset(w, h, -ox * w, -oy * h, w, h); }
-  setChoices(c) { this.pads.setChoices(c); this.track.signs.tex.needsUpdate = true; }
+  setChoices(c) { this.pads.setChoices(c); this.track.signs.tex.needsUpdate = this.drum.signs.tex.needsUpdate = true; }
   // 느린 기기에서는 화질을 스스로 낮춘다
   tune(dt) {
     if (document.hidden || dt > .3) return; this.ft = lerp(this.ft, dt * 1000, .04); this.qt += dt; if (this.qt < 2.5 || this.ft < 27) return; this.qt = 0;
@@ -27,7 +29,7 @@ export class Stage {
   }
   // view: 'me' 따라가기, 'tv' 전체, 'home' 처음 화면, 'party' 결과
   frame(dt, now, { rd, gifts = [], balls = [], view, me, leader, cb, tune = true }) {
-    if (this.play !== view) { this.play = view; this.resize(); } this.t += dt; U.time.value = this.t; const t = this.t, P = this.pos, K = this.look, nr = this.narrow; let px, py, pz, lx, ly, lz, k = 4; const door = rd.map === 'door' && view !== 'party' && view !== 'home'; if (door !== this.door) { this.door = door; this.cut = true; this.track.g.visible = door; this.pads.g.visible = !door; } const ans = rd.phase === 'reveal' && !door ? layoutOf(rd).centers[rd.answer] : null, won = ans && now > rd.revealAt + 1500;
+    if (this.play !== view) { this.play = view; this.resize(); } this.t += dt; U.time.value = this.t; const t = this.t, P = this.pos, K = this.look, nr = this.narrow; let px, py, pz, lx, ly, lz, k = 4; const map = view === 'party' || view === 'home' ? 'floor' : rd.map || 'floor', door = map === 'door', roll = map === 'roll'; if (map !== this.map) { this.map = map; this.cut = true; this.track.g.visible = door; this.drum.g.visible = roll; this.pads.g.visible = map === 'floor'; } const ans = rd.phase === 'reveal' && !door && !roll ? layoutOf(rd).centers[rd.answer] : null, won = ans && now > rd.revealAt + 1500;
     if (view === 'home') { px = Math.sin(t * .13) * 5; py = 4.6; pz = 17 + (nr ? 6 : 0); lx = nr ? 0 : -4.2; ly = nr ? -7 : 1.6; lz = 0; k = 1.6; }
     else if (view === 'party') { px = Math.sin(t * .25) * 4; py = 5; pz = nr ? 21 : 15; lx = nr ? 0 : 3.4; ly = nr ? 4 : 2; lz = 0; k = 1.8; }
     else if (door) {
@@ -40,6 +42,11 @@ export class Stage {
         if (shut) { py = 7.4; pz = D + 15.5; ly = 2.4; lz = D - 3; } if (nr) { py += 7; pz += 11; }
       }
     }
+    else if (roll) {
+      const shut = rd.phase === 'lock' || rd.phase === 'reveal';
+      if (view === 'me' && me) { const y = Math.max(-3, me.y); px = me.x * .8; py = 10.2 + y * .35; pz = Math.max(-2, me.z) * .45 + 11.4; lx = me.x * .88; ly = .5 + y * .3; lz = me.z * .4 - 1.9; k = 5; if (shut) { px = me.x * .6; py = 8.6; pz = 15.5; lx = me.x * .66; ly = -.3; lz = 0; k = 3; } if (nr) { py += 3; pz += 4.5; } }
+      else { const a = rd.phase === 'reveal' && now > rd.revealAt + 3200 ? segX(rd.answer, rd.n2 || 4) : null; px = Math.sin(t * .2) * 4; py = 11.5; pz = 23; lx = 0; ly = -1.8; lz = 0; k = 1.8; if (a !== null) { px = a * .6; py = 7; pz = 15; lx = a; ly = .4; k = 2.4; } if (nr) { py += 7; pz += 19; } }
+    }
     else if (view === 'tv' || view === 'lobby' || !me) { px = Math.sin(t * .2) * 5; py = 19; pz = 25; lx = 0; ly = -1; lz = -.5; k = 1.6; if (won) { px = ans.x * .6; py = 11; pz = ans.z + 17; lx = ans.x; lz = ans.z; k = 2.2; } if (nr) { py += 9; pz += 14; } }
     else {
       const y = Math.max(-4, me.y); px = me.x * .82; py = 11.4 + y * .5; pz = me.z * .97 + 13; lx = me.x * .9; ly = .4 + y * .55; lz = me.z * .97 - 1.6; k = 6;
@@ -49,8 +56,8 @@ export class Stage {
     if (this.cut) { P.set(px, py, pz); K.set(lx, ly, lz); this.cut = false; }
     for (const [v, a] of [[P, [px, py, pz]], [K, [lx, ly, lz]]]) { v.x = damp(v.x, a[0], k, dt); v.y = damp(v.y, a[1], k, dt); v.z = damp(v.z, a[2], k, dt); }
     this.shake = damp(this.shake, 0, 3.2, dt); const s = this.shake * .3; this.cam.position.set(P.x + Math.sin(t * 53) * s, P.y + Math.sin(t * 61) * s, P.z); this.cam.lookAt(K);
-    this.world.follow(door, K.z + (door ? 9 : 0)); this.world.update(dt, t, now, door ? rd : { ...rd, map: 'floor' }); this.av.interp(now - 190, dt);
-    if (door) { this.track.update(dt, now, rd, [...this.av.map.values()], this.fx, cb, P, view === 'me' ? me : null); this.pads.extras(dt, gifts); } else this.pads.update(dt, now, rd, this.av.map.values(), gifts, this.fx, cb, view === 'me' ? me : null); this.av.update(dt, now, { leader, party: view === 'party', names: view !== 'home', near: view === 'me' ? me : null, solo: door && view === 'me' && (rd.phase === 'lock' || rd.phase === 'reveal') });
+    this.world.follow(door, K.z + (door ? 9 : 0)); this.world.update(dt, t, now, { ...rd, map }); this.av.interp(now - 190, dt);
+    if (door) { this.track.update(dt, now, rd, [...this.av.map.values()], this.fx, cb, P, view === 'me' ? me : null); this.pads.extras(dt, gifts); } else if (roll) { this.drum.update(dt, now, rd, [...this.av.map.values()], this.fx, cb, P, view === 'me' ? me : null, this.world); this.pads.extras(dt, gifts); } else this.pads.update(dt, now, rd, this.av.map.values(), gifts, this.fx, cb, view === 'me' ? me : null); this.av.update(dt, now, { leader, party: view === 'party', names: view !== 'home', near: view === 'me' ? me : null, floor: roll ? (x, z) => this.drum.floor(x, z) : null, flow: roll ? a => this.drum.flow(a, rd, now) : null, solo: door && view === 'me' && (rd.phase === 'lock' || rd.phase === 'reveal') });
     this.fx.update(dt, now, balls, windAt(rd, now), door ? K.z : 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
   }
 }

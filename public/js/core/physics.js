@@ -1,5 +1,7 @@
 import { tileAt, solidAt, layoutOf, SEA_Y, barAngle, barOn, rainDrop, RAIN_GAP, RAIN_FALL, RAIN_R, windAt } from './layout.js';
-import { pre, post, respawnDoor } from './door.js';
+import * as Door from './door.js';
+import * as Roll from './roll.js';
+const COURSE = { door: Door, roll: Roll };           // 바닥 맵이 아닌 맵은 제 파일의 pre 와 post 로 움직인다
 
 export const F = { DASH: 1, FROZEN: 2, GIANT: 4, FAST: 8, GHOST: 16, SWIM: 32, AIR: 64, AWAY: 128, SPLAT: 256 };
 export const SENT = 127 | F.SPLAT;          // 기기가 스스로 알리는 상태
@@ -8,31 +10,31 @@ export const RADIUS = .7;
 export const newBody = (x = 0, z = 0) => ({
   x, y: 0, z, vx: 0, vy: 0, vz: 0, r: Math.PI, ground: true, swim: false,
   dashT: 0, dashCd: 0, frozen: 0, giant: 0, fast: 0, side: -1,   // 서 있는 섬 번호, 가운데는 -1
-  swimAt: 0, lastRain: -1, barCd: 0, splat: 0, done: 0, fu: 0, ev: [],
+  swimAt: 0, lastRain: -1, barCd: 0, splat: 0, done: 0, fu: 0, hole: 0, ev: [],
 });
 
 // b 를 dt 초만큼 움직인다. input: {x, z, jump, dash}
 export function step(b, input, rd, now, dt) {
-  const L = layoutOf(rd), door = rd.map === 'door';
+  const L = layoutOf(rd), M = COURSE[rd.map];
   b.dashT -= dt; b.dashCd -= dt; b.frozen -= dt; b.giant -= dt; b.fast -= dt; b.barCd -= dt;
   if (b.swim) {                                    // 바다에 둥둥
     b.vx *= .96; b.vz *= .96; b.x += b.vx * dt; b.z += b.vz * dt;
     b.y += (SEA_Y - .25 - b.y) * Math.min(1, dt * 5);
-    const canBack = door || ['lobby', 'intro', 'think', 'decide', 'end'].includes(rd.phase);
+    const canBack = rd.map === 'door' || (rd.map === 'roll' && rd.phase === 'lock') || ['lobby', 'intro', 'think', 'decide', 'end'].includes(rd.phase);
     if (canBack && now - b.swimAt > 1100) respawn(b, rd, now);
     return;
   }
-  if (door && !(input = pre(b, input, rd, now, dt))) return;
+  if (M && !(input = M.pre(b, input, rd, now, dt))) return;
   const stuck = b.frozen > 0;
   let ix = stuck ? 0 : input.x, iz = stuck ? 0 : input.z;
   const il = Math.hypot(ix, iz); if (il > 1) { ix /= il; iz /= il; }
   const max = b.fast > 0 ? 9.6 : b.giant > 0 ? 5.6 : 6.6;
-  const ice = rd.gimmick === 'ice' && (rd.phase === 'decide' || rd.phase === 'lock');
+  const ice = !M && rd.gimmick === 'ice' && (rd.phase === 'decide' || rd.phase === 'lock');
   if (il > .12) b.r = Math.atan2(ix, iz);
   if (b.dashT <= 0) {
-    const a = (b.ground ? (ice ? 1.7 : 11) : 4.2) * dt;
+    const a = (b.ground ? input.grip ?? (ice ? 1.7 : 11) : 4.2) * dt;
     const k = Math.min(1, a);
-    b.vx += (ix * max - b.vx) * k; b.vz += (iz * max - b.vz) * k;
+    b.vx += (ix * max - b.vx) * k; b.vz += (iz * max + (input.carry || 0) - b.vz) * k;
   }
   if (input.dash && b.dashCd <= 0 && !stuck) {
     b.dashT = .2; b.dashCd = 1.1; b.vx = Math.sin(b.r) * 14.5; b.vz = Math.cos(b.r) * 14.5; b.ev.push('dash');
@@ -43,7 +45,7 @@ export function step(b, input, rd, now, dt) {
 
   b.vy -= 25 * dt;
   b.x += b.vx * dt; b.y += b.vy * dt; b.z += b.vz * dt;
-  if (door) { post(b, rd, now); return sink(b, now); }
+  if (M) { M.post(b, rd, now, dt); return sink(b, now); }
 
   // 잠긴 뒤에는 고른 섬에서 나갈 수 없다
   if ((rd.phase === 'lock' || rd.phase === 'reveal') && b.y > -1 && b.side >= 0) {
@@ -90,7 +92,7 @@ function sink(b, now) {
 }
 
 export function respawn(b, rd, now, side = b.side) {
-  if (rd.map === 'door') return respawnDoor(b, rd);
+  if (rd.map === 'door') return Door.respawnDoor(b, rd); if (rd.map === 'roll') return Roll.respawnRoll(b, rd);
   const L = layoutOf(rd), c = L.centers[side] || { x: 0, z: 0 }, w = L.centers[side] ? L.R * 1.1 : 3;
   let x = c.x, z = c.z;
   for (let k = 0; k < 16; k++) {
@@ -101,5 +103,5 @@ export function respawn(b, rd, now, side = b.side) {
 }
 
 export function flagsOf(b, ghost) {
-  return (b.dashT > 0 ? F.DASH : 0) | (b.frozen > 0 ? F.FROZEN : 0) | (b.giant > 0 ? F.GIANT : 0) | (b.fast > 0 ? F.FAST : 0) | (ghost ? F.GHOST : 0) | (b.swim ? F.SWIM : 0) | (b.splat > 0 ? F.SPLAT : !b.ground && !b.swim ? F.AIR : 0);
+  return (b.dashT > 0 ? F.DASH : 0) | (b.frozen > 0 ? F.FROZEN : 0) | (b.giant > 0 ? F.GIANT : 0) | (b.fast > 0 ? F.FAST : 0) | (ghost ? F.GHOST : 0) | (b.swim ? F.SWIM : 0) | (b.splat > 0 ? F.SPLAT : (!b.ground || b.slide) && !b.swim ? F.AIR : 0);
 }

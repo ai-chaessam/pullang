@@ -8,7 +8,7 @@ const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5'
 const MAPS = [
   { id: 'floor', name: '바닥 무너지기', say: '떨어질랑 말랑', tip: '정답 섬으로 뛰어가요. 틀린 섬은 볼풀로 와르르 떨어져요.', img: ['img/floor.webp', 1664, 936, '뽑기 기계 안에서 노란 젤리 섬이 무너지고 말랑이들이 떨어지는 모습'] },
   { id: 'door', name: '문 뚫고 달리기', say: '뚫릴랑 말랑', tip: '장애물을 넘어 젤리 문에 몸을 던져요. 정답 문만 뻥 뚫리고, 틀린 문에는 철퍼덕 붙어요.', img: ['img/door.webp', 1664, 936, '말랑이들이 색깔 젤리 문을 향해 달려가는 모습'] },
-  { id: 'roll', name: '구르는 통 건너기', say: '미끄러질랑 말랑', tip: '빙글빙글 도는 통 위에서 정답 칸을 밟고 버텨요.' },
+  { id: 'roll', name: '구르는 통 건너기', say: '미끄러질랑 말랑', tip: '빙글빙글 도는 통 위에서 정답 칸을 밟고 버텨요. 틀린 칸에는 슬라임이 퍼져 주르륵 미끄러져요.', img: ['img/roll.webp', 1664, 936, '말랑이들이 볼풀 위에서 구르는 색깔 통에 올라타 버티는 모습'] },
   { id: 'tail', name: '꼬리 뺏기', say: '잡힐랑 말랑', tip: '문제를 맞히면 빨라져요. 친구 꼬리를 쏙 뽑아요.' },
   { id: 'last', name: '마지막 한 마리', say: '살아남을랑 말랑', tip: '발판이 점점 줄어요. 끝까지 남는 말랑이는 누구일까요?' },
 ];
@@ -54,7 +54,7 @@ const seg = (id, key, l, after) => { const e = $(id); const d = () => e.innerHTM
 // 고른 맵만 노란 테두리를 두른다
 function maps() {
   $('#mapList').innerHTML = MAPS.map(m => m.img ? `<button class="map" data-m="${m.id}" aria-pressed="${m.id === st.map}"><img src="${m.img[0]}" alt="${m.img[3]}" width="${m.img[1]}" height="${m.img[2]}"><span><b class="say2">${m.say}</b><strong>${m.name}</strong><span>${m.tip}</span><em>${m.id === st.map ? '골랐어요' : '이 맵 고르기'}</em></span></button>` : `<article class="soon"><h3>${m.name}</h3><b class="say2">${m.say}</b><p>${m.tip}</p><small>만들고 있어요</small></article>`).join('');
-  const door = st.map === 'door'; $('#sMode').hidden = $('#sMode').previousElementSibling.hidden = door;
+  const door = st.map === 'door'; $('#sMode').hidden = $('#sMode').previousElementSibling.hidden = st.map !== 'floor';
   seg('#sFirst', 'first', door ? [[1, '먼저 고르고 달리기'], [0, '바로 달리기']] : [[1, '먼저 고르고 뛰기'], [0, '바로 뛰기']]);
 }
 $('#mapList').onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return; st.map = m; save(); maps(); $(`[data-m=${m}]`).focus({ preventScroll: true }); };
