@@ -1,6 +1,7 @@
 // 게임 진행. 온라인 방(Durable Object)과 혼자 하기(브라우저)가 이 파일을 함께 쓴다.
 import { layoutOf, tileAt, fallTime, barAngle, barOn, GIMMICKS } from './layout.js';
-import { newBody, step, respawn, flagsOf, F, RADIUS } from './physics.js';
+import { newBody, step, respawn, flagsOf, F, SENT, RADIUS } from './physics.js';
+import { DOOR_GIMMICKS, sideAt, startSpot, giftSpot, plan, drive } from './door.js';
 import { titleOf } from './report.js';
 import { pickQuestions, UNIT_BY_ID } from './bank.js';
 
@@ -12,22 +13,24 @@ export const BEST_HUE = { star: 4, flower: 2, fish: 5, mochi: 9, glitter: 8, che
 export const HUES = 10, EMOTES = 6, MAX_PLAYERS = 45;
 const BAD = /시발|씨발|씨바|ㅅㅂ|ㅂㅅ|병신|개새|새끼|ㅈㄴ|존나|좆|지랄|닥쳐|꺼져|미친|fuck|shit|sex|섹스|보지|자지|느금|엠창|한남|한녀|장애인/i;
 
-export const DEFAULTS = { units: ['5-2-1', '5-2-2', '5-2-3', '5-2-4', '5-2-5', '5-2-6'], count: 10, time: 20, mode: 'score', gimmick: true, bots: 0, first: true };
+export const DEFAULTS = { units: ['5-2-1', '5-2-2', '5-2-3', '5-2-4', '5-2-5', '5-2-6'], count: 10, time: 20, mode: 'score', gimmick: true, bots: 0, first: true, map: 'floor' };
+export const MAP_IDS = ['floor', 'door'];
 export function cleanSettings(s = {}) {
   const pick = (v, list, d) => list.includes(v) ? v : d;
   let units = [...new Set(Array.isArray(s.units) ? s.units : DEFAULTS.units)].filter(u => Object.hasOwn(UNIT_BY_ID, u));
   const types = (Array.isArray(s.types) ? s.types : []).filter(t => Array.isArray(t) && Object.hasOwn(UNIT_BY_ID, t[0]) && Number.isInteger(t[1]) && UNIT_BY_ID[t[0]].t[t[1]]).slice(0, 20).map(([u, i]) => [u, i]);
   if (types.length) units = [...new Set(types.map(t => t[0]))];
   if (!units.length) units = [...DEFAULTS.units];
-  return { units, count: pick(s.count, [5, 10, 15, 20], 10), time: pick(s.time, [12, 20, 30], 20),
-    mode: pick(s.mode, ['score', 'survive'], 'score'), gimmick: s.gimmick !== false, first: s.first !== false, ...(types.length && { types }), bots: Math.max(0, Math.min(30, s.bots | 0)) };
+  const map = pick(s.map, MAP_IDS, 'floor');
+  return { map, units, count: pick(s.count, [5, 10, 15, 20], 10), time: pick(s.time, [12, 20, 30], 20),
+    mode: map === 'door' ? 'score' : pick(s.mode, ['score', 'survive'], 'score'), gimmick: s.gimmick !== false, first: s.first !== false, ...(types.length && { types }), bots: Math.max(0, Math.min(30, s.bots | 0)) };
 }
 export function cleanName(n, kind) {
   n = String(n || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 10);
   return !n || BAD.test(n.replace(/\s/g, '')) ? randomName(kind) : n;
 }
 
-const INTRO = 3600, LOCK = 2600, REVEAL = 7200, GRACE = 380, RUN = 12000;       // RUN: 답을 고른 뒤 섬으로 뛰는 시간
+const INTRO = 3600, LOCK = 2600, REVEAL = 7200, GRACE = 380, RUN = { floor: 12000, door: 14000 };       // RUN: 답을 고른 뒤 섬이나 문으로 뛰는 시간
 
 export class GameRoom {
   // send(clientId | null, message): null 이면 모두에게
@@ -35,7 +38,7 @@ export class GameRoom {
     this.report = report; this.past = new Map(); this.send = send; this.now = now; this.solo = solo;
     this.settings = cleanSettings(settings);
     this.clients = new Map(); this.players = new Map(); this.nextId = 1;
-    this.rd = { phase: 'lobby', at: now() }; this.last = now(); this.balls = []; this.gifts = []; this.hist = []; this.qs = []; this.qi = 0;
+    this.rd = { phase: 'lobby', map: this.settings.map, at: now() }; this.last = now(); this.balls = []; this.gifts = []; this.hist = []; this.qs = []; this.qi = 0;
     this.syncBots();
   }
 
@@ -50,10 +53,10 @@ export class GameRoom {
   remove(id) { const p = this.players.get(id); if (p && !p.bot && p.token && this.playing) this.past.set(p.token, p); if (this.players.delete(id)) this.send(null, { t: 'leave', id }); }
   get playing() { return this.rd.phase !== 'lobby' && this.rd.phase !== 'end'; }
   get humans() { let n = 0; for (const p of this.players.values()) if (!p.bot) n++; return n; }
-  spawnPoint() { const L = layoutOf(this.rd), c = L.centers[Math.floor(Math.random() * L.n)], a = Math.random() * 6.28, d = Math.random() * L.R * .7; return [c.x + Math.cos(a) * d, c.z + Math.sin(a) * d]; }
+  spawnPoint() { if (this.rd.map === 'door') return startSpot(this.rd); const L = layoutOf(this.rd), c = L.centers[Math.floor(Math.random() * L.n)], a = Math.random() * 6.28, d = Math.random() * L.R * .7; return [c.x + Math.cos(a) * d, c.z + Math.sin(a) * d]; }
   makePlayer(o) {
     const [x, z] = this.spawnPoint();
-    const p = { id: this.nextId++, x, y: 0, z, r: 0, f: 0, score: 0, combo: 0, best: 0, correct: 0, ghost: false, streak: 0, side: -1, ans: -1, ms: 0, log: [], ammo: 0, dirty: true, bot: false, ...o };
+    const p = { id: this.nextId++, x, y: 0, z, r: 0, f: 0, score: 0, combo: 0, best: 0, correct: 0, ghost: false, streak: 0, side: -1, sideAt: 0, ans: -1, ms: 0, log: [], ammo: 0, dirty: true, bot: false, ...o };
     this.players.set(p.id, p); return p;
   }
   pub(p) { return { id: p.id, name: p.name, kind: p.kind, hue: p.hue, x: p.x, y: p.y, z: p.z, r: p.r, f: p.f, score: p.score, combo: p.combo, ghost: p.ghost, bot: p.bot }; }
@@ -97,7 +100,8 @@ export class GameRoom {
       case 'm': {
         if (!p || !Array.isArray(m.p)) return;
         const [x, y, z, r, f] = m.p; if (![x, y, z, r].every(Number.isFinite)) return;
-        p.x = Math.max(-40, Math.min(40, x / 100)); p.y = Math.max(-9, Math.min(20, y / 100)); p.z = Math.max(-40, Math.min(40, z / 100)); p.r = r / 100; p.f = f & 127; p.dirty = true;
+        p.x = Math.max(-40, Math.min(40, x / 100)); p.y = Math.max(-9, Math.min(20, y / 100)); p.z = Math.max(rd.map === 'door' ? -1000 : -40, Math.min(40, z / 100)); p.r = r / 100; p.f = f & SENT; p.dirty = true;
+        if (rd.map === 'door') { if (rd.phase === 'decide' || (rd.phase === 'lock' && !rd.judged)) this.setSide(p, sideAt(rd, p.x, p.y, p.z)); return; }
         if (p.y > -.3 && p.y < .3 && (rd.phase === 'decide' || rd.phase === 'lobby' || (rd.phase === 'lock' && !rd.judged))) {
           const L = layoutOf(rd), g = tileAt(L, p.x, p.z); if (g >= 0) p.side = L.tiles[g].zone;
         }
@@ -116,7 +120,7 @@ export class GameRoom {
     }
     if (!c.host) return;
     switch (m.t) {
-      case 'settings': if (rd.phase === 'lobby' || rd.phase === 'end') { this.settings = cleanSettings(this.report ? { ...m.s, first: true } : m.s); this.syncBots(); this.send(cid, { t: 'settings', s: this.settings }); } return;
+      case 'settings': if (rd.phase === 'lobby' || rd.phase === 'end') { this.settings = cleanSettings(this.report ? { ...m.s, first: true } : m.s); if (rd.phase === 'lobby' && rd.map !== this.settings.map) { rd.map = this.settings.map; this.sendRd(); } this.syncBots(); this.send(cid, { t: 'settings', s: this.settings }); } return;
       case 'start': if (rd.phase === 'lobby' || rd.phase === 'end') this.start(); return;
       case 'lobby': return this.toLobby();
       case 'next': if (rd.phase === 'reveal') { rd.hold = false; rd.nextAt = now; } return;
@@ -125,6 +129,7 @@ export class GameRoom {
     }
   }
 
+  setSide(p, s) { if (s !== p.side) { p.side = s; p.sideAt = this.now(); } }
   shove(from, id, dx, dz) {
     const to = this.players.get(id), now = this.now(); if (!to || to === from || now - (from.hitAt || 0) < 220) return;
     from.hitAt = now;
@@ -155,7 +160,7 @@ export class GameRoom {
   leave() { if (this.playing && this.hist.length) this.sendReport(); }
   toLobby() {
     this.leave(); this.past.clear();
-    this.rd = { phase: 'lobby', at: this.now() }; this.gifts = []; this.end = null; this.resetScores();
+    this.rd = { phase: 'lobby', map: this.settings.map, at: this.now() }; this.gifts = []; this.end = null; this.resetScores();
     for (const p of [...this.players.values()]) if (p.gone) this.remove(p.id);
     this.sendRd();
   }
@@ -164,7 +169,7 @@ export class GameRoom {
     this.qs = pickQuestions(this.settings); if (!this.qs.length) return;
     this.qi = -1; this.hist = []; this.end = null; this.past.clear(); this.began = this.now(); this.resetScores();
     // 특별 규칙은 처음 한 문제 쉬고, 같은 것이 이어지지 않게
-    const all = Object.keys(GIMMICKS).filter(g => g !== 'none'); let bag = []; let prev = null;
+    const all = Object.keys(this.settings.map === 'door' ? DOOR_GIMMICKS : GIMMICKS).filter(g => g !== 'none'); let bag = []; let prev = null;
     this.gims = this.qs.map((_, i) => {
       if (!this.settings.gimmick || i === 0) return 'none';
       if (!bag.length) bag = all.map(g => [Math.random(), g]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
@@ -177,9 +182,9 @@ export class GameRoom {
   nextQ() {
     const now = this.now();
     if (++this.qi >= this.qs.length) return this.finish();
-    const first = this.settings.first, thinkAt = now + INTRO, thinkEnd = thinkAt + this.settings.time * 1000, decideAt = first ? thinkEnd : thinkAt, lockAt = decideAt + (first ? RUN : this.settings.time * 1000);
-    const n2 = this.qs[this.qi].c.length; if (n2 !== layoutOf(this.rd).n) for (const p of this.players.values()) p.side = -1;   // 섬이 바뀌면 고른 것도 지운다
-    this.rd = { phase: 'intro', n2, n: this.qi + 1, total: this.qs.length, gimmick: this.gims[this.qi], seed: Math.floor(Math.random() * 1e6), at: now, decideAt, lockAt, revealAt: lockAt + LOCK, nextAt: lockAt + LOCK + REVEAL, mode: this.settings.mode, ...(first && { thinkAt, thinkEnd }) };
+    const first = this.settings.first, thinkAt = now + INTRO, thinkEnd = thinkAt + this.settings.time * 1000, decideAt = first ? thinkEnd : thinkAt, lockAt = decideAt + (first ? RUN[this.settings.map] : this.settings.time * 1000);
+    const n2 = this.qs[this.qi].c.length; if (n2 !== layoutOf(this.rd).n || this.settings.map === 'door') for (const p of this.players.values()) p.side = -1;   // 섬이 바뀌면 고른 것도 지운다
+    this.rd = { phase: 'intro', map: this.settings.map, n2, n: this.qi + 1, total: this.qs.length, gimmick: this.gims[this.qi], seed: Math.floor(Math.random() * 1e6), at: now, decideAt, lockAt, revealAt: lockAt + LOCK, nextAt: lockAt + LOCK + REVEAL, mode: this.settings.mode, ...(first && { thinkAt, thinkEnd }) };
     for (const p of this.players.values()) { p.ammo = 0; p.ans = -1; p.ms = 0; if (p.bot) { p.body.giant = p.body.fast = 0; if (p.body.swim) respawn(p.body, this.rd, now); p.ai.choice = null; p.ai.sure = false; p.ai.think = decideAt + Math.random() * 1500; } }
     this.gifts = []; this.sendRd();
   }
@@ -191,6 +196,8 @@ export class GameRoom {
   }
   sendRd() { this.send(null, { t: 'rd', rd: this.pubRd(), now: this.now() }); }
 
+  // 문에 일찍 닿을수록 최고 30점까지 더 준다
+  early(p) { const r = this.rd; return r.map === 'door' ? Math.round(Math.max(0, Math.min(1, 1 - (p.sideAt - r.decideAt) / (r.lockAt - r.decideAt))) * 6) * 5 : 0; }
   judge() {
     const rd = this.rd, q = this.qs[this.qi], ans = q.a, ps = [...this.players.values()].filter(p => !p.gone);
     rd.judged = true; const first = this.settings.first;
@@ -201,7 +208,7 @@ export class GameRoom {
     for (const p of ps) {
       const ok = p.side === ans; let d = first && !p.bot && p.ans === ans ? 50 : 0, back = 0;      // 혼자 고른 답이 맞으면 50점
       if (p.ans === ans) p.correct++; p.score += d;
-      if (ok) { p.combo++; p.best = Math.max(p.best, p.combo); const g = 100 + Math.min(p.combo - 1, 5) * 20 + (rare ? 50 : 0); d += g; p.score += g; }
+      if (ok) { p.combo++; p.best = Math.max(p.best, p.combo); const g = 100 + Math.min(p.combo - 1, 5) * 20 + (rare ? 50 : 0) + this.early(p); d += g; p.score += g; }
       else p.combo = 0;
       if (this.settings.mode === 'survive') {
         if (p.ghost) { p.streak = ok ? p.streak + 1 : 0; if (p.streak >= 2) { p.ghost = false; p.streak = 0; back = 1; } }
@@ -227,7 +234,7 @@ export class GameRoom {
     ps.sort((a, b) => (sv ? (a.ghost - b.ghost) : 0) || b.score - a.score || b.best - a.best);
     const h = this.hist, ok = h.reduce((s, x) => s + x.ok, 0), n = h.reduce((s, x) => s + x.n, 0);
     this.end = { rank: ps.map(p => ({ id: p.id, name: p.name, kind: p.kind, hue: p.hue, score: p.score, correct: p.correct, best: p.best, ghost: p.ghost, bot: p.bot })), total: h.length, first: this.settings.first, acc: n ? Math.round(ok / n * 100) : null, hist: h, mode: this.settings.mode, units: this.settings.units };
-    this.rd = { phase: 'end', at: this.now() }; this.gifts = [];
+    this.rd = { phase: 'end', map: this.settings.map, at: this.now() }; this.gifts = [];
     this.send(null, { t: 'end', end: this.end }); this.sendRd();
   }
 
@@ -235,7 +242,7 @@ export class GameRoom {
     const now = this.now(), rd = this.rd, dt = Math.min(.4, (now - this.last) / 1000); this.last = now;
     if (rd.phase === 'intro' && rd.thinkAt && now >= rd.thinkAt) { rd.phase = 'think'; this.sendRd(); }
     else if (rd.phase === 'think' ? now >= rd.thinkEnd : rd.phase === 'intro' && !rd.thinkAt && now >= rd.decideAt) {
-      if (rd.thinkAt) { rd.decideAt = now; rd.lockAt = now + RUN; rd.revealAt = rd.lockAt + LOCK; rd.nextAt = rd.revealAt + REVEAL; }   // 모두 일찍 고르면 일찍 뛴다
+      if (rd.thinkAt) { rd.decideAt = now; rd.lockAt = now + RUN[rd.map]; rd.revealAt = rd.lockAt + LOCK; rd.nextAt = rd.revealAt + REVEAL; }   // 모두 일찍 고르면 일찍 뛴다
       rd.phase = 'decide'; rd.giftAt = now + 1500; this.sendRd();
     }
     else if (rd.phase === 'decide') {
@@ -259,6 +266,7 @@ export class GameRoom {
   }
   dropGifts() {
     const L = layoutOf(this.rd), n = Math.max(L.n, Math.min(8, Math.round(this.players.size / 5)));
+    if (this.rd.map === 'door') { for (let i = 0; i < n; i++) { const [x, z] = giftSpot(this.rd); this.gifts.push({ i: this.rd.n * 100 + i, x, z }); } return this.send(null, { t: 'gifts', l: this.gifts }); }
     for (let i = 0; i < n; i++) { const a = Math.random() * 6.28, d = 1.6 + Math.random() * (L.R - 2.9), c = L.centers[i % L.n]; this.gifts.push({ i: this.rd.n * 100 + i, x: c.x + Math.cos(a) * d, z: c.z + Math.sin(a) * d }); }
     this.send(null, { t: 'gifts', l: this.gifts });
   }
@@ -266,10 +274,10 @@ export class GameRoom {
   // ---- 로봇 친구
   moveBots(now, dt) {
     const rd = this.rd, bots = [...this.players.values()].filter(p => p.bot); if (!bots.length || rd.phase === 'end') return;
-    const all = [...this.players.values()], L = layoutOf(rd), any = () => Math.floor(Math.random() * L.n);
+    const door = rd.map === 'door', all = [...this.players.values()], L = layoutOf(rd), any = () => Math.floor(Math.random() * L.n);
     for (const p of bots) {
       const b = p.body, ai = p.ai, inp = ai.input; inp.jump = inp.dash = false;
-      const spot = k => { const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * (L.R - 2), c = L.centers[k]; ai.to = k; ai.tx = c.x + Math.cos(a) * d; ai.tz = c.z + Math.sin(a) * d; };
+      const spot = k => { if (door) return plan(ai, rd, k); const a = Math.random() * 6.28, d = Math.sqrt(Math.random()) * (L.R - 2), c = L.centers[k]; ai.to = k; ai.tx = c.x + Math.cos(a) * d; ai.tz = c.z + Math.sin(a) * d; };
       if (now > ai.think) {
         if (rd.phase === 'decide') {
           const left = (rd.lockAt - now) / 1000, ans = this.qs[this.qi].a;
@@ -279,6 +287,7 @@ export class GameRoom {
         } else if (rd.phase === 'lobby' || rd.phase === 'intro' || rd.phase === 'think') { ai.sure = false; spot(any()); ai.think = now + 1800 + Math.random() * 4000; if (Math.random() < .1) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); }
         else if (rd.phase === 'reveal') { ai.think = now + 700 + Math.random() * 900; if (b.ground) { inp.jump = true; b.r = Math.random() * 6.28; if (Math.random() < .03) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); } }
       }
+      if (door) drive(b, ai, { ...rd, answer: this.qs[this.qi]?.a }, now, inp); else {
       let tx = ai.tx, tz = ai.tz;
       if (rd.phase === 'lock' || rd.phase === 'reveal') { tx = b.x; tz = b.z; }
       // 다른 섬으로 갈 때는 가운데를 거친다
@@ -294,6 +303,8 @@ export class GameRoom {
           else { const c = L.centers[zone] || { x: 0, z: 0 }; inp.x = c.x - b.x; inp.z = c.z - b.z; if (Math.random() < .2) ai.think = now; }
         }
         if (barOn(rd, now) && zone >= 0) { const c = L.centers[zone], a = barAngle(rd, now + 170, zone), ex = b.x - c.x, ez = b.z - c.z; if (Math.hypot(ex, ez) < L.bar + .5 && Math.abs(-ex * Math.sin(a) + ez * Math.cos(a)) < 1.15 && Math.random() < ai.skill * .75) inp.jump = true; }
+      } }
+      if (b.ground) {
         if (rd.phase === 'decide' || rd.phase === 'lobby') for (const o of all) if (o !== p && b.dashCd <= 0 && Math.hypot(o.x - b.x, o.z - b.z) < 2 && Math.random() < .012) { b.r = Math.atan2(o.x - b.x, o.z - b.z); inp.x = inp.z = 0; inp.dash = true; }
       }
       let left = dt; while (left > .001) { const h = Math.min(.034, left); step(b, inp, rd, now - (left - h) * 1000, h); inp.jump = inp.dash = false; left -= h; }
@@ -304,7 +315,7 @@ export class GameRoom {
         if (od < min && od > .001 && Math.abs(b.y - o.y) < 1.2) { const push = (min - od) * .5; if (b.giant <= 0) { b.x += ox / od * push; b.z += oz / od * push; } if (b.dashT > 0) this.shove(p, o.id, -ox, -oz); } }
       if (rd.phase === 'decide') for (const g of this.gifts) if (Math.hypot(g.x - b.x, g.z - b.z) < 1.2 && b.y < 1) { this.pick(p, g.i); break; }
       if (rd.phase === 'decide' && (p.ammo > 0 || p.ghost) && Math.random() < .03) this.throwBall(p, { r: b.r });
-      p.x = b.x; p.y = b.y; p.z = b.z; p.r = b.r; p.f = flagsOf(b, p.ghost); if (rd.phase !== 'lock' || !rd.judged) p.side = b.side; p.dirty = true;
+      p.x = b.x; p.y = b.y; p.z = b.z; p.r = b.r; p.f = flagsOf(b, p.ghost); if (rd.phase !== 'lock' || !rd.judged) this.setSide(p, b.side); p.dirty = true;
     }
   }
 }

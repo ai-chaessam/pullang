@@ -7,6 +7,7 @@ import { Play } from './play.js';
 import { SoloNet, RoomNet } from './net.js';
 import { UNIT_BY_ID } from './core/bank.js';
 import { GIMMICKS } from './core/layout.js';
+import { DOOR_GIMMICKS } from './core/door.js';
 import { hardOnes, typesOf } from './core/report.js';
 import { share, sheet } from './first.js';
 import { $, toast, qrSvg, copy, HOME } from './util.js';
@@ -19,29 +20,34 @@ const player = () => role === 'student' || role === 'solo';
 const big = (t, s = '', c = '') => { const b = $('#big'); b.className = c; b.innerHTML = `<b>${t}</b>${s ? `<span>${s}</span>` : ''}`; void b.offsetWidth; b.classList.add('on'); };
 const view = v => { body.dataset.room = v; };          // lobby, play, end
 
+// 맵마다 다른 말
+const SAY = {
+  floor: { run: '이제 섬으로 뛰어요!', any: '정답이라고 생각하는 섬으로 뛰어요!', go: '뛰어!', lock: '그만!', late: '섬에는 못 갔어요', none: '섬을 못 골랐어요', keys: '방향키로 움직이고, 스페이스로 점프하고, J로 밀쳐요' },
+  door: { run: '이제 문으로 달려요!', any: '정답이라고 생각하는 문으로 달려요!', go: '출발!', lock: '밀어!', late: '문은 못 뚫었어요', none: '문까지 못 갔어요', keys: '위쪽 방향키로 달리고, 스페이스로 점프하고, J로 밀쳐요' },
+}, say = () => SAY[play.rd.map] || SAY.floor;
 const ui = {
-  welcome(m) { mine = m.ans; if (m.rd.phase === 'end') this.result(m.end); this.count(); if (m.rd.phase === 'think') this.ask(m.rd); if (m.rd.phase === 'decide' || m.rd.phase === 'lock') { play.stage.pads.setChoices(m.rd.c); this.ask(m.rd); } },
+  welcome(m) { mine = m.ans; if (m.rd.phase === 'end') this.result(m.end); this.count(); if (m.rd.phase === 'think') this.ask(m.rd); if (m.rd.phase === 'decide' || m.rd.phase === 'lock') { play.stage.setChoices(m.rd.c); this.ask(m.rd); } },
   count() { const n = [...play.people.values()].filter(p => !p.bot).length, b = play.people.size - n; html($('#inCount'), role === 'demo' ? `로봇 친구 ${b}명이 놀고 있어요` : n ? `${n}명이 들어왔어요` : '학생이 들어오면 말랑이가 나타나요'); },
   ask(rd) { html($('#qText'), mathHTML(rd.q)); html($('#qNo'), `${rd.n} / ${rd.total} <em>${UNIT_BY_ID[rd.unit].name}</em>`); $('#choices').innerHTML = rd.c.map((c, i) => `<li style="--c:${CHOICE[i]}" class="${i === 1 ? 'dk' : ''}${i === mine ? ' mine' : ''}">${rd.phase === 'think' && player() ? `<button data-i="${i}" aria-pressed="${i === mine}">${mathHTML(c)}</button>` : mathHTML(c)}</li>`).join(''); $('#choices').className = 'n' + rd.c.length; $('#why').hidden = true; this.s = null;
-    $('#ask').hidden = !rd.thinkAt || rd.phase === 'reveal'; $('#ask').textContent = rd.phase === 'think' ? (player() ? '먼저 혼자 답을 골라요' : '각자 기기에서 답을 골라요') : player() && mine < 0 ? '정답이라고 생각하는 섬으로 뛰어요!' : '이제 섬으로 뛰어요!'; },
+    $('#ask').hidden = !rd.thinkAt || rd.phase === 'reveal'; $('#ask').textContent = rd.phase === 'think' ? (player() ? '먼저 혼자 답을 골라요' : '각자 기기에서 답을 골라요') : player() && mine < 0 ? say().any : say().run; },
   pick(i) { const rd = play.rd; if (rd.phase !== 'think' || !player() || i >= rd.c.length) return; mine = i; Sound.play('tap'); play.net.send({ t: 'ans', i }); [...$('#choices').children].forEach((e, k) => { e.classList.toggle('mine', k === i); e.firstElementChild?.setAttribute('aria-pressed', k === i); }); $('#ask').textContent = '골랐어요! 시간 안에는 바꿀 수 있어요'; },
   rd(rd, fresh) {
     $('#hold').textContent = rd.hold ? '이어서 하기' : '잠깐 멈추기'; if (!fresh) return; body.dataset.phase = rd.phase;
     if (rd.phase === 'lobby') { party = null; view('lobby'); return; }
     if (rd.phase === 'end') return this.result(play.end);
     if (body.dataset.room === 'end') { party = null; play.restore(); stage.cut = true; $('#score').textContent = '0점'; } view('play');
-    if (rd.phase === 'intro') { mine = -1; $('#choices').innerHTML = ''; html($('#qNo'), `${rd.n} / ${rd.total}`); const g = GIMMICKS[rd.gimmick]; big(rd.n === 1 ? '시작!' : g.name, g.tip); }
+    $('.keys').textContent = say().keys; if (rd.phase === 'intro') { mine = -1; $('#choices').innerHTML = ''; html($('#qNo'), `${rd.n} / ${rd.total}`); const g = (rd.map === 'door' ? DOOR_GIMMICKS : GIMMICKS)[rd.gimmick]; big(rd.n === 1 ? '시작!' : g.name, g.tip); }
     if (rd.phase === 'think') { this.ask(rd); $('#big').className = ''; }
-    if (rd.phase === 'decide') { this.ask(rd); $('#big').className = ''; if (rd.thinkAt) big('뛰어!'); }
-    if (rd.phase === 'lock') big('그만!', '과연 정답은?');
+    if (rd.phase === 'decide') { this.ask(rd); $('#big').className = ''; if (rd.thinkAt || rd.map === 'door') big(say().go); }
+    if (rd.phase === 'lock') big(say().lock, rd.map === 'door' ? '뚫릴랑 말랑…' : '과연 정답은?');
     if (rd.phase === 'reveal') $('#big').className = '';
   },
   judged(rd, r) {
     [...$('#choices').children].forEach((e, i) => { e.classList.add(i === rd.answer ? 'good' : 'bad'); if (role !== 'student') e.insertAdjacentHTML('beforeend', `<em>${rd.count.by[i]}명</em>`); }); $('#ask').hidden = true; $('#why').hidden = false; html($('#why'), mathHTML(rd.why)); const ok = r && r[0] === rd.answer;
     if (!r) return big(`${rd.count.ok}명이 맞혔어요!`, '', 'good');
-    if (rd.thinkAt && !ok && r[6] === rd.answer) { big('답은 맞았어요!', r[1] ? `섬에는 못 갔지만 +${r[1]}점` : '섬에는 못 갔어요', 'good'); $('#score').textContent = r[2] + '점'; return; }
-    if (rd.thinkAt && ok && r[6] !== rd.answer) { big('잘 뛰었어요!', `먼저 고른 답은 아쉬웠어요 +${r[1]}점`, 'good'); $('#score').textContent = r[2] + '점'; return; }
-    if (ok) big(r[3] > 1 ? `${r[3]}번 연속 정답!` : '정답!', `+${r[1]}점`, 'good'); else big(r[0] === -1 ? '섬을 못 골랐어요' : '아쉬워요!', `${rd.count.ok}명이 맞혔어요`, 'bad'); $('#score').textContent = r[2] + '점';
+    if (rd.thinkAt && !ok && r[6] === rd.answer) { big('답은 맞았어요!', r[1] ? `${say().late.replace('어요', '지만')} +${r[1]}점` : say().late, 'good'); $('#score').textContent = r[2] + '점'; return; }
+    if (rd.thinkAt && ok && r[6] !== rd.answer) { big(rd.map === 'door' ? '뻥 뚫었어요!' : '잘 뛰었어요!', `먼저 고른 답은 아쉬웠어요 +${r[1]}점`, 'good'); $('#score').textContent = r[2] + '점'; return; }
+    if (ok) big(r[3] > 1 ? `${r[3]}번 연속 정답!` : '정답!', `+${r[1]}점`, 'good'); else big(r[0] === -1 ? say().none : rd.map === 'door' ? '철퍼덕!' : '아쉬워요!', `${rd.count.ok}명이 맞혔어요`, 'bad'); $('#score').textContent = r[2] + '점';
   },
   item(it, n) { $('#bBall').hidden = !n; $('#ammo').textContent = n; if (it) toast({ giant: '왕말랑이로 변신! 아무도 못 밀어요', fast: '번개처럼 빨라졌어요!', ball: '얼음 공 세 개를 얻었어요!' }[it]); },
   tick(now, rd, me) { const th = rd.phase === 'think'; if (th || rd.phase === 'decide') { const bar = $('#bar'), k = Math.min(1, Math.max(0, th ? (rd.thinkEnd - now) / (this.len ??= rd.thinkEnd - rd.thinkAt) : (rd.lockAt - now) / (rd.lockAt - rd.decideAt))); bar.style.transform = `scaleX(${k})`; bar.classList.toggle('hurry', k < .25); const s = me && !th ? me.side : -1; if (!th) this.len = undefined; if (s !== this.s) { this.s = s; [...$('#choices').children].forEach((e, i) => e.classList.toggle('me', i === s)); } } else this.s = null; },

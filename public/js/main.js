@@ -6,13 +6,13 @@ import { visit } from './first.js';
 import { semName } from './core/report.js';
 const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
 const MAPS = [
-  { id: 'floor', name: '바닥 무너지기', say: '떨어질랑 말랑', tip: '정답 섬으로 뛰어가요. 틀린 섬은 볼풀로 와르르 떨어져요.', on: true },
-  { id: 'door', name: '문 뚫고 달리기', say: '뚫릴랑 말랑', tip: '정답이 적힌 문만 뚫려요. 틀린 문에는 철퍼덕 붙어요.' },
+  { id: 'floor', name: '바닥 무너지기', say: '떨어질랑 말랑', tip: '정답 섬으로 뛰어가요. 틀린 섬은 볼풀로 와르르 떨어져요.', img: ['img/floor.webp', 1664, 936, '뽑기 기계 안에서 노란 젤리 섬이 무너지고 말랑이들이 떨어지는 모습'] },
+  { id: 'door', name: '문 뚫고 달리기', say: '뚫릴랑 말랑', tip: '장애물을 넘어 젤리 문에 몸을 던져요. 정답 문만 뻥 뚫리고, 틀린 문에는 철퍼덕 붙어요.', img: ['img/door.webp', 1664, 936, '말랑이들이 색깔 젤리 문을 향해 달려가는 모습'] },
   { id: 'roll', name: '구르는 통 건너기', say: '미끄러질랑 말랑', tip: '빙글빙글 도는 통 위에서 정답 칸을 밟고 버텨요.' },
   { id: 'tail', name: '꼬리 뺏기', say: '잡힐랑 말랑', tip: '문제를 맞히면 빨라져요. 친구 꼬리를 쏙 뽑아요.' },
   { id: 'last', name: '마지막 한 마리', say: '살아남을랑 말랑', tip: '발판이 점점 줄어요. 끝까지 남는 말랑이는 누구일까요?' },
 ];
-const st = { sem: '5-2', units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, ...store.get('malang.pick', {}) }; st.units = st.units.filter(u => UNIT_BY_ID[u]);
+const st = { sem: '5-2', units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, map: 'floor', ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; st.units = st.units.filter(u => UNIT_BY_ID[u]);
 const look = { kind: 'star', hue: 4, name: '', ...store.get('malang.look', {}) }; const save = () => { const { ...s } = st; store.set('malang.pick', s); store.set('malang.look', look); };
 const room = () => import('./room.js'), our = () => import('./our.js'), ban = () => import('./ban.js');
 let R = null, retry = null;            // R: 불러온 3D 방, retry: 틀린 유형만 다시 풀기
@@ -47,9 +47,15 @@ $('#toMaps').onclick = () => location.hash = 'maps';
 $$('[data-go]').forEach(b => b.onclick = () => { st.sem = b.dataset.go; save(); units(); location.hash = 'quiz'; });
 
 // ---- 맵 고르기
-$('#mapList').innerHTML = MAPS.map(m => `<article class="${m.on ? 'on' : 'soon'}">${m.on ? '<img src="img/floor.webp" alt="뽑기 기계 안에서 노란 젤리 섬이 무너지고 말랑이들이 떨어지는 모습" width="1664" height="936">' : ''}<div><h3>${m.name}</h3><b class="say2">${m.say}</b><p>${m.tip}</p><small>${m.on ? '골랐어요' : '만들고 있어요'}</small></div></article>`).join('');
 const seg = (id, key, l, after) => { const e = $(id); const d = () => e.innerHTML = l.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(st[key]) === String(v)}">${t}</button>`).join(''); e.onclick = x => { const v = x.target.dataset.v; if (v === undefined) return; st[key] = key === 'mode' ? v : +v; save(); d(); after?.(); }; d(); };
-const counts = () => seg('#sCount', 'count', [5, 10, 15, 20].map(n => [n, n + '문제'])); counts(); seg('#sTime', 'time', [12, 20, 30].map(n => [n, n + '초'])); seg('#sMode', 'mode', [['score', '점수 모으기'], ['survive', '끝까지 살아남기']]); seg('#sBots', 'bots', [[0, '없이'], [5, '5명'], [10, '10명'], [19, '19명']]); seg('#sFirst', 'first', [[1, '먼저 고르고 뛰기'], [0, '바로 뛰기']]);
+// 고른 맵만 노란 테두리를 두른다
+function maps() {
+  $('#mapList').innerHTML = MAPS.map(m => m.img ? `<button class="map" data-m="${m.id}" aria-pressed="${m.id === st.map}"><img src="${m.img[0]}" alt="${m.img[3]}" width="${m.img[1]}" height="${m.img[2]}"><span><b class="say2">${m.say}</b><strong>${m.name}</strong><span>${m.tip}</span><em>${m.id === st.map ? '골랐어요' : '이 맵 고르기'}</em></span></button>` : `<article class="soon"><h3>${m.name}</h3><b class="say2">${m.say}</b><p>${m.tip}</p><small>만들고 있어요</small></article>`).join('');
+  const door = st.map === 'door'; $('#sMode').hidden = $('#sMode').previousElementSibling.hidden = door;
+  seg('#sFirst', 'first', door ? [[1, '먼저 고르고 달리기'], [0, '바로 달리기']] : [[1, '먼저 고르고 뛰기'], [0, '바로 뛰기']]);
+}
+$('#mapList').onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return; st.map = m; save(); maps(); $(`[data-m=${m}]`).focus({ preventScroll: true }); };
+const counts = () => seg('#sCount', 'count', [5, 10, 15, 20].map(n => [n, n + '문제'])); counts(); seg('#sTime', 'time', [12, 20, 30].map(n => [n, n + '초'])); seg('#sMode', 'mode', [['score', '점수 모으기'], ['survive', '끝까지 살아남기']]); seg('#sBots', 'bots', [[0, '없이'], [5, '5명'], [10, '10명'], [19, '19명']]); maps();
 // 로그인한 적이 있는 선생님에게만 반을 물어본다 (다른 사람은 서버를 부르지 않는다)
 let mine = [];
 async function classes() {
@@ -57,7 +63,7 @@ async function classes() {
   if (store.get('malang.teacher', 0)) try { const t = await (await our()).teacher(true); mine = t.classes; } catch (e) { if (e.message !== 'off') console.error(e); } else mine = []; draw();
   $('#open').textContent = R?.open() ? '이 퀴즈로 이어서 하기' : '방 열기';
 }
-const settings = () => ({ units: st.units, ...(retry && { types: retry.types }), first: !!st.first, count: st.count, time: st.time, mode: st.mode, bots: st.bots, gimmick: true });
+const settings = () => ({ map: st.map, units: st.units, ...(retry && { types: retry.types }), first: !!st.first, count: st.count, time: st.time, mode: st.mode, bots: st.bots, gimmick: true });
 $('#open').onclick = e => R?.open() ? (R.resume(), R.go(settings())) : busy(e.target, async () => {
   let r = null; try { r = await api('room', 'POST', { settings: settings(), cls: st.cls || undefined }); } catch (x) { if (x.message === 'login') { toast('다시 로그인한 뒤에 우리 반 방을 열 수 있어요'); return go('our'); } if (x.message !== 'off' && x.message !== 'not found') { toast('방을 열지 못했어요. 잠시 뒤에 다시 눌러 주세요'); return; } }
   R = await room(); enter(); await R.host(r, settings(), back); });
