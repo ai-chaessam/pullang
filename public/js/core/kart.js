@@ -1,7 +1,8 @@
 // 말랑 카트: 노을 화산섬을 도는 경주. 서버와 화면이 똑같은 계산을 쓴다.
 // 자리는 x, z 대신 길을 따라 잰다.  s = 달린 거리(바퀴가 쌓인다), u = 길 가운데에서 오른쪽으로 벗어난 거리, q = 길 방향에서 오른쪽으로 튼 각도
 import { rngFrom } from './layout.js';
-export const RUN = 37000, READY = 3200;            // 노는 시간(셋 세기 포함), 셋 세는 시간
+export const RUN = 50000, READY = 3200, TAIL = 10000;            // 아무리 길어도 끝나는 시간(셋 세기 포함), 셋 세는 시간, 1등이 들어온 뒤 기다려 주는 시간
+export const MAXFUEL = 4, FILL = [2.6, 1.5];       // 부스터를 담는 칸, 드리프트로 한 칸을 채우는 시간(틀렸을 때, 맞혔을 때)
 export const N = 800, WALL = 8.3, LANE = 7.2, G = 24, BASE = 23, FAST = 34, ROCKET = 42, FULL = [.75, 1.6];      // 길을 나눈 수, 벽까지 거리, 길 너비의 반, 당기는 힘, 빠르기 셋, 드리프트가 차는 시간
 const PTS = [[-40, 2.4, 118], [0, 2.4, 114], [46, 2.6, 106], [86, 3, 87], [110, 4, 56], [112, 6, 20], [97, 8.5, -10], [70, 11, -27], [59, 14, -52], [66, 17, -80], [46, 20, -106], [12, 22, -110], [-14, 23, -98], [-42, 24, -90], [-74, 25, -100], [-105, 25.4, -88], [-121, 25.4, -58], [-123, 19.6, -24], [-116, 14, 6], [-92, 11.5, 25], [-64, 9.5, 31], [-46, 7.6, 52], [-60, 5.6, 72], [-88, 4.2, 77], [-112, 3.1, 92], [-110, 2.6, 114], [-82, 2.4, 124]];
 const cr = (a, b, c, d, t) => .5 * ((2 * b) + (c - a) * t + (2 * a - 5 * b + 4 * c - d) * t * t + (3 * b - a - 3 * c + d) * t ** 3);
@@ -10,6 +11,7 @@ const soft = (l, n) => { for (; n--;) l = l.map((v, i) => (l[(i + N - 1) % N] + 
 let line = []; PTS.forEach((_, i) => { const P = [-1, 0, 1, 2].map(k => PTS[(i + k + PTS.length) % PTS.length]); for (let j = 0; j < 60; j++) line.push([0, 1, 2].map(k => cr(...P.map(p => p[k]), j / 60))); });
 let [P, L] = even(line); for (let r = 0; r < 60; r++) P = P.map((q, i) => q.map((v, k) => (P[(i + N - 1) % N][k] + 2 * v + P[(i + 1) % N][k]) / 4)); [P, L] = even(P);
 export { L }; const DS = L / N, mod = s => ((s % L) + L) % L; export const lap = mod;
+export const LINE = 12.3, GOAL = L * 2 + LINE;      // 출발 문이 선 곳. 한 바퀴를 돌아 이 문을 다시 지나면 골인 (모두 L 을 조금 지난 곳에서 출발한다)
 // 점마다: 방향(이어진 각도), 굽은 정도(오른쪽으로 굽으면 +), 기울기, 옆으로 누운 정도
 const H = P.map((_, i) => { const a = P[(i + N - 1) % N], b = P[(i + 1) % N]; return Math.atan2(b[0] - a[0], b[2] - a[2]); }); for (let i = 1; i < N; i++) { while (H[i] - H[i - 1] > Math.PI) H[i] -= 2 * Math.PI; while (H[i] - H[i - 1] < -Math.PI) H[i] += 2 * Math.PI; } const TURN = Math.round((H[N - 1] - H[0]) / 6.2832) * 2 * Math.PI;
 const K = soft(H.map((h, i) => { let e = H[(i + 2) % N] - H[(i + N - 2) % N]; e = Math.atan2(Math.sin(e), Math.cos(e)); return -e / (4 * DS); }), 24), BANK = soft(K.map(k => Math.max(-.17, Math.min(.17, k * 5.2))), 30);
@@ -25,7 +27,7 @@ export const rowsOf = rd => rd?.gimmick === 'feast' && rd.phase === 'run' ? [...
 export const CAVE = [244, 338];
 
 export const KART_GIMMICKS = {
-  none:  { name: '몸풀기',        tip: '드리프트를 꾹 누르고 돌다가 떼면 슝 나가요!' },
+  none:  { name: '몸풀기',        tip: '드리프트로 돌면 부스터가 차올라요. 곧은 길에서 써요!' },
   ash:   { name: '화산재 구름',    tip: '앞이 뿌예요. 길가의 불빛을 따라가요!' },
   rock:  { name: '콜록콜록 화산',  tip: '용암 방울이 떨어져요. 바닥의 동그라미를 피해요!' },
   pads:  { name: '부스터 길',      tip: '빠른 발판이 두 배로 늘었어요. 콕콕 밟고 가요!' },
@@ -61,10 +63,10 @@ export function rock(rd, i, now) {
   const r = rngFrom((rd.seed || 0) * 31 + i * 977 + n * 7919), s = (i + r()) * L / CELLS, u = (r() - .5) * 12; if (s > GAP[0] - 26 && s < GAP[1] + 16) return null; return { s, u, t: e < FALL ? e / FALL - 1 : (e - FALL) / HOT };
 }
 
-export const newKart = (s = L, u = 0) => ({ s, u, q: 0, v: 0, y: ground(s, u), vy: 0, ground: true, st: 0, boost: 0, fuel: 0, spin: 0, safe: 0, rocket: 0, drift: 0, dc: 0, held: false, goo: 0, big: false, trick: 0, air: 0, lost: 0, shield: 0, lag: 0, mul: 1, bump: 0, ev: [] });
+export const newKart = (s = L, u = 0) => ({ s, u, q: 0, v: 0, y: ground(s, u), vy: 0, ground: true, st: 0, boost: 0, fuel: 0, spin: 0, safe: 0, rocket: 0, drift: 0, dc: 0, held: false, goo: 0, big: false, trick: 0, air: 0, lost: 0, shield: 0, lag: 0, mul: 1, bump: 0, gas: 0, keen: false, done: 0, ev: [] });
 export const rolling = (rd, now) => rd.phase === 'lobby' || (rd.phase === 'run' && now >= rd.runAt + READY && now < rd.runEnd);
 export const rubber = lag => 1 + .13 * (1 - Math.exp(-Math.max(0, lag) / 110));         // 뒤처질수록 조금 빨라진다
-export function hurt(b, t = 1.15) { if (b.safe > 0 || b.rocket > 0 || b.shield > 0 || b.lost > 0) return false; b.spin = t; b.safe = t + 1.6; b.drift = b.dc = b.boost = 0; b.ev.push('spin'); return true; }
+export function hurt(b, t = 1.15) { if (b.done || b.safe > 0 || b.rocket > 0 || b.shield > 0 || b.lost > 0) return false; b.spin = t; b.safe = t + 1.6; b.drift = b.dc = b.boost = 0; b.ev.push('spin'); return true; }
 export const kflags = b => (b.boost > 0 ? KF.BOOST : 0) | (b.spin > 0 ? KF.SPIN : 0) | (b.rocket > 0 ? KF.ROCKET : 0) | (b.shield > 0 ? KF.SHIELD : 0) | (b.drift < 0 ? KF.LEFT : b.drift > 0 ? KF.RIGHT : 0) | (b.ground ? 0 : KF.AIR) | (b.goo > 0 ? KF.GOO : 0);
 
 // 카트를 dt 초만큼 움직인다. inp: { x 좌우, hold 드리프트를 누르고 있음, dash 부스터 }
@@ -78,7 +80,10 @@ export function ride(b, inp, rd, now, dt) {
   if (go && b.spin <= 0 && press && b.ground && Math.abs(x) > .25 && b.v > 13) { b.drift = Math.sign(x); b.dc = 0; b.vy = 3.2; b.y += .05; b.ground = false; b.big = false; b.ev.push('hop'); }
   if (press && !b.ground && b.big && b.trick <= 0) { b.trick = .5; b.tricked = true; b.ev.push('trick'); }
   if (b.drift && (!inp.hold || b.v < 9 || b.spin > 0 || !go)) { if (go && b.spin <= 0 && b.dc > FULL[0]) { b.boost = Math.max(b.boost, b.dc > FULL[1] ? 1.6 : .85); b.ev.push(b.dc > FULL[1] ? 'mini2' : 'mini'); } b.drift = 0; b.dc = 0; }
-  if (b.drift && b.ground) b.dc += dt * (.35 + .5 * Math.min(1, Math.abs(k) * 40) + .35 * Math.max(0, x * b.drift));
+  if (b.drift && b.ground) {
+    const f = .35 + .5 * Math.min(1, Math.abs(k) * 40) + .35 * Math.max(0, x * b.drift); b.dc += dt * f;
+    if (b.fuel < MAXFUEL && (b.gas += dt * f / FILL[+!!b.keen]) >= 1) { b.gas = 0; b.fuel++; b.ev.push('tank'); }       // 부스터 게이지: 굽은 길에서 안쪽으로 파고들수록 빨리 찬다
+  }
   b.st += (x - b.st) * Math.min(1, dt * 11);
   // 빠르기
   let top = BASE * b.mul * (go ? rubber(b.lag) : 1); if (b.drift) top *= .97; if (Math.abs(b.u) > LANE) top *= .8; if (b.boost > 0) top = Math.max(top, FAST * (b.mul > 1 ? 1 : .5 + b.mul / 2)); if (b.goo > 0) top *= .5; if (b.spin > 0) top = 4; if (b.rocket > 0) { b.rocket -= dt; top = ROCKET; if (b.rocket <= 0) b.boost = .6; } if (!go) top = 0;
@@ -105,12 +110,15 @@ export function ride(b, inp, rd, now, dt) {
 // 카트끼리 부딪치기. l = [{ id, s, u, y, f }, …]
 export function crash(b, id, l, now) {
   if (b.lost > 0 || b.rocket > 0) return null; let hit = null;
-  for (const o of l) { if (o.id === id || o.f & 128) continue; const ds = ahead(b.s, o.s), du = b.u - o.u; if (Math.abs(ds) > 2.5 || Math.abs(du) > 1.9 || Math.abs(b.y - o.y) > 1.4) continue; if (o.f & KF.ROCKET) { if (hurt(b, .9)) hit = o; continue; } const e = du || (id > o.id ? .1 : -.1), push = (1.9 - Math.abs(du)) * .5; b.u = Math.max(-WALL, Math.min(WALL, b.u + Math.sign(e) * push * .6)); b.q += Math.sign(e) * .05; if (ds < 0) b.v *= .99; if (b.bump <= 0) { b.bump = .4; b.ev.push('bonk'); hit = o; } }
+  for (const o of l) { if (o.id === id || !o.done !== !b.done || o.f & 128) continue;      // 골인한 카트와 아직 달리는 카트는 서로 지나간다
+    const ds = ahead(b.s, o.s), du = b.u - o.u; if (Math.abs(ds) > 2.5 || Math.abs(du) > 1.9 || Math.abs(b.y - o.y) > 1.4) continue; if (o.f & KF.ROCKET) { if (hurt(b, .9)) hit = o; continue; } const e = du || (id > o.id ? .1 : -.1), push = (1.9 - Math.abs(du)) * .5; b.u = Math.max(-WALL, Math.min(WALL, b.u + Math.sign(e) * push * .6)); b.q += Math.sign(e) * .05; if (ds < 0) b.v *= .99; if (b.bump <= 0) { b.bump = .4; b.ev.push('bonk'); hit = o; } }
   return hit;
 }
 
 // ---- 순위와 줄 세우기
-export const ranked = ps => [...ps].sort((a, b) => b.x - a.x);
+// 결승선을 지난 차례(fin 은 지난 시각), 못 지났으면 앞선 차례
+export const byFin = (fin, id, at) => (a, b) => { const p = fin?.[id(a)] || 0, q = fin?.[id(b)] || 0; return p && q ? p - q : p ? -1 : q ? 1 : at(b) - at(a); };
+export const ranked = (ps, fin) => [...ps].sort(byFin(fin, p => p.id, p => p.x));
 export const COLS = [-4.8, -1.6, 1.6, 4.8], ROWGAP = 4.4;
 // 앞선 차례대로 네 줄로 세운다. 맨 앞은 제자리, 뒤처진 카트는 바짝 당겨 온다
 export function grid(n, base) {

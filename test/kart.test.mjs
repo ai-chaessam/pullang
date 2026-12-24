@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { L, GAP, WALL, RUN, READY, THROW, KF, KSENT, KART_GIMMICKS, ITEMS, SLOT, rowsOf, ahead, lap, road, ground, place, newKart, rolling, rubber, hurt, kflags, ride, crash, grid, START, points, roll, pilot, rock, CELLS } from '../public/js/core/kart.js';
-import { wait } from '../public/js/core/race.js';
+import { wait } from '../public/js/core/race.js'; import { GOAL, LINE, TAIL, MAXFUEL, FILL, ranked } from '../public/js/core/kart.js';
 import { GameRoom, cleanSettings, gimmickOf } from '../public/js/core/game.js';
 const mk = s => { let now = 1e6; const out = [], g = new GameRoom({ send: (c, m) => out.push([c, m]), now: () => now, settings: { map: 'kart', first: false, ...s } }); return { g, out, now: () => now, run(ms) { for (let i = 0; i < ms; i += 100) { now += 100; g.tick(); } } }; };
 const until = (r, ph) => { let n = 0; while (r.g.rd.phase !== ph) { r.run(100); assert.ok(++n < 9000, ph + ' 단계가 오지 않음'); } };
@@ -65,4 +65,17 @@ test('로봇 카트는 앞서 가면 사람을 기다려 주고, 한 사람에�
     r.run(100); for (; seen < r.out.length; seen++) { const m = r.out[seen][1]; if (m.t === 'use' && m.to === id && r.out[seen][0] === null) wet.push(m.at); } if (g.rd.phase === 'reveal' || g.rd.phase === 'rest') g.onMsg('a', { t: 'next' });
   }
   assert.ok(gaps.length > 50 && Math.max(...gaps) < 75, '가장 앞선 로봇 ' + Math.max(...gaps)); wet.forEach((t, i) => assert.ok(!i || t - wet[i - 1] >= 14000, '물풍선 사이 ' + (t - wet[i - 1])));
+});
+test('드리프트하면 부스터가 차고, 문제를 맞히면 더 빨리 찬다', () => {
+  const lap = (keen, skill) => { const b = Object.assign(newKart(START(), 0), { keen }), i = { x: 0 }, ai = { skill }; let n = 0; for (let k = 0; k < 60 * 60 && b.s < GOAL; k++) { const now = T0 + k * 1000 / 60; pilot(b, ai, RD(), now, i); i.dash = b.fuel > 0; ride(b, i, RD(), now, 1 / 60); n += b.ev.filter(e => e === 'tank').length; b.ev.length = 0; assert.ok(b.fuel <= MAXFUEL && b.gas >= 0 && b.gas < 1); } return n; };
+  const sum = keen => [1, 2, 3, 4, 5, 6].reduce(n => n + lap(keen, 1), 0), good = sum(true), bad = sum(false); assert.ok(bad >= 6 && good > bad * 1.3, `맞힘 ${good}, 틀림 ${bad}`); assert.ok(FILL[1] < FILL[0]); assert.equal(lap(true, 0), 0, '드리프트를 안 하면 안 찬다');
+});
+test('한 바퀴를 돌아 결승선을 먼저 지난 차례로 등수를 정하고, 1등이 들어오면 10초 뒤에 끝난다', () => {
+  assert.ok(Math.abs(lap(GOAL) - LINE) < 1e-6 && GOAL - START() > L && GOAL - START() < L + 12); assert.deepEqual(ranked([{ id: 1, x: 9 }, { id: 2, x: 5 }, { id: 3, x: 7 }, { id: 4, x: 6 }], { 2: 90, 3: 80 }).map(p => p.id), [3, 2, 1, 4]);
+  const go = n => { const r = mk({ count: 5 }), { g } = r; 'abcd'.slice(0, n).split('').forEach((c, i) => { g.attach(c); g.onMsg(c, { t: 'join', play: true, host: !i, token: c, hue: i }); }); g.onMsg('a', { t: 'start' }); until(r, 'run'); r.run(READY + 25000); return { r, g, P: [...g.players.values()], at: (c, s) => g.onMsg(c, { t: 'm', p: [Math.round(s * 100), 0, 0, 0, 0] }), fins: () => r.out.filter(x => x[1].t === 'fin').map(x => x[1]) }; };
+  { const { r, g, P: [A, B, C, D], at, fins } = go(4); at('a', GOAL - 40); at('b', GOAL - 6); at('c', GOAL - 300); at('d', GOAL - 500); r.run(1000); at('b', GOAL + 3); assert.equal(fins().length, 1); assert.equal(fins()[0].id, B.id); assert.ok(fins()[0].at < r.now() && fins()[0].at > r.now() - 500, '소식이 늦은 만큼 앞당겨 적는다'); assert.equal(g.rd.runEnd, r.now() + TAIL);
+    B.item = 'splash'; g.onMsg('b', { t: 'use' }); assert.equal(r.out.filter(x => x[1].t === 'use').length, 0, '골인한 뒤에는 아이템을 못 쓴다'); A.item = 'splash'; g.onMsg('a', { t: 'use' }); assert.notEqual(r.out.filter(x => x[1].t === 'use').at(-1)[1].to, B.id, '골인한 카트에게는 안 날아간다'); r.run(3000); at('a', GOAL + 1); at('b', GOAL + 90); assert.equal(fins().length, 2, '한 번만 센다'); at('d', GOAL - 100); r.run(TAIL - 3200); assert.equal(g.rd.phase, 'run'); until(r, 'rest');
+    assert.deepEqual([B, A, D, C].map(p => g.rd.live[p.id][2]), [1, 2, 3, 4], '못 들어온 카트는 앞선 차례대로'); assert.ok(g.rd.live[B.id][3] > 20000 && g.rd.live[D.id][3] === 0); until(r, 'think'); assert.ok([A, B, C, D].every(p => p.x <= START() && p.x > START() - 10), '다음 문제도 출발선에서'); assert.deepEqual(g.rd.fin, {}); assert.ok(B.x >= Math.max(A.x, C.x, D.x)); }
+  { const { r, g, at } = go(2); for (const c of 'ab') at(c, GOAL + 2); r.run(200); assert.ok(g.rd.runEnd <= r.now() + 2400, '모두 들어오면 금방 끝난다'); r.run(2600); assert.equal(g.rd.phase, 'rest'); }
+  { const { r, g, P, at } = go(2); at('a', GOAL + 2); g.detach?.('b'); r.run(500); g.attach('c'); g.onMsg('c', { t: 'join', play: true, token: 'c', hue: 3 }); const C = [...g.players.values()].find(p => p.id !== P[0].id && p.id !== P[1].id); assert.ok(C.x < GOAL - 50, '늦게 온 카트도 결승선 앞에서 시작한다'); until(r, 'rest'); assert.ok(g.rd.live[C.id]); }
 });

@@ -38,7 +38,7 @@ export class Play {
       case 'morph': case 'nab': case 'thunk': case 'candy': if (this.rd.map === 'hide') Prowl.msg(this, m); break;
       case 'eat': case 'chomp': case 'burst': if (this.rd.map === 'gulp') Munch.msg(this, m); break;
       case 'cook': case 'trick': if (this.rd.map === 'cook') Chef.msg(this, m); break;
-      case 'item': case 'use': case 'ungoo': if (this.kart) Drive.msg(this, m); break;
+      case 'item': case 'use': case 'ungoo': case 'fin': if (this.kart) Drive.msg(this, m); break;
       case 'ball': this.balls.push(m); snd.play('throw', .6); break;
       case 'gifts': this.gifts = m.l; break;
       case 'got': { const g = this.gifts.find(g => g.i === m.i); this.gifts = this.gifts.filter(g => g.i !== m.i); if (g) this.stage.fx.confetti(g.x, 1, g.z, 16, 5); if (m.id === this.id) { snd.play('pick'); if (m.item === 'giant') this.me.giant = 8; if (m.item === 'fast') this.me.fast = 8; if (m.item === 'ball') this.ammo = 3; this.ui.item?.(m.item, this.ammo); } break; }
