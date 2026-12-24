@@ -9,6 +9,7 @@ import * as Dive from './dive.js';
 import * as Prowl from './prowl.js';
 import * as Munch from './munch.js';
 import * as Chef from './chef.js';
+import { COLORS } from './view/malang.js';
 const SEND = 190;            // 내 위치는 이 간격(밀리초)보다 자주 보내지 않는다
 export class Play {
   constructor(stage, input, sound, ui) { Object.assign(this, { stage, input, sound, ui }); this.reset(); }
@@ -55,7 +56,9 @@ export class Play {
   // 꼬리를 나눠 받을 때와 도중에 들어왔을 때, 서버가 알려 준 대로 맞춘다
   setTails(rd) { if (!rd.tails) { this.tails.clear(); this.king = null; return; } for (const [id, h] of Object.entries(rd.tails)) { const o = this.tails.get(+id) || { chain: [], safe: 0 }; o.h = [...h]; o.id = +id; this.tails.set(+id, o); } this.crown(); }
   crown() { let b = 0; this.king = null; for (const [id, o] of this.tails) { const n = worth(o.h); if (n > b) { b = n; this.king = id; } } this.top = b; }
-  join(p) { if (this.rd.map === 'tail' && this.rd.phase === 'run' && !this.tails.has(p.id)) this.tails.set(p.id, { id: p.id, h: [p.hue], chain: [], safe: 0 }); this.people.set(p.id, p); if (this.rd.phase === 'end') return; const me = p.id === this.id, a = this.stage.av.add(p, me); a.local = me; this.score.set(p.id, p.score || 0); if (this.kart) return Drive.seat(this, p); if (me && !this.me) { this.me = newBody(p.x, p.z); this.me.y = p.y; if (p.f & F.SWIM) this.me.swim = true; } }
+  join(p) { if (this.rd.map === 'tail' && this.rd.phase === 'run' && !this.tails.has(p.id)) this.tails.set(p.id, { id: p.id, h: [p.hue], chain: [], safe: 0 }); const old = this.people.get(p.id); this.people.set(p.id, p); if (this.rd.phase === 'end') { const a = this.stage.av.map.get(p.id); if (a) this.restyle(a, p); return; } const me = p.id === this.id, known = this.stage.av.map.get(p.id); if (known && old && (old.wear?.join() !== p.wear?.join() || old.kind !== p.kind || old.hue !== p.hue)) { this.restyle(known, p); if (!this.kart) return; } const a = this.stage.av.add(p, me); a.local = me; this.score.set(p.id, p.score || 0); if (this.kart) return Drive.seat(this, p); if (me && !this.me) { this.me = newBody(p.x, p.z); this.me.y = p.y; if (p.f & F.SWIM) this.me.swim = true; } }
+  // 말랑이나 입은 것을 바꿨다: 반짝이며 짠!
+  restyle(a, p) { Object.assign(a, { wear: p.wear || null, kind: p.kind, hue: p.hue }); a.col.set(COLORS[p.hue]); a.vsq = 7; if (!this.id) this.sound.play('pick', .5); this.stage.fx.confetti(a.x, a.y + 1.4, a.z, 18, 4); this.stage.fx.ring(a.x, a.y + .3, a.z, 2, .45, '#fff3b0'); }
   // 카트에 타거나 내린다
   swap(k) { this.kart = k; this.me = null; this.stage.cut = true; for (const p of this.people.values()) { const a = this.stage.av.map.get(p.id); if (!a) continue; a.buf.length = 0; const c = { ...p, x: k ? 890 - Math.random() * 34 : (Math.random() - .5) * 6, y: 0, z: (Math.random() - .5) * 6, r: 0 }; if (k) { Drive.seat(this, c); continue; } Drive.unseat(this, a); Object.assign(a, { x: c.x, y: 0, z: c.z, lx: c.x, ly: 0, lz: c.z, f: 0 }); if (a.local) this.me = newBody(c.x, c.z); } this.sound.engine?.(0); }
   setRd(rd) {

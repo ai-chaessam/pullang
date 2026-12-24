@@ -28,6 +28,7 @@ export class Stage {
   // light: 앞서 화면이 멎었던 기기. 처음부터 가볍게 그린다
   static async create(canvas, url = 'models/malang.glb', light = false) { return new Stage(canvas, await loadShapes(url), light); }
   constructor(canvas, shapes, light) {
+    this.shapes = shapes;
     const r = this.r = new T.WebGLRenderer({ canvas, antialias: !light, powerPreference: 'high-performance' });
     r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(46, 1, .3, 300); this.world = new Machine(this.scene);
@@ -102,33 +103,33 @@ export class Stage {
     this.shake = damp(this.shake, 0, 3.2, dt); const s = this.shake * .25; this.cam.position.set(P.x + Math.sin(this.t * 53) * s, P.y + Math.sin(this.t * 61) * s, P.z); this.cam.lookAt(K); this.cam.updateMatrixWorld(); U.night.value = damp(U.night.value, 0, 3, dt); U.yard.value = 0; this.av.interp(now - 190, dt); O.cut(my, this);
     O.update(dt, now, rd, [...this.av.map.values()], this.fx, cb, my, this); this.av.update(dt, now, { near: my, far: 17, floor: (x, z, y) => [floorAt(x, z, y), 0] }); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
   }
-  // 눈싸움 대작전
+  // 눈싸움 대작전 (편 색 털모자를 쓰니 내 모자는 잠깐 벗는다)
   duel(dt, now, { rd, view, me, leader, cb, war, tune }) {
     const O = this.snow, my = view === 'me' ? me : null, P = this.pos, K = this.look; if (!O.ready) { this.r.clear(); this.cut = true; return; } O.fit(rd.size ?? O.size); const l = [...this.av.map.values()];
     const [px, py, pz, lx, ly, lz, k] = O.view(my, view, this.t, rd, this.narrow); if (this.cut) { P.set(px, py, pz); K.set(lx, ly, lz); this.cut = false; } for (const [v, a] of [[P, [px, py, pz]], [K, [lx, ly, lz]]]) { v.x = damp(v.x, a[0], k, dt); v.y = damp(v.y, a[1], k, dt); v.z = damp(v.z, a[2], k, dt); }
     this.shake = damp(this.shake, 0, 3.2, dt); const s = this.shake * .28; this.cam.position.set(P.x + Math.sin(this.t * 53) * s, P.y + Math.sin(this.t * 61) * s, P.z); this.cam.lookAt(K); this.cam.updateMatrixWorld(); U.night.value = damp(U.night.value, 0, 3, dt); U.yard.value = 0; this.av.interp(now - 190, dt); this.woods.cut(my, this);
-    O.update(dt, now, rd, l, this.fx, cb, my, this, war); this.av.update(dt, now, { leader, near: my, far: 15, floor: (x, z, y) => [snowAt(rd, x, z, y), 0] }); O.dress(now, l); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
+    O.update(dt, now, rd, l, this.fx, cb, my, this, war); this.av.update(dt, now, { leader, near: my, far: 15, floor: (x, z, y) => [snowAt(rd, x, z, y), 0], strip: a => a.snow > now ? 15 : a.team === undefined ? 0 : 1 }); O.dress(now, l); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
   }
   // 대왕 문어 대소동
   raid(dt, now, { rd, view, me, leader, cb, tune }) {
     const O = this.octo, my = view === 'me' ? me : null, P = this.pos, K = this.look; if (!O.ready) { this.r.clear(); this.cut = true; return; } O.fit(rd.size ?? O.size); const l = [...this.av.map.values()]; if (this.cut) O.cutTh = true;
     const [px, py, pz, lx, ly, lz, k] = O.view(my, view, this.t, rd, this.narrow, dt, now); this.av.interp(now - 190, dt); const c = this.cut; if (c) { P.set(px, py, pz); K.set(lx, ly, lz); } for (const [v, a] of [[P, [px, py, pz]], [K, [lx, ly, lz]]]) { v.x = damp(v.x, a[0], k, dt); v.y = damp(v.y, a[1], k, dt); v.z = damp(v.z, a[2], k, dt); }
     this.shake = damp(this.shake, 0, 3.2, dt); const s = this.shake * .3; this.cam.position.set(P.x + Math.sin(this.t * 53) * s, P.y + Math.sin(this.t * 61) * s, P.z + Math.sin(this.t * 47) * s * .6); this.cam.lookAt(K); this.cam.updateMatrixWorld(); U.night.value = damp(U.night.value, 0, 3, dt); U.yard.value = 0; this.woods.cut(my, this);
-    O.update(dt, now, rd, l, this.fx, cb, my, this); this.cut = false; this.av.update(dt, now, { leader, near: my, far: 9, hide: a => O.behind(a, this.cam.position) }); O.dress(now, l); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
+    O.update(dt, now, rd, l, this.fx, cb, my, this); this.cut = false; this.av.update(dt, now, { leader, near: my, far: 9, hide: a => O.behind(a, this.cam.position), strip: a => a.gold ? 1 : 0 }); O.dress(now, l); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
   }
   // 유령 저택 숨바꼭질
   manor(dt, now, { rd, view, me, leader, cb, tune }) {
     const O = this.hide, my = view === 'me' ? me : null, P = this.pos, K = this.look; if (!O.ready) { this.r.clear(); this.cut = true; return; } O.fit(rd.size ?? 2); const l = [...this.av.map.values()]; this.av.interp(now - 190, dt);
     const [px, py, pz, lx, ly, lz, k] = O.view(my, view, this.t, rd, this.narrow); if (this.cut) { P.set(px, py, pz); K.set(lx, ly, lz); this.cut = false; } for (const [v, a] of [[P, [px, py, pz]], [K, [lx, ly, lz]]]) { v.x = damp(v.x, a[0], k, dt); v.y = damp(v.y, a[1], k, dt); v.z = damp(v.z, a[2], k, dt); }
     this.shake = damp(this.shake, 0, 3.2, dt); const s = this.shake * .25; this.cam.position.set(P.x + Math.sin(this.t * 53) * s, P.y + Math.sin(this.t * 61) * s, P.z); this.cam.lookAt(K); this.cam.updateMatrixWorld(); U.night.value = damp(U.night.value, 0, 3, dt); U.yard.value = 0;
-    O.update(dt, now, rd, l, this.fx, cb, my, this); this.av.update(dt, now, { leader: rd.phase === 'run' ? null : leader, near: my, far: 10, bare: a => a.role, hide: a => O.hush(a, rd) }); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
+    O.update(dt, now, rd, l, this.fx, cb, my, this); this.av.update(dt, now, { leader: rd.phase === 'run' ? null : leader, near: my, far: 10, bare: a => a.role, hide: a => O.hush(a, rd), strip: () => rd.phase === 'run' ? 8 : 0 }); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
   }
-  // 말랑 분식집 대소동
+  // 말랑 분식집 대소동 (요리사 모자를 쓰니 내 모자는 잠깐 벗는다)
   diner(dt, now, { rd, view, me, leader, cb, tune, tips }) {
     const O = this.cook, my = view === 'me' ? me : null, P = this.pos, K = this.look; if (!O.ready) { this.r.clear(); this.cut = true; return; } O.fit(KOF(rd), this); const l = [...this.av.map.values()]; this.av.interp(now - 190, dt);
     const [px, py, pz, lx, ly, lz, k] = O.view(my, view, this.t, rd, this.narrow, l, now); if (this.cut) { P.set(px, py, pz); K.set(lx, ly, lz); this.cut = false; } for (const [v, a] of [[P, [px, py, pz]], [K, [lx, ly, lz]]]) { v.x = damp(v.x, a[0], k, dt); v.y = damp(v.y, a[1], k, dt); v.z = damp(v.z, a[2], k, dt); }
     this.shake = damp(this.shake, 0, 3.2, dt); const s = this.shake * .25; this.cam.position.set(P.x + Math.sin(this.t * 53) * s, P.y + Math.sin(this.t * 61) * s, P.z); this.cam.lookAt(K); this.cam.updateMatrixWorld(); U.night.value = damp(U.night.value, 0, 3, dt); U.yard.value = 0; this.woods.cut(null, this);
-    O.update(dt, now, rd, l, this.fx, cb, my, this, tips); this.av.update(dt, now, { leader: rd.phase === 'run' ? null : leader, near: my, far: 14 }); O.dress(dt, now, l, rd); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
+    O.update(dt, now, rd, l, this.fx, cb, my, this, tips); this.av.update(dt, now, { leader: rd.phase === 'run' ? null : leader, near: my, far: 14, strip: () => rd.phase === 'lobby' ? 0 : 1 }); O.dress(dt, now, l, rd); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
   }
   // 꿀꺽 말랑이
   town(dt, now, { rd, view, me, leader, cb, tune }) {

@@ -18,6 +18,7 @@ import * as Cook from './cook.js';
 import * as Diner from './diner.js';
 import { KART_GIMMICKS } from './kart.js';
 import { titleOf } from './report.js';
+import { cleanWear, randomWear, jellyOf } from './wear.js';
 import { pickQuestions, UNIT_BY_ID } from './bank.js';
 
 export const KINDS = ['star', 'flower', 'fish', 'mochi', 'glitter', 'cheese', 'pudding', 'slime'];
@@ -91,7 +92,7 @@ export class GameRoom {
     } else if (rd.map === 'cook') Diner.back(this, p);
     p.dirty = true; this.sendRd();
   }
-  pub(p) { return { id: p.id, name: p.name, kind: p.kind, hue: p.hue, x: p.x, y: p.y, z: p.z, r: p.r, f: p.f, score: p.score, combo: p.combo, ghost: p.ghost, bot: p.bot, ...(p.team !== undefined && this.rd.map === 'snow' && { team: p.team }) }; }
+  pub(p) { return { id: p.id, name: p.name, kind: p.kind, hue: p.hue, x: p.x, y: p.y, z: p.z, r: p.r, f: p.f, score: p.score, combo: p.combo, ghost: p.ghost, bot: p.bot, ...(p.wear && { wear: p.wear }), ...(p.team !== undefined && this.rd.map === 'snow' && { team: p.team }) }; }
 
   join(cid, m) {
     const c = this.clients.get(cid); if (!c) return;
@@ -102,7 +103,7 @@ export class GameRoom {
       else {
         if (this.humans >= MAX_PLAYERS) return this.send(cid, { t: 'full' });
         const kind = KINDS.includes(m.kind) ? m.kind : KINDS[0];
-        p = this.makePlayer({ cid, ...(this.playing && m.token && ((o) => o && { home: o.home, team: o.team })(this.past.get(m.token))), token: String(m.token || ''), kind, hue: Math.abs(m.hue | 0) % HUES, name: cleanName(m.name, kind), sid: m.sid ?? null, no: m.no ?? 0 });
+        p = this.makePlayer({ cid, ...(this.playing && m.token && ((o) => o && { home: o.home, team: o.team })(this.past.get(m.token))), token: String(m.token || ''), kind, hue: Math.abs(m.hue | 0) % HUES, name: cleanName(m.name, kind), wear: cleanWear(m.wear), sid: m.sid ?? null, no: m.no ?? 0 });
         const old = p.token && this.past.get(p.token); if (old && this.playing) for (const k of ['score', 'combo', 'best', 'correct', 'ghost', 'streak', 'log']) p[k] = old[k]; this.past.delete(p.token);
         this.send(null, { t: 'join', p: this.pub(p) });
       }
@@ -117,7 +118,7 @@ export class GameRoom {
     const bots = [...this.players.values()].filter(p => p.bot);
     for (let i = bots.length; i < want; i++) {
       const kind = KINDS[Math.floor(Math.random() * KINDS.length)];
-      const p = this.makePlayer({ bot: true, kind, hue: Math.random() < .6 ? BEST_HUE[kind] : Math.floor(Math.random() * HUES), name: randomName(kind) });
+      const p = this.makePlayer({ bot: true, kind, hue: Math.random() < .6 ? BEST_HUE[kind] : Math.floor(Math.random() * HUES), name: randomName(kind), wear: randomWear() });
       p.ai = { skill: .5 + Math.random() * .4, tx: p.x, tz: p.z, think: 0, choice: null, input: { x: 0, z: 0 } }; if (p.wheels) p.body = Race.botBody(p); else { p.body = newBody(p.x, p.z); p.body.y = p.y; if (p.out) p.body.swim = true; }
       this.send(null, { t: 'join', p: this.pub(p) });
     }
@@ -167,7 +168,7 @@ export class GameRoom {
       case 'ball': return p && this.throwBall(p, m);
       case 'pick': return p && this.pick(p, m.i);
       case 'emote': if (p && now - (p.emoteAt || 0) > 700) { p.emoteAt = now; this.send(null, { t: 'emote', id: p.id, e: Math.abs(m.e | 0) % EMOTES }); } return;
-      case 'look': if (p && rd.phase === 'lobby') { if (KINDS.includes(m.kind)) p.kind = m.kind; p.hue = Math.abs(m.hue | 0) % HUES; this.send(null, { t: 'join', p: this.pub(p) }); } return;
+      case 'look': return p && !p.sid && this.dress(p, m);         // 우리 반 학생은 서버(src/worker.js)가 저장된 것을 읽어 입힌다
     }
     if (!c.host) return;
     switch (m.t) {
@@ -180,6 +181,11 @@ export class GameRoom {
     }
   }
 
+  // 놀이가 멈춰 있을 때(대기실, 결과 화면) 말랑이와 입은 것을 바꾼다
+  dress(p, m) {
+    if (this.playing) return; if (KINDS.includes(m.kind)) p.kind = m.kind; if (Number.isInteger(m.hue)) p.hue = Math.abs(m.hue) % HUES; if (m.wear !== undefined) p.wear = cleanWear(m.wear);
+    const r = this.end?.rank.find(r => r.id === p.id); if (r) Object.assign(r, { kind: p.kind, hue: p.hue, wear: p.wear }); this.send(null, { t: 'join', p: this.pub(p) });
+  }
   setSide(p, s) { if (s !== p.side) { p.side = s; p.sideAt = this.now(); } }
   shove(from, id, dx, dz) {
     const to = this.players.get(id), now = this.now(); if (!to || to === from || this.rd.map === 'kart' || ((this.rd.map === 'hide' || this.rd.map === 'gulp' || this.rd.map === 'cook') && this.rd.phase === 'run') || now - (from.hitAt || 0) < 220) return;
@@ -208,7 +214,8 @@ export class GameRoom {
   }
 
   // ---- 진행
-  leave() { if (this.playing && this.hist.length) this.sendReport(); }
+  leave() { if (!this.playing || !this.hist.length) return; this.sendReport(); for (const p of this.players.values()) { const n = p.bot ? 0 : this.jelly(p); if (n) this.send(p.cid, { t: 'jelly', gid: this.gid, n }); } }
+  jelly(p) { return jellyOf(p.log, this.hist.map(h => h.a)); }
   toLobby() {
     this.leave(); this.past.clear();
     this.rd = { phase: 'lobby', map: this.settings.map, at: this.now() }; this.gifts = []; this.end = null; this.fit(); this.resetScores();
@@ -220,7 +227,7 @@ export class GameRoom {
   resetScores() { for (const p of this.players.values()) { p.score = p.combo = p.best = p.correct = p.streak = p.ammo = 0; p.log = []; p.ans = -1; p.ghost = false; p.out = 0; p.f &= ~F.GHOST; p.dirty = true; if (p.bot && p.body.swim) respawn(p.body, this.rd, this.now()); } }
   start() {
     this.qs = pickQuestions(this.settings); if (!this.qs.length) return;
-    this.qi = -1; this.hist = []; this.end = null; this.past.clear(); this.began = this.now(); this.resetScores();
+    this.qi = -1; this.hist = []; this.end = null; this.past.clear(); this.began = this.now(); this.gid = Math.random().toString(36).slice(2, 12); this.resetScores();
     // 특별 규칙은 처음 한 문제 쉬고, 같은 것이 이어지지 않게
     const all = Object.keys(GIMS[this.settings.map]).filter(g => g !== 'none'); let bag = []; let prev = null;
     this.gims = this.qs.map((_, i) => {
@@ -282,7 +289,7 @@ export class GameRoom {
   sendReport() {
     if (!this.report) return; const qs = this.hist.map(({ q, c, a, why, unit, i, code, say }) => ({ q, c, a, why, unit, i, code, ...(say && { say }) })), l = new Map();
     for (const p of [...this.past.values(), ...this.players.values()]) if (p.sid && p.log.some(Boolean)) l.set(p.sid, p);
-    const rows = [...l.values()].map(p => { const ans = qs.map((_, k) => p.log[k] || null); return { sid: p.sid, ans, ok: ans.filter((x, k) => x && x[0] === qs[k].a).length, score: p.score }; });
+    const rows = [...l.values()].map(p => { const ans = qs.map((_, k) => p.log[k] || null); return { sid: p.sid, ans, ok: ans.filter((x, k) => x && x[0] === qs[k].a).length, score: p.score, jelly: this.jelly(p) }; });
     if (rows.length) this.report({ id: crypto.randomUUID(), at: this.began, title: titleOf(this.settings), total: qs.length, qs, rows });
   }
   finish() {
@@ -291,7 +298,7 @@ export class GameRoom {
     const sv = this.settings.mode === 'survive';
     ps.sort((a, b) => (sv ? (a.ghost - b.ghost) : 0) || b.score - a.score || b.best - a.best);
     const h = this.hist, ok = h.reduce((s, x) => s + x.ok, 0), n = h.reduce((s, x) => s + x.n, 0);
-    this.end = { rank: ps.map(p => ({ id: p.id, name: p.name, kind: p.kind, hue: p.hue, score: p.score, correct: p.correct, best: p.best, ghost: p.ghost, bot: p.bot })), total: h.length, first: this.settings.first, acc: n ? Math.round(ok / n * 100) : null, hist: h, mode: this.settings.mode, units: this.settings.units };
+    this.end = { gid: this.gid, rank: ps.map(p => ({ id: p.id, name: p.name, kind: p.kind, hue: p.hue, wear: p.wear, jelly: p.bot ? 0 : this.jelly(p), score: p.score, correct: p.correct, best: p.best, ghost: p.ghost, bot: p.bot })), total: h.length, first: this.settings.first, acc: n ? Math.round(ok / n * 100) : null, hist: h, mode: this.settings.mode, units: this.settings.units };
     this.rd = { phase: 'end', map: this.settings.map, at: this.now() }; this.gifts = [];
     this.send(null, { t: 'end', end: this.end }); this.sendRd();
   }

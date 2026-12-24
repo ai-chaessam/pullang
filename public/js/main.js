@@ -38,7 +38,7 @@ function route() {
 }
 const enter = () => { document.body.dataset.page = 'room'; scrollTo(0, 0); }, back = () => { document.body.dataset.page = ''; route(); };
 const ctx = { look, go, looks: () => looks(), chosen(id) { st.cls = id; save(); }, retry(types, title) { retry = { types, title }; st.count = types.length > 5 ? 10 : 5; save(); counts(); }, enter: async (code, who, again) => { R = await room(); enter(); await R.student(code, who, back, again); },
-  woods: async (code, key) => { R = await room(); enter(); await R.woods(code, key, back, c => ctx.enter(c, { skey: key })); }, watch: async cls => { R = await room(); enter(); await R.woodsTv(cls, back); } };
+  woods: async (code, key) => { R = await room(); enter(); await R.woods(code, key, back, c => ctx.enter(c, { skey: key })); }, closet: async key => { R = await room(); enter(); await R.closet(key, back); }, watch: async cls => { R = await room(); enter(); await R.woodsTv(cls, back); } };
 async function busy(b, f) { const t = b.textContent; b.disabled = true; b.textContent = '말랑이를 부르고 있어요'; try { await f(); } catch (e) { console.error(e); $('#toast').textContent = '3D 화면을 열지 못했어요. 다른 브라우저로 열어 주세요.'; $('#toast').classList.add('on'); setTimeout(() => $('#toast').classList.remove('on'), 4000); back(); } b.disabled = false; b.textContent = t; }
 
 // ---- 퀴즈 고르기
@@ -103,4 +103,4 @@ if (kept?.key) { document.body.classList.add('live'); $('#liveGo').onclick = e =
 else { const now = Again.here(), again = r => ctx.enter(r.code, r.who, r), alive = async r => { try { return (await api('room/' + r.code)).ok ? r : (Again.forget(), null); } catch { return null; } }; const bar = r => { const b = $('#liveGo'); $('#livebar p').textContent = '하던 게임이 있어요'; b.textContent = '다시 들어가기'; document.body.classList.add('live'); b.onclick = () => busy(b, async () => { document.body.classList.remove('live'); if (await alive(r)) await again(r); else toast('방이 이미 닫혔어요'); }); };
   if (now) busy($('#liveGo'), () => again(now)); else Again.waiting().then(r => r && alive(r)).then(r => r && document.body.dataset.page !== 'room' && bar(r)); }
 
-looks(); units(); addEventListener('hashchange', route); route();
+addEventListener('malang-look', e => { Object.assign(look, e.detail); save(); looks(); }); looks(); units(); addEventListener('hashchange', route); route();

@@ -7,7 +7,7 @@ export class Village {
   // send(누구 또는 null, 말), drop(누구, 까닭)
   constructor({ send, drop = () => {}, now = Date.now, name = '' }) { Object.assign(this, { send, drop, now, name }); this.kids = new Map(); this.ball = newBall(now()); this.goals = [0, 0]; this.moved = new Set(); }
   get size() { let n = 0; for (const k of this.kids.values()) if (!k.watch) n++; return n; }
-  pub(k) { return { id: k.id, name: k.name, kind: k.kind, hue: k.hue, x: k.p[0] / 100, y: k.p[1] / 100, z: k.p[2] / 100, r: k.p[3] / 100, f: k.p[4], score: 0 }; }
+  pub(k) { return { id: k.id, name: k.name, kind: k.kind, hue: k.hue, ...(k.wear && { wear: k.wear }), x: k.p[0] / 100, y: k.p[1] / 100, z: k.p[2] / 100, r: k.p[3] / 100, f: k.p[4], score: 0 }; }
   rd() { return { map: 'woods', phase: 'free', n: 1, total: 1, name: this.name, ball: this.ball, goals: this.goals }; }
   // kid: { id, no, name, kind, hue }. 없으면 구경만 한다(선생님 큰 화면)
   join(cid, kid) {
@@ -33,6 +33,8 @@ export class Village {
     if (g && now > g.at + 2600) { this.ball = newBall(now); this.send(null, { t: 'kick', b: this.ball }); }
     for (const [c, k] of this.kids) if (!k.watch && now - k.at > REST) { this.leave(c); this.drop(c, 'idle'); }
   }
+  // 꾸민 것이 바뀌었다
+  dress(cid, s) { const k = this.kids.get(cid); if (!k || k.watch) return; Object.assign(k, { kind: s.kind, hue: s.hue, wear: s.wear }); k.at = this.now(); this.send(null, { t: 'join', p: this.pub(k) }); }
   // 선생님이 부른다: 모두 그 방으로 간다. 부른 수를 돌려준다
   call(room) { const n = this.size; this.send(null, { t: 'call', room }); return n; }
 }

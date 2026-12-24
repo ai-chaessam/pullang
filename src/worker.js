@@ -1,7 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { GameRoom, cleanSettings } from '../public/js/core/game.js';
 import { db, saveLesson, sweep, LIFE } from './db.js';
-import { ban, json, readBody, classFor, setRoom, studentBy, woodsFor } from './ban.js';
+import { ban, json, readBody, classFor, setRoom, studentBy, lookNow, woodsFor } from './ban.js';
 export { Woods } from './woods.js';
 import { part } from './video.js';
 
@@ -91,6 +91,7 @@ export class Room extends DurableObject {
       if (typeof e.data !== 'string' || e.data.length > 24000) return;
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m?.t === 'join') { m.host = m.key === this.meta?.key; delete m.sid; if (this.meta?.cls && m.play) return this.enter(cid, m); }
+      if (m?.t === 'look' && this.meta?.cls) return this.dress(cid);
       if (m?.t === 'close') return this.game?.clients.get(cid)?.host ? this.shut() : null;
       try { this.game?.onMsg(cid, m); } catch (err) { console.error('msg', err.stack); }
       if (m?.t === 'settings' && this.game?.clients.get(cid)?.host) { this.meta.settings = this.game.settings; this.ctx.storage.put('meta', this.meta); }
@@ -105,6 +106,8 @@ export class Room extends DurableObject {
   async enter(cid, m) {
     let s = null; try { s = await studentBy(this.env, this.meta.cls.id, m.skey); } catch (e) { console.error('enter', e.message); return this.socks.get(cid)?.close(1013, 'db'); }
     if (!s) return this.out(this.socks.get(cid), JSON.stringify({ t: 'stranger' }));
-    this.game?.onMsg(cid, { t: 'join', play: true, sid: s.id, token: 's' + s.id, no: s.no, name: s.nick, kind: s.kind, hue: s.hue });
+    this.game?.onMsg(cid, { t: 'join', play: true, sid: s.id, token: 's' + s.id, no: s.no, name: s.nick, kind: s.kind, hue: s.hue, wear: s.wear });
   }
+  // 우리 반 학생이 꾸민 것을 바꿨다: 저장된 것을 읽어 입힌다. 잇달아 바꾸면 모아서 한 번만 읽는다
+  dress(cid) { clearTimeout(this.wt?.[cid]); (this.wt ??= {})[cid] = setTimeout(async () => { delete this.wt[cid]; const p = this.game?.players.get(this.game.clients.get(cid)?.pid); if (!p?.sid) return; try { const s = await lookNow(this.env, p.sid); if (s) this.game?.dress(p, s); } catch (e) { console.error('dress', e.message); } }, 400); }
 }

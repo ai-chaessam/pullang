@@ -2,6 +2,7 @@
 import { T, U, inst, mat, Billboards, canvas, clamp, lerp, damp } from './kit.js';
 import { F } from '../core/physics.js';
 import { SEA_Y } from '../core/layout.js';
+import { Wear } from './wear.js';
 
 export const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
 // 겉면: [불투명도, 무늬]  무늬 0 맑은 젤리, 1 반짝이, 2 소용돌이, 3 가루 묻은 떡, 4 속이 안 비침
@@ -70,7 +71,7 @@ export class Malangs {
     this.ring = new T.Mesh(new T.RingGeometry(1, 1.2, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .95, depthWrite: false })); this.ring.visible = false; scene.add(this.ring);
     this.lab = canvas(1024, 1024); this.lg = this.lab.getContext('2d'); this.labels = new Billboards(this.lab, 4, 16, MAX); scene.add(this.labels.mesh); this.cells = Array.from({ length: 64 }, (_, i) => i);
     const ec = canvas(768, 384); this.eg = ec.getContext('2d'); this.bub = new Billboards(ec, 3, 3, 24, 12); scene.add(this.bub.mesh); this.redraw();
-    this.M = new T.Matrix4(); this.R = new T.Matrix4(); this.c = new T.Color();
+    this.wear = new Wear(scene); this.M = new T.Matrix4(); this.R = new T.Matrix4(); this.c = new T.Color();
   }
   // 꿀꺽 말랑이의 크게 벌린 입: 몸 앞면의 굴곡에 맞춰 붙인다
   mouth(g) {
@@ -84,7 +85,7 @@ export class Malangs {
   label(a) { const g = this.lg, x = a.cell % 4 * 256, y = (a.cell / 4 | 0) * 64; g.clearRect(x, y, 256, 64); g.font = '700 32px Pretendard, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = a.team === undefined ? 'rgba(12,54,62,.9)' : ['#b3211a', '#1450b8'][a.team]; g.strokeText(a.name, x + 128, y + 33, 236); g.fillStyle = a.me ? '#ffe14d' : '#fff'; g.fillText(a.name, x + 128, y + 33, 236); this.labels.tex.needsUpdate = true; }
   add(p, me) {
     let a = this.map.get(p.id); if (!a) { a = { id: p.id, x: p.x, y: p.y, z: p.z, r: p.r, f: p.f | 0, buf: [], walk: 0, sp: 0, sq: 0, vsq: 0, wx: 0, wz: 0, vwx: 0, vwz: 0, pvx: 0, pvz: 0, lean: 0, big: 1, emoteT: 0, froz: 0, gh: 0, cell: this.cells.pop() ?? 63, seed: Math.random() * 10 }; this.map.set(p.id, a); }
-    Object.assign(a, { team: p.team, name: p.name, kind: p.kind, hue: p.hue, bot: p.bot, me: !!me, score: p.score || 0, ghost: !!p.ghost, col: new T.Color(COLORS[p.hue]) }); this.label(a); return a;
+    Object.assign(a, { team: p.team, name: p.name, kind: p.kind, hue: p.hue, bot: p.bot, me: !!me, score: p.score || 0, ghost: !!p.ghost, wear: p.wear || null, col: new T.Color(COLORS[p.hue]) }); this.label(a); return a;
   }
   remove(id) { const a = this.map.get(id); if (a) { this.cells.push(a.cell); this.map.delete(id); } }
   clear() { for (const id of [...this.map.keys()]) this.remove(id); }
@@ -98,7 +99,7 @@ export class Malangs {
   }
   bump(id, k = 6) { const a = this.map.get(id); if (a) a.vsq -= k; }
 
-  update(dt, now, { leader, party, names = true, near = null, solo = false, floor = null, flow = null, hide = null, eye = null, far = 7.5, bare = null }) {       // bare: 0 그대로, 1 몸은 다른 데서 그린다(이름과 그림자만), 2 아예 안 그린다
+  update(dt, now, { leader, party, names = true, near = null, solo = false, floor = null, flow = null, hide = null, eye = null, far = 7.5, bare = null, strip = null }) {       // bare: 0 그대로, 1 몸은 다른 데서 그린다(이름과 그림자만), 2 아예 안 그린다.  strip: 이 맵에서 잠깐 벗는 자리(view/wear.js)
     const t = U.time.value, { M, R, c } = this; dt = Math.max(dt, .001); let i = 0, ic = 0, sh = 0, cr = 0; const L = this.L;
     this.labels.begin(); this.bub.begin(); this.ring.visible = false;
     let all = this.map.values(); if (this.L.maw) { all = [...all]; if (all.some(a => a.inn)) all.sort((a, b) => (b.inn ? 1 : 0) - (a.inn ? 1 : 0)); }      // 배 속에 든 말랑이를 먼저 그려야 비쳐 보인다
@@ -124,16 +125,17 @@ export class Malangs {
       if (!skin) { if ((GEL[k] || a.clear > .05) && a.gh < .5) L.shell.put(M, c, jx, jz); (k === 'cheese' ? L.cheese : L.body).put(M, c, jx, jz, al, mode); if (a.clear < .5) this.in[k]?.put(M, c, jx, jz); if (a.gape > .05 && L.maw) { const g = .55 + .5 * Math.sin(Math.min(1, a.gape * 1.25) * Math.PI * .5); L.maw.put(R.multiplyMatrices(M, mat(0, MAW, 0, g, g, 1)), c, jx, jz); } this.out[k].put(M, c, jx, jz);
       const see = GEL[k] ? 9 : 0; for (const s of [-1, 1]) { if (seat) { const up = air || dance ? 2.3 + Math.sin(t * 20 + s) * .3 : 1.0; L.arm.put(R.multiplyMatrices(M, mat(s * .76 + jx * .2, .60, .20 + jz * .2, 1, 1, 1, air || dance ? 0 : -1.25, 0, s * up)), c); continue; } const ph = a.walk + (s > 0 ? Math.PI : 0); const fz = lerp(.45, .2, Math.max(w, air ? 1 : 0)) + Math.cos(ph) * .3 * w; L.foot.put(R.multiplyMatrices(M, mat(s * .3, .1 + (air ? -.07 : Math.max(0, Math.sin(ph)) * .17 * w), fz, 1, 1, 1, air ? .5 : 0)), c, 0, 0, fz, s * see);
         const up = a.carry ? 2.55 + Math.sin(t * 9 + s) * .06 : air || dance || swim ? 2.35 + Math.sin(t * 20 + s) * .3 : dash ? 2.8 : .42 + Math.sin(t * 2 + a.seed) * .07; L.arm.put(R.multiplyMatrices(M, mat(s * .81 + jx * .2, .53, .04 + jz * .2, 1, 1, 1, a.toss > 0 && s > 0 ? -2.4 + (1 - a.toss / .26) * 3 : Math.sin(ph) * .8 * w * (air ? 0 : 1), 0, a.toss > 0 && s > 0 ? .5 : s * up)), c); } }
+      const off = a.wear && strip ? strip(a) : 0, hatUp = a.wear && !skin ? this.wear.put(a, M, c, jx, jz, dt, off, !!(air || dash || swim)) * B : 0; if (a.wear?.[3] && !skin && !(off & 8) && !tele && !a.inn) this.wear.trail(a, seat ? M.elements[12] : a.x, seat ? M.elements[13] : y, seat ? M.elements[14] : a.z, vx * dt, vz * dt, dt, a.mill || 0);
       if (a.froz > .03) this.ice.setMatrixAt(ic++, mat(a.x, y + .55 * B, a.z, 1.08 * B * a.froz, .95 * B * a.froz, 1.08 * B * a.froz, a.seed, a.seed));
-      if (a.id === leader) this.crown.setMatrixAt(cr++, R.multiplyMatrices(M, mat(jx, (a.team === undefined ? 1.48 : 1.78) + Math.sin(t * 3) * .05, jz, 1 / Math.sqrt(Math.max(1, B)), undefined, undefined, 0, t * 2)));
+      if (a.id === leader) this.crown.setMatrixAt(cr++, R.multiplyMatrices(M, mat(jx, (a.team === undefined ? 1.48 : 1.78) + hatUp / B + Math.sin(t * 3) * .05, jz, 1 / Math.sqrt(Math.max(1, B)), undefined, undefined, 0, t * 2)));
       const over = !seat && !swim && y > fy - .4; if (over) { const k = B * .86 * clamp(1 - (y - fy) * .09, .3, 1); this.shade.setMatrixAt(sh++, mat(a.x, fy + .035, a.z, k, 1, k, ft)); }
       if (a.me && over && !party) { this.ring.visible = true; this.ring.position.set(a.x, fy + .06, a.z); this.ring.rotation.x = ft; const s = B * (1 + Math.sin(t * 5) * .05); this.ring.scale.set(s, 1, s); }
-      const hx = seat ? M.elements[12] : a.x, hz = seat ? M.elements[14] : a.z, cd = seat && eye ? clamp(Math.hypot(hx - eye.x, hz - eye.z) / 13, .3, 1) : 1, head = (seat ? M.elements[13] : y) + 1.36 * B * sy + (a.team === undefined ? 0 : .3) + (a.id === leader ? .45 : 0) + (a.up || 0); const close = !near || a.me ? 1 : solo ? 0 : clamp(((seat ? 30 : far) - Math.hypot(a.x - near.x, a.z - near.z, (a.y - near.y) * 2)) / 1.5); if (names && close > .02 && (a.me || !hide?.(a))) this.labels.add(hx + a.wx * .4, head, hz, (a.me ? 2.6 : 2) * cd, (a.me ? .65 : .5) * cd, a.cell, (a.me ? 1 : .8) * close);
+      const hx = seat ? M.elements[12] : a.x, hz = seat ? M.elements[14] : a.z, cd = seat && eye ? clamp(Math.hypot(hx - eye.x, hz - eye.z) / 13, .3, 1) : 1, head = (seat ? M.elements[13] : y) + 1.36 * B * sy + (a.team === undefined ? 0 : .3) + (a.id === leader ? .45 : 0) + hatUp + (a.up || 0); const close = !near || a.me ? 1 : solo ? 0 : clamp(((seat ? 30 : far) - Math.hypot(a.x - near.x, a.z - near.z, (a.y - near.y) * 2)) / 1.5); if (names && close > .02 && (a.me || !hide?.(a))) this.labels.add(hx + a.wx * .4, head, hz, (a.me ? 2.6 : 2) * cd, (a.me ? .65 : .5) * cd, a.cell, (a.me ? 1 : .8) * close);
       a.emoteT -= dt; if (a.emoteT > 0) { const q = clamp((1.9 - a.emoteT) * 6); this.bub.add(hx, head + (names ? .6 : .1), hz, 2.3 * cd, 1.15 * cd, a.emote, clamp(a.emoteT * 4), q < 1 ? q * 1.15 : 1); }
       i++;
     }
     for (const o of [L, this.in, this.out]) for (const k in o) o[k]?.end();
     for (const [m, n] of [[this.ice, ic], [this.shade, sh], [this.crown, cr]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
-    this.labels.end(); this.bub.end();
+    this.wear.end(dt); this.labels.end(); this.bub.end();
   }
 }

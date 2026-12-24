@@ -27,15 +27,14 @@ function fresh(ctx, code, c, no) {
 // 들어온 학생: 선생님이 연 방이나 숲속 마을로 간다
 function home(ctx, code, c, m) {
   $('#banMsg').textContent = ''; const go = $('#banGo'); go.hidden = false; if (m.cls !== c.name) { m.cls = c.name; keep(code, m); }
-  box.innerHTML = `<div class="hello"><img src="img/c-${esc(m.kind)}.webp" alt="" width="276" height="200"><div><h1>${m.no}번 ${esc(m.nick)}</h1><p>${esc(c.name)}, ${c.room ? '퀴즈 방이 열려 있어요!' : c.woods ? '숲속 마을이 열려 있어요!' : '아직 열린 곳이 없어요. 선생님이 열면 아래 버튼을 눌러요.'}</p></div></div>${c.woods ? `<button type="button" class="toWoods" id="toW"><img src="img/woods.webp" alt="" width="1280" height="720"><span>숲속 마을로 들어가기</span></button>` : ''}<p class="foot"><button type="button" class="txt" id="chg">말랑이 바꾸기</button><button type="button" class="txt" id="mq">내 QR 보기</button><button type="button" class="txt" id="not">나는 ${m.no}번이 아니에요</button></p><div id="mqb" class="bigqr" hidden></div>`;
+  box.innerHTML = `<div class="hello"><img src="img/c-${esc(m.kind)}.webp" alt="" width="276" height="200"><div><h1>${m.no}번 ${esc(m.nick)}</h1><p>${esc(c.name)}, ${c.room ? '퀴즈 방이 열려 있어요!' : c.woods ? '숲속 마을이 열려 있어요!' : '아직 열린 곳이 없어요. 선생님이 열면 아래 버튼을 눌러요.'}</p></div></div><button type="button" class="btn y s dressB" id="chg"><i class="wpic" style="background-position:20% 33.333%"></i>말랑이 꾸미기</button>${c.woods ? `<button type="button" class="toWoods" id="toW"><img src="img/woods.webp" alt="" width="1280" height="720"><span>숲속 마을로 들어가기</span></button>` : ''}<p class="foot"><button type="button" class="txt" id="mq">내 QR 보기</button><button type="button" class="txt" id="not">나는 ${m.no}번이 아니에요</button></p><div id="mqb" class="bigqr" hidden></div>`;
   go.textContent = c.room ? '퀴즈 방으로 들어가기' : '열렸는지 다시 보기'; go.hidden = !c.room && c.woods;
-  $('#chg').onclick = () => { ctx.look.kind = m.kind; ctx.look.hue = m.hue; ctx.looks(); $('#looks').hidden = !$('#looks').hidden; if (!$('#looks').hidden) { go.hidden = false; go.textContent = '이 말랑이로 바꾸기'; } else home(ctx, code, c, m); };
+  $('#chg').onclick = () => hold($('#chg'), () => ctx.closet(m.key)).catch(fail);
   $('#mq').onclick = () => { const b = $('#mqb'); b.hidden = !b.hidden; b.innerHTML = qrSvg(HOME + '#me-' + m.key, '내 QR 코드') + '<div><p>다른 기기에서 이 QR을 찍으면 나로 들어가요. 화면을 찍어 두고, 친구에게는 보여 주지 말아요.</p></div>'; };
   $('#not').onclick = () => { keep(code); show(ctx, code); };
   const fail = e => { if (e.message === 'none') { keep(code); show(ctx, code); } say(e); };
   if (c.woods) $('#toW').onclick = () => hold($('#toW'), async () => { const s = $('#toW span'), t = s.textContent; s.textContent = '숲을 불러오고 있어요'; try { await ctx.woods(code, m.key); } finally { s.textContent = t; } }).catch(fail);
   go.onclick = () => hold(go, async () => {
-    if (!$('#looks').hidden) { if (ctx.look.kind !== m.kind || ctx.look.hue !== m.hue) { await api('me', 'POST', { key: m.key, kind: ctx.look.kind, hue: ctx.look.hue }); m.kind = ctx.look.kind; m.hue = ctx.look.hue; keep(code, m); toast('말랑이를 바꿨어요'); } $('#looks').hidden = true; return home(ctx, code, c, m); }
     c = await api('class/' + code); if (c.room) return ctx.enter(c.room, { skey: m.key }); home(ctx, code, c, m); if (!c.woods) $('#banMsg').textContent = '아직 안 열렸어요. 조금 뒤에 다시 눌러 주세요';
   }).catch(fail);
 }
