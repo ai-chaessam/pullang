@@ -23,7 +23,7 @@ export function home({ go, play, st, half }) {
   const art = $$('#p-home .acc article'); art.forEach(a => a.onpointerenter = a.onclick = () => art.forEach(b => b.classList.toggle('on', a === b)));
 
   // 혼자 해 보기: 학년과 맵만 고르면 컴퓨터 친구들과 바로 논다
-  const d = $('#soloD'), names = Object.fromEntries(art.map(a => [a.querySelector('[data-solo]').dataset.solo, a.querySelector('h3').textContent])); let grade = partOf(st.sem).grade, map = 'kart';
+  const d = $('#soloD'), names = Object.fromEntries(art.map(a => [a.querySelector('[data-solo]').dataset.solo, a.querySelector('h3').textContent])); let grade = st.grade || partOf(st.sem).grade, map = 'kart';
   const draw = () => { $('#soloG').innerHTML = [1, 2, 3, 4, 5, 6].map(g => `<button type="button" data-g="${g}" aria-pressed="${g === grade}">${g}학년</button>`).join(''); $('#soloM').innerHTML = POSTERS.map(k => `<button type="button" data-m="${k}" aria-pressed="${k === map}"><img src="img/p-${k}.webp" alt="">${names[k]}</button>`).join(''); };
   const open = m => { if (m) map = m; draw(); d.showModal(); };
   $('#soloG').onclick = e => { const g = +e.target.dataset.g; if (g) { grade = g; draw(); $(`#soloG [data-g="${g}"]`).focus(); } };

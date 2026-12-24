@@ -14,7 +14,7 @@ const MAPS = [
   { id: 'tail', name: '꼬리 뺏기', say: '잡힐랑 말랑', tip: '밤의 젤리 놀이터에서 친구 꼬리를 쏙 뽑아요. 뽑은 꼬리는 내 뒤에 줄줄이 붙어요. 문제를 맞히면 꼬리를 하나 더 받고 빨라져요.', img: ['img/tail.webp', 1664, 936, '밤의 젤리 놀이터에서 말랑이들이 빛나는 꼬리를 줄줄이 달고 쫓고 쫓기는 모습'] },
   { id: 'kart', name: '말랑 카트', say: '따라잡힐랑 말랑', tip: '노을 지는 화산섬을 카트로 달려요. 문제를 맞히면 부스터를 세 칸 받아요. 드리프트로 돌고, 아이템으로 순위를 뒤집어요.', img: ['img/kart.webp', 1664, 936, '말랑이들이 카트를 타고 노을 지는 화산섬의 해변 도로를 달리는 모습'] },
 ];
-const st = { sem: '5-2', units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, listen: 'tv', map: 'floor', ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; st.units = st.units.filter(u => UNIT_BY_ID[u]);
+const st = { sem: '5-k', grade: 0, units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, listen: 'tv', map: 'floor', ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; st.units = st.units.filter(u => UNIT_BY_ID[u]);
 const look = { kind: 'star', hue: 4, name: '', ...store.get('malang.look', {}) }; const save = () => { const { ...s } = st; store.set('malang.pick', s); store.set('malang.look', look); };
 const room = () => import('./room.js'), our = () => import('./our.js'), ban = () => import('./ban.js');
 let R = null, retry = null;            // R: 불러온 3D 방, retry: 틀린 유형만 다시 풀기
@@ -38,15 +38,18 @@ async function busy(b, f) { const t = b.textContent; b.disabled = true; b.textCo
 // 1~2학년 단원이나 영어 글 읽기를 처음 고르면 읽을 시간을 넉넉히 준다
 const slow = () => { const low = st.units.some(u => u[0] < 3 || /^(5-e-8|6-e-[578])$/.test(u)); if (low && !st.low && st.time < 30) { st.time = 30; times(); } st.low = low; };
 const G6 = [1, 2, 3, 4, 5, 6], semBtns = (l, on, name) => l.map(s => `<button data-sem="${s}" aria-pressed="${on(s)}">${name(s)}</button>`).join('');
-// 사회, 과학, 영어는 3학년부터 있다. 국어와 영어는 학기로 나누지 않는다. 창체는 두 학년씩 묶는다
-const first = sub => 'sce'.includes(sub || '-') ? 3 : 1, semOf = (g, sub, n) => sub === 'a' ? `${g - (g + 1) % 2}-a${n}` : `${Math.max(g, first(sub))}-${sub}${'ke'.includes(sub || '-') ? '' : n}`; let half = new Date().getMonth() > 1 && new Date().getMonth() < 7 ? 1 : 2;
+// 학년을 먼저 고르고 과목을 고른다. 사회, 과학, 영어는 3학년부터 있다. 국어와 영어는 학기로 나누지 않는다. 창체는 두 학년씩 묶는다
+const TABS = [['k', 'star'], ['', 'glitter'], ['s', 'pudding'], ['c', 'fish'], ['e', 'flower'], ['a', 'slime']];
+const first = sub => 'sce'.includes(sub || '-') ? 3 : 1, semOf = (g, sub, n) => { if (g < first(sub)) sub = 'k'; return sub === 'a' ? `${g - (g + 1) % 2}-a${n}` : `${g}-${sub}${'ke'.includes(sub || '-') ? '' : n}`; }; let half = new Date().getMonth() > 1 && new Date().getMonth() < 7 ? 1 : 2;
 function units() {
-  const { grade, sub, sem } = partOf(st.sem), on = s => s === st.sem, cha = sub === 'a'; if (!cha) half = sem || half; $('#sems').hidden = !sem; $('#sems').ariaLabel = cha ? '종류' : '학기'; $('#all').textContent = sem && !cha ? '이 학기 모두 고르기' : `${semName(st.sem)} 모두 고르기`;
-  $('#subs').innerHTML = semBtns(['', 'k', 's', 'c', 'e', 'a'].map(x => semOf(grade, x, x === 'a' ? cha ? sem : 1 : half)), on, s => SUBS[partOf(s).sub]); $('#grades').innerHTML = semBtns((cha ? [1, 3, 5] : G6.filter(g => g >= first(sub))).map(g => semOf(g, sub, cha ? sem : half)), on, s => cha ? `${s[0]}~${+s[0] + 1}학년` : s[0] + '학년'); $('#sems').innerHTML = semBtns([1, 2].map(n => semOf(grade, sub, n)), on, s => cha ? KIND[s.at(-1) - 1] : s.at(-1) + '학기');
+  const { grade, sub, sem } = partOf(st.sem), cha = sub === 'a', on = s => s === st.sem; if (!(cha ? [grade, grade + 1] : [grade]).includes(st.grade)) st.grade = grade; const g = st.grade; if (!cha) half = sem || half; $('#sems').hidden = !sem; $('#sems').ariaLabel = cha ? '종류' : '학기'; $('#all').textContent = sem && !cha ? '이 학기 모두 고르기' : `${semName(st.sem)} 모두 고르기`;
+  $('#grades').innerHTML = G6.map(n => `<button data-g="${n}" data-sem="${semOf(n, sub, cha ? sem : half)}" aria-pressed="${n === g}">${n}<span>학년</span></button>`).join('');
+  $('#subs').innerHTML = TABS.map(([x, pic]) => `<button ${g < first(x) ? 'disabled' : `data-sem="${semOf(g, x, x === 'a' ? cha ? sem : 1 : half)}"`} aria-pressed="${x === sub}"><img src="img/c-${pic}.webp" alt="" width="276" height="200">${SUBS[x]}${g < first(x) ? '<small>3학년<br>부터</small>' : ''}</button>`).join('');
+  $('#sems').innerHTML = semBtns([1, 2].map(n => semOf(g, sub, n)), on, s => cha ? KIND[s.at(-1) - 1] : s.at(-1) + '학기');
   $('#units').innerHTML = UNITS.filter(u => u.id.startsWith(st.sem + '-')).map(u => { const on = st.units.includes(u.id); return `<article class="${on ? 'on' : ''}"><h3>${u.no}. ${u.name}</h3><p class="ex">${math(build(u, 0, Math.random).q)}</p><div><button class="btn s ${on ? 'y' : ''}" data-u="${u.id}" aria-pressed="${on}">${on ? '골랐어요' : '고르기'}</button><button class="txt" data-see="${u.id}">문제 보기</button></div></article>`; }).join(''); bar();
 }
 function bar() { const n = retry ? 1 : st.units.length, t = retry ? `${retry.title.replace(/ 다시 풀기$/, '')}에서 틀린 유형 ${retry.types.length}개` : n ? pickName(st.units) : '퀴즈를 하나 이상 골라 주세요'; $('#picked').textContent = t; $('#toMaps').disabled = !n; $('#mPicked').textContent = t; $$('.forEar').forEach(e => e.hidden = !(retry ? retry.types.map(x => x[0]) : st.units).some(u => u[2] === 'e')); $('#open').disabled = $('#try').disabled = !n; }
-$('#subs').onclick = $('#grades').onclick = $('#sems').onclick = e => { const s = e.target.dataset.sem, box = e.currentTarget; if (s) { st.sem = s; save(); units(); box.querySelector('[aria-pressed=true]').focus(); } };
+$('#subs').onclick = $('#grades').onclick = $('#sems').onclick = e => { const b = e.target.closest('button'), s = b?.dataset.sem, box = e.currentTarget; if (s) { st.sem = s; st.grade = +b.dataset.g || st.grade; save(); units(); box.querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } };
 $('#units').onclick = e => { if (e.target.dataset.u) retry = null; const u = e.target.dataset.u, v = e.target.dataset.see; if (u) { st.units = st.units.includes(u) ? st.units.filter(x => x !== u) : [...st.units, u]; slow(); save(); units(); $(`[data-u="${u}"]`)?.focus(); } if (v) see(v); };
 $('#all').onclick = () => { retry = null; const l = UNITS.filter(u => u.id.startsWith(st.sem + '-')).map(u => u.id), full = l.every(u => st.units.includes(u)); st.units = full ? st.units.filter(u => !l.includes(u)) : [...new Set([...st.units, ...l])]; slow(); save(); units(); };
 // 손으로 쓴 문제는 모두, 숫자가 바뀌는 문제는 유형마다 하나씩 보여 준다
