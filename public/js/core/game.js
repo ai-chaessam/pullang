@@ -78,7 +78,18 @@ export class GameRoom {
     const [x, z] = this.spawnPoint();
     const last = this.rd.map === 'last', late = last && this.rd.phase === 'run';      // 버티는 도중에 들어오면 다음 문제부터
     const p = { id: this.nextId++, x, y: late ? SEA_Y : last ? Cake.TOP : 0, z, r: 0, f: late ? F.SWIM : 0, out: late ? 1 : 0, score: 0, combo: 0, best: 0, correct: 0, ghost: false, streak: 0, side: -1, sideAt: 0, ans: -1, ms: 0, log: [], ammo: 0, tails: [], chain: [], safe: 0, dmg: 0, saves: 0, held: 0, dirty: true, bot: false, wheels: this.rd.map === 'kart', s0: x, ...o }; if (this.rd.map === 'tail' && this.rd.phase === 'run') p.tails = [p.hue];
-    this.players.set(p.id, p); if (this.rd.map === 'snow' && this.playing) { Battle.seat(this, p); if (this.rd.phase === 'run') [p.x, p.z] = Snow.homeSpot(this.rd, p.team); } if (this.rd.map === 'hide' && this.playing) Spook.late(this, p); if (this.rd.map === 'gulp' && this.playing) Feast.late(this, p); if (this.rd.map === 'cook' && this.playing) Diner.late(this, p); return p;
+    this.players.set(p.id, p); this.enroll(p); return p;
+  }
+  // 하던 도중에 온 친구를 이번 문제에 끼워 준다
+  enroll(p) { if (this.rd.map === 'snow' && this.playing) { Battle.seat(this, p); if (this.rd.phase === 'run') [p.x, p.z] = Snow.homeSpot(this.rd, p.team); } if (this.rd.map === 'hide' && this.playing) Spook.late(this, p); if (this.rd.map === 'gulp' && this.playing) Feast.late(this, p); if (this.rd.map === 'cook' && this.playing) Diner.late(this, p); }
+  // 튕겼다가 돌아온 친구: 없는 동안 문제나 놀이가 새로 시작했으면 처음 온 친구처럼 끼워 주고, 아니면 하던 그대로 둔다
+  comeBack(p, left) {
+    if (!this.playing) return; const rd = this.rd, arena = isArena(rd.map), since = arena && (rd.phase === 'run' || rd.phase === 'rest') ? rd.runAt : rd.at, spot = () => { [p.x, p.z] = this.spawnPoint(); p.y = 0; p.f = 0; };
+    if (left < since) {
+      if (rd.map === 'last') { const late = rd.phase === 'run'; spot(); p.y = late ? SEA_Y : Cake.TOP; p.f = late ? F.SWIM : 0; p.out = late ? 1 : 0; } else if (rd.map === 'tail') { spot(); p.chain = []; p.tails = rd.phase === 'run' ? [p.hue] : []; } else if (rd.map === 'octo') { spot(); Object.assign(p, { dmg: 0, saves: 0, held: 0 }); } else if (rd.map === 'kart') { p.gone = left; spot(); p.gone = 0; p.s0 = p.x; p.item = null; } else if (!arena || rd.map === 'hide' || rd.map === 'gulp') spot();
+      this.enroll(p);
+    } else if (rd.map === 'cook') Diner.back(this, p);
+    p.dirty = true; this.sendRd();
   }
   pub(p) { return { id: p.id, name: p.name, kind: p.kind, hue: p.hue, x: p.x, y: p.y, z: p.z, r: p.r, f: p.f, score: p.score, combo: p.combo, ghost: p.ghost, bot: p.bot, ...(p.team !== undefined && this.rd.map === 'snow' && { team: p.team }) }; }
 
@@ -87,11 +98,11 @@ export class GameRoom {
     c.host = !!m.host;
     if (m.play) {
       let p = m.token && [...this.players.values()].find(p => p.token === m.token);
-      if (p) { if (p.cid !== cid && this.clients.has(p.cid)) { this.clients.get(p.cid).pid = null; this.send(p.cid, { t: 'moved' }); } p.cid = cid; p.gone = 0; p.f &= ~F.AWAY; }
+      if (p) { if (p.cid !== cid && this.clients.has(p.cid)) { this.clients.get(p.cid).pid = null; this.send(p.cid, { t: 'moved' }); } const left = p.gone; p.cid = cid; p.gone = 0; p.f &= ~F.AWAY; if (left) this.comeBack(p, left); }
       else {
         if (this.humans >= MAX_PLAYERS) return this.send(cid, { t: 'full' });
         const kind = KINDS.includes(m.kind) ? m.kind : KINDS[0];
-        p = this.makePlayer({ cid, token: String(m.token || ''), kind, hue: Math.abs(m.hue | 0) % HUES, name: cleanName(m.name, kind), sid: m.sid ?? null, no: m.no ?? 0 });
+        p = this.makePlayer({ cid, ...(this.playing && m.token && ((o) => o && { home: o.home, team: o.team })(this.past.get(m.token))), token: String(m.token || ''), kind, hue: Math.abs(m.hue | 0) % HUES, name: cleanName(m.name, kind), sid: m.sid ?? null, no: m.no ?? 0 });
         const old = p.token && this.past.get(p.token); if (old && this.playing) for (const k of ['score', 'combo', 'best', 'correct', 'ghost', 'streak', 'log']) p[k] = old[k]; this.past.delete(p.token);
         this.send(null, { t: 'join', p: this.pub(p) });
       }

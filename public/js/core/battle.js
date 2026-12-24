@@ -3,7 +3,7 @@
 import * as S from './snow.js';
 const here = g => [...g.players.values()].filter(p => !p.gone), sum = (l, t) => l.reduce((n, p) => n + (p.team === t ? 1 : 0), 0);
 
-export function seat(g, p) { const l = here(g).filter(q => q !== p && q.team !== undefined), a = sum(l, 0), b = sum(l, 1); p.team = a === b ? (Math.random() < .5 ? 0 : 1) : a < b ? 0 : 1; Object.assign(p, { snow: 0, safe: 0, hits: 0, saves: 0, ammo: 4 }); if (p.bot && p.body) p.body.team = p.team; }
+export function seat(g, p) { const l = here(g).filter(q => q !== p && q.team !== undefined), a = sum(l, 0), b = sum(l, 1); p.team ??= a === b ? (Math.random() < .5 ? 0 : 1) : a < b ? 0 : 1; Object.assign(p, { snow: 0, safe: 0, hits: 0, saves: 0, ammo: 4 }); if (p.bot && p.body) p.body.team = p.team; }
 // 첫 문제에서 편을 고루 나누고, 다음부터는 한쪽이 많아졌을 때만 옮긴다
 export function sides(g) {
   const l = here(g); if (!g.qi) for (const p of l) p.team = undefined;

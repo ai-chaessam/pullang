@@ -3,6 +3,7 @@ import { UNITS, UNIT_BY_ID, SUBS, partOf, build } from './core/bank.js';
 import { KINDS, KIND_NAMES, BEST_HUE as BEST, isArena } from './core/game.js';
 import { $, $$, store, math, esc, api, toast } from './util.js';
 import { visit } from './first.js';
+import * as Again from './again.js';
 import { home } from './home.js';
 import { pickName, semName, KIND } from './core/report.js';
 const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
@@ -36,7 +37,7 @@ function route() {
   if (o) our().then(x => x.show(ctx, o[1] || ''));
 }
 const enter = () => { document.body.dataset.page = 'room'; scrollTo(0, 0); }, back = () => { document.body.dataset.page = ''; route(); };
-const ctx = { look, go, looks: () => looks(), chosen(id) { st.cls = id; save(); }, retry(types, title) { retry = { types, title }; st.count = types.length > 5 ? 10 : 5; save(); counts(); }, enter: async (code, who) => { R = await room(); enter(); await R.student(code, who, back); },
+const ctx = { look, go, looks: () => looks(), chosen(id) { st.cls = id; save(); }, retry(types, title) { retry = { types, title }; st.count = types.length > 5 ? 10 : 5; save(); counts(); }, enter: async (code, who, again) => { R = await room(); enter(); await R.student(code, who, back, again); },
   woods: async (code, key) => { R = await room(); enter(); await R.woods(code, key, back, c => ctx.enter(c, { skey: key })); }, watch: async cls => { R = await room(); enter(); await R.woodsTv(cls, back); } };
 async function busy(b, f) { const t = b.textContent; b.disabled = true; b.textContent = '말랑이를 부르고 있어요'; try { await f(); } catch (e) { console.error(e); $('#toast').textContent = '3D 화면을 열지 못했어요. 다른 브라우저로 열어 주세요.'; $('#toast').classList.add('on'); setTimeout(() => $('#toast').classList.remove('on'), 4000); back(); } b.disabled = false; b.textContent = t; }
 
@@ -97,6 +98,9 @@ $('#joinF').onsubmit = e => { e.preventDefault(); const code = $('#codeIn').valu
 
 // ---- 열어 둔 방으로 돌아가기 (새로 고침해도 돌아갈 수 있다)
 $('#liveGo').onclick = () => { R.resume(); }; let kept = null; try { kept = JSON.parse(sessionStorage.getItem('malang.room')); } catch {}
-if (kept?.key) { document.body.classList.add('live'); $('#liveGo').onclick = e => R?.open() ? R.resume() : busy(e.target, async () => { let ok = false; try { ok = (await api('room/' + kept.code)).ok; } catch {} if (!ok) { document.body.classList.remove('live'); sessionStorage.removeItem('malang.room'); return toast('방이 이미 닫혔어요'); } document.body.classList.remove('live'); R = await room(); enter(); await R.host(kept, kept.settings, back); }); }
+if (kept?.key) { document.body.classList.add('live'); $('#liveGo').onclick = e => R?.open() ? R.resume() : busy(e.target, async () => { let ok = false; try { ok = (await api('room/' + kept.code)).ok; } catch {} if (!ok) { document.body.classList.remove('live'); sessionStorage.removeItem('malang.room'); return toast('방이 이미 닫혔어요'); } document.body.classList.remove('live'); R = await room(); enter(); await R.host(kept, kept.settings, back); }); if (Again.hostBack()) setTimeout(() => $('#liveGo').click()); }
+// 튕긴 학생: 탭이 되살아났으면 바로 돌아가고, 새로 열었으면 돌아가는 버튼을 보여 준다
+else { const now = Again.here(), again = r => ctx.enter(r.code, r.who, r), alive = async r => { try { return (await api('room/' + r.code)).ok ? r : (Again.forget(), null); } catch { return null; } }; const bar = r => { const b = $('#liveGo'); $('#livebar p').textContent = '하던 게임이 있어요'; b.textContent = '다시 들어가기'; document.body.classList.add('live'); b.onclick = () => busy(b, async () => { document.body.classList.remove('live'); if (await alive(r)) await again(r); else toast('방이 이미 닫혔어요'); }); };
+  if (now) busy($('#liveGo'), () => again(now)); else Again.waiting().then(r => r && alive(r)).then(r => r && document.body.dataset.page !== 'room' && bar(r)); }
 
 looks(); units(); addEventListener('hashchange', route); route();

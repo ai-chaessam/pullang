@@ -74,7 +74,7 @@ export class Room extends DurableObject {
   }
   async stop() { clearInterval(this.iv); this.iv = null; const g = this.game; this.game = null; g?.leave(); await this.saving; }
   start() {
-    this.game = new GameRoom({ settings: this.meta.settings, report: this.meta.cls ? r => { this.saving = this.save(r); this.ctx.waitUntil(this.saving); } : null, send: (cid, m) => { const s = JSON.stringify(m); if (cid) this.out(this.socks.get(cid), s); else for (const ws of this.socks.values()) this.out(ws, s); } });
+    this.game = new GameRoom({ settings: this.meta.settings, report: this.meta.cls ? r => { this.saving = this.save(r); this.ctx.waitUntil(this.saving); } : null, send: (cid, m) => { const s = JSON.stringify(m); if (cid) { this.out(this.socks.get(cid), s); if (m.t === 'moved') setTimeout(() => { try { this.socks.get(cid)?.close(4003, 'moved'); } catch {} }, 1000); } else for (const ws of this.socks.values()) this.out(ws, s); } });
     this.iv = setInterval(() => { try { this.game.tick(); if (['lobby', 'end'].includes(this.game.rd.phase) && Date.now() - Math.max(this.game.rd.at, this.at || 0) > IDLE) for (const ws of this.socks.values()) ws.close(4006, 'idle'); } catch (e) { console.error('tick', e.stack); } }, 100);
   }
   out(ws, s) { try { ws?.send(s); } catch {} }
@@ -82,7 +82,7 @@ export class Room extends DurableObject {
     const [client, ws] = Object.values(new WebSocketPair()); ws.accept();
     const res = new Response(null, { status: 101, webSocket: client });
     if (!this.live()) { ws.close(4004, 'no room'); return res; }
-    if (this.socks.size > 60) { ws.close(4003, 'full'); return res; }
+    if (this.socks.size > 110) { ws.close(4003, 'full'); return res; }
     if (!this.game) this.start();
     this.at = Date.now(); const cid = 'c' + ++this.n; this.socks.set(cid, ws); this.game.attach(cid);
     let budget = 60, at = Date.now();                     // 한 기기가 보낼 수 있는 양을 제한한다

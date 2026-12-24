@@ -25,14 +25,15 @@ import { layoutOf, windAt } from '../core/layout.js';
 
 const PEACE = { shots: [], kings: [], aim: null };
 export class Stage {
-  static async create(canvas, url = 'models/malang.glb') { return new Stage(canvas, await loadShapes(url)); }
-  constructor(canvas, shapes) {
-    const r = this.r = new T.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
+  // light: 앞서 화면이 멎었던 기기. 처음부터 가볍게 그린다
+  static async create(canvas, url = 'models/malang.glb', light = false) { return new Stage(canvas, await loadShapes(url), light); }
+  constructor(canvas, shapes, light) {
+    const r = this.r = new T.WebGLRenderer({ canvas, antialias: !light, powerPreference: 'high-performance' });
     r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(46, 1, .3, 300); this.world = new Machine(this.scene);
     const pm = new T.PMREMGenerator(r), es = new T.Scene(); es.add(this.world.sky.clone()); const lamp = new T.Mesh(new T.SphereGeometry(16, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(7, 6.8, 6.2) })); lamp.position.set(-40, 70, 40); es.add(lamp); this.scene.environment = pm.fromScene(es, 0, .1, 300).texture; pm.dispose();
     this.pads = new Pads(this.scene); this.track = new Track(this.scene, this.pads.cv, puckGeo()); this.drum = new Drum(this.scene, this.pads.cv); this.cake = new Cake(this.scene); this.yard = new Yard(this.scene); this.kart = new Kart(this.scene); this.woods = new Woods(this.scene); this.snow = new Snow(this.scene); this.octo = new Octo(this.scene); this.hide = new Hide(this.scene); this.gulp = new Gulp(this.scene); this.cook = new Cook(this.scene); this.av = new Malangs(this.scene, shapes); this.fx = new Fx(this.scene, this.world);
-    this.pos = new T.Vector3(0, 16, 30); this.look = new T.Vector3(); this.shake = 0; this.t = 0; this.max = Math.min(devicePixelRatio || 1, 2); this.q = this.max; this.ft = 16; this.qt = 0; this.cut = true;
+    this.pos = new T.Vector3(0, 16, 30); this.look = new T.Vector3(); this.shake = 0; this.t = 0; this.max = Math.min(devicePixelRatio || 1, light ? 1 : 2); if (light) { this.lite = true; r.shadowMap.enabled = false; this.world.sun.castShadow = false; } this.q = this.max; this.ft = 16; this.qt = 0; this.cut = true;
     this.resize(); addEventListener('resize', () => this.resize());
   }
   resize() { const w = innerWidth, h = innerHeight; this.r.setPixelRatio(this.q); this.r.setSize(w, h, false); this.cam.aspect = w / h; this.narrow = w / h < 1; this.cam.fov = this.narrow ? 64 : 46; const [ox, oy] = { me: [0, this.narrow ? .06 : .1], tv: [0, .16], lobby: [this.narrow ? 0 : .16, this.narrow ? -.2 : 0] }[this.play] || [0, 0]; this.cam.setViewOffset(w, h, -ox * w, -oy * h, w, h); }

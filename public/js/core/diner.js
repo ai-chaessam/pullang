@@ -4,14 +4,24 @@ import * as C from './cook.js';
 const here = g => [...g.players.values()].filter(p => !p.gone), on = g => g.rd.map === 'cook' && g.rd.phase === 'run', r2 = v => Math.round(v * 100) / 100;
 const fresh = p => { p.hand = 0; p.did = 0; p.good = false; p.dwell = 0; if (p.bot) Object.assign(p.body, { hand: 0, good: false, oil: false }); if (p.ai) Object.assign(p.ai, { goal: -1, look: 0, say: '' }); };
 const pick = l => l[Math.floor(Math.random() * l.length)], mix = l => l.map(v => [Math.random(), v]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
-export const fill = g => C.fillTo(Math.max(1, here(g).filter(p => !p.bot).length + g.settings.bots)) - g.humans;
-// 문제마다 새로 모둠을 나눈다. 사람과 로봇이 부엌마다 고르게
+// 가게(p.home)는 첫 문제에서 나누고 한 판 내내 그대로 간다. 가게 수(g.shops)는 늘기만 한다. 늦게 온 친구는 사람이 적은 가게로 가고, 모자란 자리만 로봇이 채운다
+export function fill(g) {
+  const hum = here(g).filter(p => !p.bot).length, n = Math.max(1, hum + g.settings.bots); if (!g.qi) for (const p of g.players.values()) p.home = undefined;
+  g.shops = Math.max(g.qi ? g.shops || 0 : 0, C.kitsFor(n)); g.per = Math.max(g.qi ? g.per || 0 : 0, C.perOf(n)); return Math.max(0, Math.min(45, g.shops * g.per) - hum);
+}
+const humAt = (g, k) => here(g).filter(p => !p.bot && p.home === k).length, least = (K, n) => { let k = 0; for (let i = 1; i < K; i++) if (n(i) < n(k)) k = i; return k; };
 export function open(g, rd) {
-  const l = here(g), hum = mix(l.filter(p => !p.bot)), all = [...hum, ...mix(l.filter(p => p.bot))]; rd.K = C.kitsFor(l.length); rd.crew = Array.from({ length: rd.K }, () => []); rd.at0 = {};
-  all.forEach((p, i) => { const k = i % rd.K; fresh(p); seat(g, p, k, rd.crew[k].length); }); g.ck = null;
+  const l = here(g), K = rd.K = g.shops, crew = rd.crew = Array.from({ length: K }, () => []), size = k => crew[k].length, put = (p, k) => { p.home = k; fresh(p); seat(g, p, k, size(k)); }, hum = l.filter(p => !p.bot), bots = l.filter(p => p.bot), has = p => p.home !== undefined && p.home < K; rd.at0 = {}; g.ck = null;
+  for (const p of hum) if (has(p)) put(p, p.home); for (const p of mix(hum.filter(p => !has(p)))) put(p, least(K, size));
+  for (const p of bots) if (has(p) && size(p.home) < g.per) put(p, p.home); for (const p of mix(bots.filter(p => !Object.values(crew).some(c => c.includes(p.id))))) put(p, least(K, size));
 }
 function seat(g, p, k, i) { const rd = g.rd, [x, z] = C.seatSpot(rd, k, i); rd.crew[k].push(p.id); p.kit = k; Object.assign(p, { x, y: 0, z, r: 0, dirty: true }); rd.at0[p.id] = [r2(x), r2(z)]; if (p.bot) Object.assign(p.body, { kit: k, x, y: 0, z, r: 0, vx: 0, vy: 0, vz: 0, ground: true, dashT: 0, swim: false, ev: [] }); }
-export function late(g, p) { const rd = g.rd; if (!rd.crew || (p.bot && !p.body)) return; fresh(p); let k = 0; const n = i => rd.crew[i].filter(id => g.players.get(id) && !g.players.get(id).gone).length; for (let i = 1; i < rd.K; i++) if (n(i) < n(k)) k = i; seat(g, p, k, n(k)); g.sendRd(); }
+// 하던 도중에 들어온 친구. 가게마다 사람이 다 찼으면 이번 문제만 돕고, 다음 문제에 새 가게를 연다
+export function late(g, p) {
+  const rd = g.rd; if (!rd.crew || (p.bot && !p.body)) return; fresh(p); for (const c of rd.crew) if (c.includes(p.id)) c.splice(c.indexOf(p.id), 1); let k = p.home;
+  if (!(k < rd.K)) { k = least(rd.K, i => humAt(g, i)); if (humAt(g, k) < g.per) p.home = k; else k = least(rd.K, i => rd.crew[i].length); } seat(g, p, k, rd.crew[k].length); g.sendRd();
+}
+export const back = (g, p) => { if (g.rd.crew && !g.rd.crew.some(c => c.includes(p.id))) late(g, p); };      // 나갔다 돌아온 친구는 제 가게로
 
 export function go(g, now, rd) {
   const l = here(g); Object.assign(rd, { phase: 'run', runAt: now, runEnd: now + C.RUN, kits: rd.crew.map(() => C.kitchen()), ok: rd.crew.map(() => 0) }); g.ck = new Map(); g.cid = 0; g.due = rd.kits.map(() => [0, 700, 1700].map(t => now + C.OPEN + t)); g.king = rd.kits.map(() => now + 22000 + Math.random() * 5000); if (C.gim(rd) === 'trick') { rd.box = mix([1, 2, 3, 4, 5]); g.trickAt = now + 19000; }
