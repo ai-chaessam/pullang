@@ -9,6 +9,8 @@ export const YEAR = 2026;
 import { KOR_LOW } from './kor-low.js'; import { KOR_MID } from './kor-mid.js'; import { KOR_HIGH } from './kor-high.js';
 import { SOC_MID } from './soc-mid.js'; import { SOC_HIGH } from './soc-high.js'; import { SCI_MID } from './sci-mid.js'; import { SCI_HIGH } from './sci-high.js';
 import { SAFE_LOW } from './safe-low.js'; import { SAFE_MID } from './safe-mid.js'; import { SAFE_HIGH } from './safe-high.js'; import { DAY_LOW } from './day-low.js'; import { DAY_MID } from './day-mid.js'; import { DAY_HIGH } from './day-high.js';
+import { ENG_MID } from './eng-mid.js';
+import { ENG_HIGH } from './eng-high.js';
 import { ri, pk, gcd, lcm, divs, jo, ro, raw, fr, dec, cm, mc, ox, cop, prop, few, dif, sh, setR, R } from './kit.js';
 import { LOW } from './low.js';
 import { MID } from './mid.js';
@@ -180,11 +182,11 @@ const MATH = [...LOW, ...MID,
     () => ask('6수03-07', [['위에서 보면 원, 앞에서 보면 삼각형인 도형은?', '원뿔', ['원기둥', '구', '삼각기둥'], '원뿔은 앞에서 보면 삼각형이에요.'], ['위에서 보면 원, 앞에서 보면 직사각형인 도형은?', '원기둥', ['원뿔', '구', '사각기둥'], '원기둥은 앞에서 보면 직사각형이에요.'], ['뾰족한 꼭짓점이 있고 밑면이 원인 도형은?', '원뿔', ['원기둥', '구', '삼각뿔'], '원뿔은 밑면이 원이고 꼭짓점이 1개예요.'], ['원뿔의 꼭짓점과 밑면 둘레의 한 점을 이은 선분은?', '모선', ['높이', '지름', '대각선'], '모선은 옆면을 따라 비스듬히 그은 선분이에요.'], ['원기둥에서 두 밑면에 수직인 선분의 길이는?', '높이', ['모선', '지름', '원주'], '두 밑면 사이의 거리가 높이예요.'], ['원기둥의 전개도에서 옆면의 모양은?', '직사각형', ['원', '삼각형', '사다리꼴'], '옆면을 펼치면 직사각형이에요.'], ['구의 중심과 겉면의 한 점을 이은 선분은?', '구의 반지름', ['구의 지름', '모선', '높이'], '구의 중심에서 겉면까지가 반지름이에요.'], ['통조림 캔과 닮은 도형은?', '원기둥', ['원뿔', '구', '사각기둥'], '위와 아래가 합동인 원이에요.'], ['고깔모자와 닮은 도형은?', '원뿔', ['원기둥', '구', '사각뿔'], '밑면이 원이고 위가 뾰족해요.'], ['위, 앞, 옆에서 보아도 모두 원인 도형은?', '구', ['원기둥', '원뿔', '원'], '구는 어느 쪽에서 보아도 원이에요.']]),
   ] },
 ];
-// 단원 번호의 가운데 칸이 과목을 알려 준다: 5-2-1 수학, 5-k-1 국어(학기 없음), 5-s2-1 사회, 5-c2-1 과학
+// 단원 번호의 가운데 칸이 과목을 알려 준다: 5-2-1 수학, 5-k-1 국어(학기 없음), 5-s2-1 사회, 5-c2-1 과학, 5-e-1 영어(학기 없음)
 // 창체는 두 학년씩 묶고(1, 3, 5), 학기 자리의 1은 안전교육, 2는 계기교육이다: 3-a1-5 = 3~4학년 안전교육 5번 주제
-export const SUBS = { '': '수학', k: '국어', s: '사회', c: '과학', a: '창체' };
+export const SUBS = { '': '수학', k: '국어', s: '사회', c: '과학', e: '영어', a: '창체' };
 export const partOf = id => { const m = id.split('-')[1], sub = SUBS[m[0]] ? m[0] : ''; return { grade: +id[0], sub, sem: +m.at(-1) || 0 }; };
-export const UNITS = [...MATH, ...KOR_LOW, ...KOR_MID, ...KOR_HIGH, ...SOC_MID, ...SOC_HIGH, ...SCI_MID, ...SCI_HIGH, ...SAFE_LOW, ...SAFE_MID, ...SAFE_HIGH, ...DAY_LOW, ...DAY_MID, ...DAY_HIGH].map(u => { const p = partOf(u.id); return { ...u, ...p, sub: SUBS[p.sub], no: +u.id.split('-')[2] }; });
+export const UNITS = [...MATH, ...KOR_LOW, ...KOR_MID, ...KOR_HIGH, ...SOC_MID, ...SOC_HIGH, ...SCI_MID, ...SCI_HIGH, ...ENG_MID, ...ENG_HIGH, ...SAFE_LOW, ...SAFE_MID, ...SAFE_HIGH, ...DAY_LOW, ...DAY_MID, ...DAY_HIGH].map(u => { const p = partOf(u.id); return { ...u, ...p, sub: SUBS[p.sub], no: +u.id.split('-')[2] }; });
 export const UNIT_BY_ID = Object.fromEntries(UNITS.map(u => [u.id, u]));
 
 // 문제 하나를 보기까지 섞어 완성한다
@@ -192,7 +194,7 @@ export function build(unit, i, rng = Math.random) {
   setR(rng);
   try {
     for (let k = 0; k < 40; k++) {
-      const m = unit.t[i](); const base = { unit: unit.id, i, code: m.code, year: YEAR, q: m.q, why: m.why };
+      const m = unit.t[i](); const base = { unit: unit.id, i, code: m.code, year: YEAR, q: m.q, why: m.why, ...(m.say && { say: m.say }) };
       if (m.ox) return { ...base, c: ['O', 'X'], a: m.a ? 0 : 1 };
       const w = [...new Set(m.w)].filter(x => x !== m.a && !/^-|NaN|undefined|\{-/.test(x)); const need = m.k || 3; if (w.length < need) continue;
       const c = [m.a, ...w.slice(0, need)]; for (let j = need; j > 0; j--) { const t = Math.floor(rng() * (j + 1)); [c[j], c[t]] = [c[t], c[j]]; }
@@ -203,8 +205,10 @@ export function build(unit, i, rng = Math.random) {
 }
 
 // 글자만 있는 문제(가장 큰 수는?)는 보기까지 같아야 같은 문제로 본다. 손으로 쓴 과목은 물음과 답이 같으면 같은 문제다
-const keyOf = q => partOf(q.unit).sub ? q.q + q.c[q.a] : /\d/.test(q.q) ? q.q : q.q + [...q.c].sort().join();
-export function pickQuestions({ units, count, types }, rng = Math.random) {
+const keyOf = q => partOf(q.unit).sub ? q.q + q.c[q.a] + (q.say || '') : /\d/.test(q.q) ? q.q : q.q + [...q.c].sort().join();
+// listen 이 off 면 영어 듣기 유형(f.ear)을 빼고 뽑는다
+export function pickQuestions({ units, count, types, listen }, rng = Math.random) {
+  const can = ([u, i]) => listen !== 'off' || !UNIT_BY_ID[u].t[i].ear; types = types?.filter(can);
   const sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const out = [], seen = new Set();
   if (types?.length) {                                  // 틀린 유형만, 숫자를 바꿔 다시 낸다
@@ -214,7 +218,7 @@ export function pickQuestions({ units, count, types }, rng = Math.random) {
   const us = sh(units.map(u => UNIT_BY_ID[u]).filter(Boolean)); if (!us.length) return [];
   const bags = us.map(u => []);
   for (let n = 0; out.length < count; n++) {           // 고른 단원을 돌아가며, 같은 유형이 몰리지 않게
-    const k = n % us.length; if (!bags[k].length) bags[k] = sh(us[k].t.map((_, i) => i));
+    const k = n % us.length; if (!bags[k].length) bags[k] = sh(us[k].t.map((_, i) => i).filter(i => can([us[k].id, i])));
     const q = build(us[k], bags[k].pop(), rng); if (seen.has(keyOf(q)) && n < count * 6) continue; seen.add(keyOf(q)); out.push(q);
   }
   return out;

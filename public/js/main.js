@@ -1,7 +1,7 @@
 // 홈페이지: 퀴즈 고르기, 맵 고르기, 방 열기, 코드로 들어가기
 import { UNITS, UNIT_BY_ID, SUBS, partOf, build } from './core/bank.js';
 import { KINDS, KIND_NAMES, BEST_HUE as BEST, isArena } from './core/game.js';
-import { $, $$, store, math, api, toast } from './util.js';
+import { $, $$, store, math, esc, api, toast } from './util.js';
 import { visit } from './first.js';
 import { home } from './home.js';
 import { pickName, semName, KIND } from './core/report.js';
@@ -14,7 +14,7 @@ const MAPS = [
   { id: 'tail', name: '꼬리 뺏기', say: '잡힐랑 말랑', tip: '밤의 젤리 놀이터에서 친구 꼬리를 쏙 뽑아요. 뽑은 꼬리는 내 뒤에 줄줄이 붙어요. 문제를 맞히면 꼬리를 하나 더 받고 빨라져요.', img: ['img/tail.webp', 1664, 936, '밤의 젤리 놀이터에서 말랑이들이 빛나는 꼬리를 줄줄이 달고 쫓고 쫓기는 모습'] },
   { id: 'kart', name: '말랑 카트', say: '따라잡힐랑 말랑', tip: '노을 지는 화산섬을 카트로 달려요. 문제를 맞히면 부스터를 세 칸 받아요. 드리프트로 돌고, 아이템으로 순위를 뒤집어요.', img: ['img/kart.webp', 1664, 936, '말랑이들이 카트를 타고 노을 지는 화산섬의 해변 도로를 달리는 모습'] },
 ];
-const st = { sem: '5-2', units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, map: 'floor', ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; st.units = st.units.filter(u => UNIT_BY_ID[u]);
+const st = { sem: '5-2', units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, listen: 'tv', map: 'floor', ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; st.units = st.units.filter(u => UNIT_BY_ID[u]);
 const look = { kind: 'star', hue: 4, name: '', ...store.get('malang.look', {}) }; const save = () => { const { ...s } = st; store.set('malang.pick', s); store.set('malang.look', look); };
 const room = () => import('./room.js'), our = () => import('./our.js'), ban = () => import('./ban.js');
 let R = null, retry = null;            // R: 불러온 3D 방, retry: 틀린 유형만 다시 풀기
@@ -35,26 +35,27 @@ const ctx = { look, go, looks: () => looks(), chosen(id) { st.cls = id; save(); 
 async function busy(b, f) { const t = b.textContent; b.disabled = true; b.textContent = '말랑이를 부르고 있어요'; try { await f(); } catch (e) { console.error(e); $('#toast').textContent = '3D 화면을 열지 못했어요. 다른 브라우저로 열어 주세요.'; $('#toast').classList.add('on'); setTimeout(() => $('#toast').classList.remove('on'), 4000); back(); } b.disabled = false; b.textContent = t; }
 
 // ---- 퀴즈 고르기
-// 1~2학년 단원을 처음 고르면 읽을 시간을 넉넉히 준다
-const slow = () => { const low = st.units.some(u => u[0] < 3); if (low && !st.low && st.time < 30) { st.time = 30; times(); } st.low = low; };
+// 1~2학년 단원이나 영어 글 읽기를 처음 고르면 읽을 시간을 넉넉히 준다
+const slow = () => { const low = st.units.some(u => u[0] < 3 || /^(5-e-8|6-e-[578])$/.test(u)); if (low && !st.low && st.time < 30) { st.time = 30; times(); } st.low = low; };
 const G6 = [1, 2, 3, 4, 5, 6], semBtns = (l, on, name) => l.map(s => `<button data-sem="${s}" aria-pressed="${on(s)}">${name(s)}</button>`).join('');
-// 사회와 과학은 3학년부터 있다. 국어는 학기로 나누지 않는다. 창체는 두 학년씩 묶는다
-const first = sub => 'sc'.includes(sub || '-') ? 3 : 1, semOf = (g, sub, n) => sub === 'a' ? `${g - (g + 1) % 2}-a${n}` : `${Math.max(g, first(sub))}-${sub}${sub === 'k' ? '' : n}`; let half = new Date().getMonth() > 1 && new Date().getMonth() < 7 ? 1 : 2;
+// 사회, 과학, 영어는 3학년부터 있다. 국어와 영어는 학기로 나누지 않는다. 창체는 두 학년씩 묶는다
+const first = sub => 'sce'.includes(sub || '-') ? 3 : 1, semOf = (g, sub, n) => sub === 'a' ? `${g - (g + 1) % 2}-a${n}` : `${Math.max(g, first(sub))}-${sub}${'ke'.includes(sub || '-') ? '' : n}`; let half = new Date().getMonth() > 1 && new Date().getMonth() < 7 ? 1 : 2;
 function units() {
   const { grade, sub, sem } = partOf(st.sem), on = s => s === st.sem, cha = sub === 'a'; if (!cha) half = sem || half; $('#sems').hidden = !sem; $('#sems').ariaLabel = cha ? '종류' : '학기'; $('#all').textContent = sem && !cha ? '이 학기 모두 고르기' : `${semName(st.sem)} 모두 고르기`;
-  $('#subs').innerHTML = semBtns(['', 'k', 's', 'c', 'a'].map(x => semOf(grade, x, x === 'a' ? cha ? sem : 1 : half)), on, s => SUBS[partOf(s).sub]); $('#grades').innerHTML = semBtns((cha ? [1, 3, 5] : G6.filter(g => g >= first(sub))).map(g => semOf(g, sub, cha ? sem : half)), on, s => cha ? `${s[0]}~${+s[0] + 1}학년` : s[0] + '학년'); $('#sems').innerHTML = semBtns([1, 2].map(n => semOf(grade, sub, n)), on, s => cha ? KIND[s.at(-1) - 1] : s.at(-1) + '학기');
+  $('#subs').innerHTML = semBtns(['', 'k', 's', 'c', 'e', 'a'].map(x => semOf(grade, x, x === 'a' ? cha ? sem : 1 : half)), on, s => SUBS[partOf(s).sub]); $('#grades').innerHTML = semBtns((cha ? [1, 3, 5] : G6.filter(g => g >= first(sub))).map(g => semOf(g, sub, cha ? sem : half)), on, s => cha ? `${s[0]}~${+s[0] + 1}학년` : s[0] + '학년'); $('#sems').innerHTML = semBtns([1, 2].map(n => semOf(grade, sub, n)), on, s => cha ? KIND[s.at(-1) - 1] : s.at(-1) + '학기');
   $('#units').innerHTML = UNITS.filter(u => u.id.startsWith(st.sem + '-')).map(u => { const on = st.units.includes(u.id); return `<article class="${on ? 'on' : ''}"><h3>${u.no}. ${u.name}</h3><p class="ex">${math(build(u, 0, Math.random).q)}</p><div><button class="btn s ${on ? 'y' : ''}" data-u="${u.id}" aria-pressed="${on}">${on ? '골랐어요' : '고르기'}</button><button class="txt" data-see="${u.id}">문제 보기</button></div></article>`; }).join(''); bar();
 }
-function bar() { const n = retry ? 1 : st.units.length, t = retry ? `${retry.title.replace(/ 다시 풀기$/, '')}에서 틀린 유형 ${retry.types.length}개` : n ? pickName(st.units) : '퀴즈를 하나 이상 골라 주세요'; $('#picked').textContent = t; $('#toMaps').disabled = !n; $('#mPicked').textContent = t; $('#open').disabled = $('#try').disabled = !n; }
+function bar() { const n = retry ? 1 : st.units.length, t = retry ? `${retry.title.replace(/ 다시 풀기$/, '')}에서 틀린 유형 ${retry.types.length}개` : n ? pickName(st.units) : '퀴즈를 하나 이상 골라 주세요'; $('#picked').textContent = t; $('#toMaps').disabled = !n; $('#mPicked').textContent = t; $$('.forEar').forEach(e => e.hidden = !(retry ? retry.types.map(x => x[0]) : st.units).some(u => u[2] === 'e')); $('#open').disabled = $('#try').disabled = !n; }
 $('#subs').onclick = $('#grades').onclick = $('#sems').onclick = e => { const s = e.target.dataset.sem, box = e.currentTarget; if (s) { st.sem = s; save(); units(); box.querySelector('[aria-pressed=true]').focus(); } };
 $('#units').onclick = e => { if (e.target.dataset.u) retry = null; const u = e.target.dataset.u, v = e.target.dataset.see; if (u) { st.units = st.units.includes(u) ? st.units.filter(x => x !== u) : [...st.units, u]; slow(); save(); units(); $(`[data-u="${u}"]`)?.focus(); } if (v) see(v); };
 $('#all').onclick = () => { retry = null; const l = UNITS.filter(u => u.id.startsWith(st.sem + '-')).map(u => u.id), full = l.every(u => st.units.includes(u)); st.units = full ? st.units.filter(u => !l.includes(u)) : [...new Set([...st.units, ...l])]; slow(); save(); units(); };
 // 손으로 쓴 문제는 모두, 숫자가 바뀌는 문제는 유형마다 하나씩 보여 준다
-function see(id) { const u = UNIT_BY_ID[id], auto = u.t.some(f => !f.rows), l = u.t.flatMap((f, i) => f.rows ? f.rows.map(r => { const c = r.w.length ? [r.a, ...r.w] : ['O', 'X']; return { q: r.q, c, a: c.indexOf(r.a), why: r.why, code: f.code }; }) : [build(u, i, Math.random)]); $('#seeT').textContent = u.name; $('#seeN').textContent = auto ? '숫자나 낱말이 바뀌는 문제는 볼 때마다 달라져요.' : `문제 ${l.length}개가 모두 나와 있어요. 게임에서는 섞여서 나와요.`; $('#seeR').hidden = !auto; $('#seeL').innerHTML = l.map(q => { return `<li><p>${math(q.q)}</p><div>${q.c.map((c, k) => `<span class="${k === q.a ? 'ok' : ''}">${math(c)}</span>`).join('')}</div><small>${math(q.why)} (${q.code})</small></li>`; }).join(''); $('#seeR').onclick = () => see(id); if (!$('#see').open) $('#see').showModal(); $('#seeL').scrollTop = 0; }
+function see(id) { const u = UNIT_BY_ID[id], auto = u.t.some(f => !f.rows), l = u.t.flatMap((f, i) => f.rows ? f.rows.map(r => { const c = r.w.length ? [r.a, ...r.w.slice(0, 3)] : ['O', 'X']; return { q: r.q, say: r.say, c, a: c.indexOf(r.a), why: r.why, code: f.code }; }) : [build(u, i, Math.random)]); $('#seeT').textContent = u.name; $('#seeN').textContent = auto ? '숫자나 낱말이 바뀌는 문제는 볼 때마다 달라져요.' : `문제 ${l.length}개가 모두 나와 있어요. 게임에서는 섞여서 나와요.`; $('#seeR').hidden = !auto; $('#seeL').innerHTML = l.map(q => { return `<li><p>${math(q.q)}</p>${q.say ? `<button type="button" class="txt" data-say="${esc(q.say)}">“${esc(q.say)}” 들어 보기</button>` : ''}<div>${q.c.map((c, k) => `<span class="${k === q.a ? 'ok' : ''}">${math(c)}</span>`).join('')}</div><small>${math(q.why)} (${q.code})</small></li>`; }).join(''); $('#seeR').onclick = () => see(id); if (!$('#see').open) $('#see').showModal(); $('#seeL').scrollTop = 0; }
+$('#seeL').onclick = async e => { const t = e.target.dataset.say; if (t) (await import('./audio.js')).Sound.english(t, () => toast('이 기기에서는 영어 소리가 안 나와요'), 1); };
 $('#toMaps').onclick = () => location.hash = 'maps';
 
 // ---- 맵 고르기
-const seg = (id, key, l, after) => { const e = $(id); const d = () => e.innerHTML = l.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(st[key]) === String(v)}">${t}</button>`).join(''); e.onclick = x => { const v = x.target.dataset.v; if (v === undefined) return; st[key] = key === 'mode' ? v : +v; save(); d(); after?.(); }; d(); };
+const seg = (id, key, l, after) => { const e = $(id); const d = () => e.innerHTML = l.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(st[key]) === String(v)}">${t}</button>`).join(''); e.onclick = x => { const v = x.target.dataset.v; if (v === undefined) return; st[key] = isNaN(v) ? v : +v; save(); d(); after?.(); }; d(); };
 // 고른 맵만 노란 테두리를 두른다
 function maps() {
   $('#mapList').innerHTML = MAPS.map(m => m.img ? `<button class="map" data-m="${m.id}" aria-pressed="${m.id === st.map}"><img src="${m.img[0]}" alt="${m.img[3]}" width="${m.img[1]}" height="${m.img[2]}"><span><b class="say2">${m.say}</b><strong>${m.name}</strong><span>${m.tip}</span><em>${m.id === st.map ? '골랐어요' : '이 맵 고르기'}</em></span></button>` : `<article class="soon"><h3>${m.name}</h3><b class="say2">${m.say}</b><p>${m.tip}</p><small>만들고 있어요</small></article>`).join('');
@@ -62,7 +63,7 @@ function maps() {
   seg('#sFirst', 'first', door ? [[1, '먼저 고르고 달리기'], [0, '바로 달리기']] : [[1, '먼저 고르고 뛰기'], [0, '바로 뛰기']]);
 }
 $('#mapList').onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return; st.map = m; save(); maps(); $(`[data-m=${m}]`).focus({ preventScroll: true }); };
-const counts = () => seg('#sCount', 'count', [5, 10, 15, 20].map(n => [n, n + '문제'])); counts(); const times = () => seg('#sTime', 'time', [12, 20, 30].map(n => [n, n + '초'])); times(); seg('#sMode', 'mode', [['score', '점수 모으기'], ['survive', '끝까지 살아남기']]); seg('#sBots', 'bots', [[0, '없이'], [5, '5명'], [10, '10명'], [19, '19명']]); maps();
+const counts = () => seg('#sCount', 'count', [5, 10, 15, 20].map(n => [n, n + '문제'])); counts(); const times = () => seg('#sTime', 'time', [12, 20, 30].map(n => [n, n + '초'])); times(); seg('#sMode', 'mode', [['score', '점수 모으기'], ['survive', '끝까지 살아남기']]); seg('#sListen', 'listen', [['tv', '큰 화면에서 듣기'], ['me', '각자 기기에서 듣기'], ['off', '듣기 빼기']]); seg('#sBots', 'bots', [[0, '없이'], [5, '5명'], [10, '10명'], [19, '19명']]); maps();
 // 로그인한 적이 있는 선생님에게만 반을 물어본다 (다른 사람은 서버를 부르지 않는다)
 let mine = [];
 async function classes() {
@@ -70,7 +71,7 @@ async function classes() {
   if (store.get('malang.teacher', 0)) try { const t = await (await our()).teacher(true); mine = t.classes; } catch (e) { if (e.message !== 'off') console.error(e); } else mine = []; draw();
   $('#open').textContent = R?.open() ? '이 퀴즈로 이어서 하기' : '방 열기';
 }
-const settings = () => ({ map: st.map, units: st.units, ...(retry && { types: retry.types }), first: !!st.first, count: st.count, time: st.time, mode: st.mode, bots: st.bots, gimmick: true });
+const settings = () => ({ map: st.map, units: st.units, ...(retry && { types: retry.types }), first: !!st.first, count: st.count, time: st.time, mode: st.mode, listen: st.listen, bots: st.bots, gimmick: true });
 $('#open').onclick = e => R?.open() ? (R.resume(), R.go(settings())) : busy(e.target, async () => {
   let r = null; try { r = await api('room', 'POST', { settings: settings(), cls: st.cls || undefined }); } catch (x) { if (x.message === 'login') { toast('다시 로그인한 뒤에 우리 반 방을 열 수 있어요'); return go('our'); } if (x.message !== 'off' && x.message !== 'not found') { toast('방을 열지 못했어요. 잠시 뒤에 다시 눌러 주세요'); return; } }
   R = await room(); enter(); await R.host(r, settings(), back); });

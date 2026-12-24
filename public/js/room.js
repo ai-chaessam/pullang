@@ -17,7 +17,7 @@ export { toast };
 
 const body = document.body;
 const html = (e, h) => { if (e._h !== h) e.innerHTML = e._h = h; };
-let stage, play, input, hud, party = null, role = null, leave = null, info = null, running = false, mine = -1;        // mine: 내가 먼저 고른 답
+let stage, play, input, hud, party = null, role = null, leave = null, info = null, running = false, mine = -1, plain = 0;        // mine: 내가 먼저 고른 답, plain: 소리가 안 나와 글로 보여 준 문제 번호
 const player = () => role === 'student' || role === 'solo';
 const big = (t, s = '', c = '') => { const b = $('#big'); b.className = c; b.innerHTML = `<b>${t}</b>${s ? `<span>${s}</span>` : ''}`; void b.offsetWidth; b.classList.add('on'); };
 const view = v => { body.dataset.room = v; };          // lobby, play, end
@@ -31,10 +31,14 @@ const SAY = {
   tail: { run: '', any: '', go: '꼬리 뽑기!', lock: '', late: '', none: '답을 못 골랐어요', keys: '방향키로 쫓아가고, 스페이스로 점프하고, J로 꼬리를 뽑아요', wait: '', bad: '아쉬워요!', win: '' },
   kart: { run: '', any: '', go: '', lock: '', late: '', none: '답을 못 골랐어요', keys: '방향키로 돌고, 스페이스를 꾹 눌러 드리프트하고, J로 부스터, K로 아이템을 써요', wait: '', bad: '아쉬워요!', win: '' },
 }, name = p => String(p?.name || '').replace(/[<>&"]/g, ''), say = () => SAY[play.rd.map] || SAY.floor;
+// 영어 듣기: 큰 화면에서 듣기로 했으면 선생님 화면이, 각자 듣기로 했으면 학생 기기가 읽는다
+const reads = rd => rd.say && (rd.listen === 'me') === player(), heard = rd => `<span class="heard">“${mathHTML(rd.say)}”</span>`;
+const read = rd => Sound.english(rd.say, () => { if (play.rd.n !== rd.n) return; if (!reads(rd)) return toast(Sound.on ? '이 기기에는 영어 목소리가 없어요. 큰 화면 소리를 들어 주세요' : '소리 켜기를 누르면 들을 수 있어요'); plain = rd.n; ui.quiz(play.rd); });
 const ui = {
-  welcome(m) { mine = m.ans; if (m.rd.phase === 'end') this.result(m.end); this.count(); if (m.rd.phase === 'think') this.ask(m.rd); if (m.rd.phase === 'decide' || m.rd.phase === 'lock') { play.stage.setChoices(m.rd.c); this.ask(m.rd); } },
+  welcome(m) { mine = m.ans; plain = 0; if (m.rd.say && m.rd.answer === undefined && reads(m.rd)) read(m.rd); if (m.rd.phase === 'end') this.result(m.end); this.count(); if (m.rd.phase === 'think') this.ask(m.rd); if (m.rd.phase === 'decide' || m.rd.phase === 'lock') { play.stage.setChoices(m.rd.c); this.ask(m.rd); } },
   count() { const n = [...play.people.values()].filter(p => !p.bot).length, b = play.people.size - n; html($('#inCount'), role === 'demo' ? `로봇 친구 ${b}명이 놀고 있어요` : n ? `${n}명이 들어왔어요` : '학생이 들어오면 말랑이가 나타나요'); },
-  ask(rd) { html($('#qText'), mathHTML(rd.q)); html($('#qNo'), `${rd.n} / ${rd.total} <em>${UNIT_BY_ID[rd.unit].name}</em>`); $('#choices').innerHTML = rd.c.map((c, i) => `<li style="--c:${CHOICE[i]}" class="${i === 1 ? 'dk' : ''}${i === mine ? ' mine' : ''}">${rd.phase === 'think' && player() ? `<button data-i="${i}" aria-pressed="${i === mine}">${mathHTML(c)}</button>` : mathHTML(c)}</li>`).join(''); $('#choices').className = 'n' + rd.c.length; $('#why').hidden = true; this.s = null;
+  quiz(rd) { html($('#qText'), mathHTML(rd.q) + (!rd.say ? '' : rd.answer !== undefined || plain === rd.n ? heard(rd) : '<button id="hear" type="button">다시 듣기</button>')); },
+  ask(rd) { this.quiz(rd); html($('#qNo'), `${rd.n} / ${rd.total} <em>${UNIT_BY_ID[rd.unit].name}</em>`); $('#choices').innerHTML = rd.c.map((c, i) => `<li style="--c:${CHOICE[i]}" class="${i === 1 ? 'dk' : ''}${i === mine ? ' mine' : ''}">${rd.phase === 'think' && player() ? `<button data-i="${i}" aria-pressed="${i === mine}">${mathHTML(c)}</button>` : mathHTML(c)}</li>`).join(''); $('#choices').className = 'n' + rd.c.length; $('#why').hidden = true; this.s = null;
     $('#ask').hidden = !rd.thinkAt || rd.phase === 'reveal'; if (rd.phase === 'run') return this.left(rd); $('#ask').textContent = rd.phase === 'think' ? (player() ? '먼저 혼자 답을 골라요' : '각자 기기에서 답을 골라요') : player() && mine < 0 ? say().any : say().run; },
   left(rd) { if (rd.map === 'kart') return; if (rd.map === 'tail') { const k = play.king, o = play.tails.get(play.id); html($('#ask'), o && player() ? `내 꼬리 <b>${worth(o.h)}</b>개` : k ? `꼬리왕 ${name(play.people.get(k))} <b>${play.top}</b>개` : '꼬리를 뽑아요'); $('#ask').hidden = false; return; } html($('#ask'), `남은 말랑이 <b>${rd.left}</b>마리`); $('#ask').hidden = false; },
   // 마지막 한 마리에서 누가 떨어졌을 때
@@ -45,7 +49,7 @@ const ui = {
   race(k, n) { n = name({ name: n }); if (k === 'watch') big('물풍선!', `${n}, 방패로 막거나 버텨요`, 'bad mini'); if (k === 'hit') big('명중!', `${n}에게 맞았어요`, 'good mini'); if (k === 'spin') big('빙글빙글!', '', 'bad mini'); },
   pick(i) { const rd = play.rd; if (rd.phase !== 'think' || !player() || i >= rd.c.length) return; mine = i; Sound.play('tap'); play.net.send({ t: 'ans', i }); [...$('#choices').children].forEach((e, k) => { e.classList.toggle('mine', k === i); e.firstElementChild?.setAttribute('aria-pressed', k === i); }); $('#ask').textContent = '골랐어요! 시간 안에는 바꿀 수 있어요'; },
   rd(rd, fresh) {
-    $('#hold').textContent = rd.hold ? '이어서 하기' : '잠깐 멈추기'; body.dataset.map = rd.map || 'floor'; if (!fresh) return; body.dataset.phase = rd.phase;
+    $('#hold').textContent = rd.hold ? '이어서 하기' : '잠깐 멈추기'; body.dataset.map = rd.map || 'floor'; if (!fresh) return; body.dataset.phase = rd.phase; if (rd.phase === 'think' || (rd.phase === 'decide' && !rd.thinkAt)) { plain = 0; if (reads(rd)) read(rd); } else Sound.hush();
     if (rd.phase === 'lobby') { party = null; view('lobby'); return; }
     if (rd.phase === 'end') return this.result(play.end);
     if (body.dataset.room === 'end') { party = null; play.restore(); stage.cut = true; $('#score').textContent = '0점'; } view('play');
@@ -61,7 +65,7 @@ const ui = {
     $('#next').textContent = rd.map === 'last' ? '버티기 시작하기' : rd.map === 'tail' ? '꼬리 뺏기 시작하기' : rd.map === 'kart' ? '경주 시작하기' : '다음 문제로 가기'; $('#bDash').textContent = rd.map === 'tail' ? '뽑기' : '밀치기'; if (rd.phase === 'reveal') { $('#big').className = ''; if (isArena(rd.map)) { this.ask(rd); $('#ask').hidden = false; $('#ask').textContent = '과연 정답은?'; } }
   },
   judged(rd, r) {
-    [...$('#choices').children].forEach((e, i) => { e.classList.add(i === rd.answer ? 'good' : 'bad'); if (role !== 'student') e.insertAdjacentHTML('beforeend', `<em>${rd.count.by[i]}명</em>`); }); $('#ask').hidden = true; $('#why').hidden = false; html($('#why'), mathHTML(rd.why)); const ok = r && r[0] === rd.answer;
+    this.quiz(rd); [...$('#choices').children].forEach((e, i) => { e.classList.add(i === rd.answer ? 'good' : 'bad'); if (role !== 'student') e.insertAdjacentHTML('beforeend', `<em>${rd.count.by[i]}명</em>`); }); $('#ask').hidden = true; $('#why').hidden = false; html($('#why'), mathHTML(rd.why)); const ok = r && r[0] === rd.answer;
     if (!r) return big(`${rd.count.ok}명이 맞혔어요!`, '', 'good');
     if (isArena(rd.map)) { if (ok) big(r[3] > 1 ? `${r[3]}번 연속 정답!` : '정답!', `+${r[1]}점, ${rd.map === 'kart' ? '부스터 세 칸을 받아요' : rd.map === 'tail' ? '꼬리도 하나 더 받아요' : '새 젤리도 얻었어요'}`, 'good'); else big(r[0] < 0 ? say().none : say().bad, `${rd.count.ok}명이 맞혔어요`, 'bad'); $('#score').textContent = r[2] + '점'; return; }
     if (rd.thinkAt && !ok && r[6] === rd.answer) { big('답은 맞았어요!', r[1] ? `${say().late.replace('어요', '지만')} +${r[1]}점` : say().late, 'good'); $('#score').textContent = r[2] + '점'; return; }
@@ -74,7 +78,7 @@ const ui = {
     if (!end || !end.rank.length) return play.net.send({ t: 'lobby' }); const i = play.id ? end.rank.findIndex(p => p.id === play.id) : -1, me = end.rank[i], l = [...end.rank.slice(0, 5).map((p, k) => [p, k + 1]), ...(i > 4 ? [[me, i + 1]] : [])];
     $('#rTitle').textContent = !me ? '모두 잘 뛰었어요!' : i < 5 ? `${i + 1}등이에요!` : '끝까지 뛰었어요!'; $('#rSub').textContent = me && !me.correct ? '다음 판에는 더 잘할 수 있어요' : me ? `${end.total}문제 가운데 ${me.correct}개를 ${end.first ? '혼자 힘으로 ' : ''}맞혔어요` : end.acc === null ? `${end.total}문제를 함께 풀었어요` : `우리 반 정답률은 ${end.acc}%예요`;
     $('#rank').innerHTML = l.map(([p, n]) => `<li class="${me && p.id === play.id ? 'me' : ''}"><i>${n}</i><b></b><span>${p.score}점</span></li>`).join(''); [...$('#rank').querySelectorAll('b')].forEach((e, k) => e.textContent = l[k][0].name);
-    const hard = role === 'student' ? [] : end.hist.map(h => ({ ...h, r: h.n ? h.ok / h.n : h.okAll / Math.max(1, h.nAll) })).filter(h => h.r < .7).sort((a, b) => a.r - b.r).slice(0, 3); $('#hard').hidden = !hard.length; html($('#hard'), hard.length ? '<h3>다시 보면 좋은 문제</h3>' + hard.map(h => `<p><span>${mathHTML(h.q)}</span><b>${mathHTML(h.c[h.a])}</b><small>${h.r ? `${Math.round(h.r * 100)}%만 맞혔어요` : '아무도 못 맞혔어요'}</small></p>`).join('') : '');
+    const hard = role === 'student' ? [] : end.hist.map(h => ({ ...h, r: h.n ? h.ok / h.n : h.okAll / Math.max(1, h.nAll) })).filter(h => h.r < .7).sort((a, b) => a.r - b.r).slice(0, 3); $('#hard').hidden = !hard.length; html($('#hard'), hard.length ? '<h3>다시 보면 좋은 문제</h3>' + hard.map(h => `<p><span>${mathHTML(h.q)}${h.say ? heard(h) : ''}</span><b>${mathHTML(h.c[h.a])}</b><small>${h.r ? `${Math.round(h.r * 100)}%만 맞혔어요` : '아무도 못 맞혔어요'}</small></p>`).join('') : '');
     $('#retry').hidden = role !== 'host' || !end.hist.some(h => h.n && h.ok < h.n); $('#toReport').hidden = !info?.cls;
     party = { phase: 'lobby', n2: 2 }; view('end'); stage.cut = false; const av = stage.av; av.clear(); end.rank.slice(0, 7).forEach((p, k) => { const a = av.add({ ...p, x: k ? (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 1.9 : 0, y: 0, z: k ? 1 : 2.2, r: 0 }, p.id === play.id); a.local = true; a.f = 0; }); play.leader = end.rank[0].id;
   },
@@ -86,6 +90,7 @@ async function boot() {
   if (stage) return; stage = await Stage.create($('#gl')); input = new Input(body); play = new Play(stage, input, Sound, ui); hud = new Hud(play, big);
   $('#snd').onclick = () => { Sound.unlock(); $('#snd').textContent = Sound.toggle() ? '소리 끄기' : '소리 켜기'; }; $('#snd').textContent = Sound.on ? '소리 끄기' : '소리 켜기';
   $('#exit').onclick = () => player() || play.rd.phase === 'lobby' ? shut() : play.net.send({ t: 'lobby' }); $('#toHome').onclick = shut; $('#choices').onclick = e => { const b = e.target.closest('button'); if (b) ui.pick(+b.dataset.i); };
+  $('#qText').onclick = e => { if (e.target.id === 'hear') read(play.rd); }; for (const e of ['click', 'touchend']) addEventListener(e, () => Sound.prime(), { once: true });
   $('#other').onclick = () => location.hash = 'quiz'; $('#toReport').onclick = () => location.hash = 'our-' + info.cls.id; $('#retry').onclick = () => { const l = hardOnes(play.end.hist, 20), types = typesOf(l); go({ types, count: types.length > 5 ? 10 : 5 }); };
   $('#start').onclick = $('#again').onclick = () => { Sound.unlock(); if (role === 'host' && !play.people.size) return empty(); play.net.send({ t: 'start' }); }; $('#hold').onclick = () => play.net.send({ t: 'hold' }); $('#next').onclick = () => play.net.send({ t: 'next' });
   $('#invite').onclick = () => share(info.cls ? `${info.cls.name}, 풀랑말랑 방이 열렸어요! 지금 들어와요` : '풀랑말랑 방이 열렸어요! 지금 같이 해요', info.url); $('#copy').onclick = () => copy(info.url, '들어오는 주소를 복사했어요');
@@ -93,13 +98,13 @@ async function boot() {
   let last = performance.now(); const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000); last = t; if (!running) return; const v = body.dataset.room; if (v === 'end') stage.frame(dt, Date.now(), { rd: party, view: 'party', leader: play.leader }); else play.frame(dt, player() ? 'me' : v === 'lobby' ? 'lobby' : 'tv'); }; requestAnimationFrame(loop); window.__t = { stage, play, ui };
 }
 function begin(r, back) { Sound.unlock(); play.close(); party = null; info = null; body.classList.remove('live'); role = r; leave = back; running = true; body.dataset.role = r; body.dataset.phase = 'lobby'; stage.cut = true; input.on = r === 'student' || r === 'solo'; $('#score').textContent = r === 'student' || r === 'solo' ? '0점' : ''; ui.item(null, 0); $('#qText').innerHTML = ''; view('lobby'); }
-export function exit() { if (!leave) return; running = false; info = null; body.classList.remove('live'); input.on = false; play.close(); const f = leave; leave = null; f?.(); }
+export function exit() { if (!leave) return; running = false; Sound.hush(); info = null; body.classList.remove('live'); input.on = false; play.close(); const f = leave; leave = null; f?.(); }
 const shut = () => { if (role === 'host') { play.net.send({ t: 'close' }); sessionStorage.removeItem('malang.room'); setTimeout(exit, 120); } else exit(); };      // 선생님이 나가면 방도 닫는다
 // 아무도 없는 방에서 시작하기를 눌렀을 때
 function empty() { sheet('<h2>아직 아무도 들어오지 않았어요</h2><p>큰 화면에는 학생들의 말랑이만 나와요. 학생이 QR이나 코드로 들어온 뒤에 시작해 주세요.</p><p>직접 뛰어 보고 싶으시면 이 방을 닫고 혼자 해 볼 수 있어요.</p><div class="row"><button class="btn s" data-x>학생 기다리기</button><button class="btn w s" id="goSolo">혼자 해 보기</button></div>'); $('#goSolo').onclick = () => { $('#dlg').close(); shut(); setTimeout(() => $('#try').click(), 250); }; }
 // 선생님이 방을 열어 둔 채 다른 화면(퀴즈 고르기, 리포트)을 본다
 export const open = () => role === 'host' && !!leave;
-export function pause() { if (!open()) return exit(); running = false; Sound.setMood('off'); body.classList.add('live'); }
+export function pause() { if (!open()) return exit(); running = false; Sound.hush(); Sound.setMood('off'); body.classList.add('live'); }
 export function resume() { running = true; stage.cut = true; body.classList.remove('live'); Sound.setMood(play.rd.phase === 'decide' ? 'run' : play.kart && play.rd.phase === 'run' ? 'race' : 'calm'); body.dataset.page = 'room'; }
 export function go(s) { const r = play.net, now = play.rd.phase; if (now !== 'lobby' && now !== 'end') r.send({ t: 'lobby' }); r.send({ t: 'settings', s: { ...info.settings, types: undefined, ...s } }); info.settings = { ...info.settings, types: undefined, ...s }; r.send({ t: 'start' }); }
 const state = s => { if (s === 'closed') { toast('선생님이 방을 닫았어요'); exit(); } if (s === 'idle') { toast('오래 쉬어서 방을 닫았어요'); exit(); } if (s !== 'open' && s !== 'retry') sessionStorage.removeItem('malang.room'); if (s === 'none') { toast('방을 찾지 못했어요. 코드를 다시 봐 주세요'); exit(); } if (s === 'lost') { toast('연결이 끊어졌어요'); exit(); } if (s === 'retry') toast('다시 연결하고 있어요'); };
@@ -112,4 +117,4 @@ export async function host(room, settings, back) {
   play.open(room ? new RoomNet(room.code, { key: room.key }, m => play.on(m), state) : new SoloNet({ ...settings, bots: Math.max(settings.bots, 15) }, m => play.on(m))); if (!room) play.net.send({ t: 'join', host: true });
 }
 export async function student(code, look, back) { await boot(); begin('student', back); let token = sessionStorage.getItem('token'); if (!token) sessionStorage.setItem('token', token = crypto.randomUUID()); play.open(new RoomNet(code, { play: true, token, ...look }, m => play.on(m), state)); }
-export async function solo(settings, look, back) { await boot(); begin('solo', back); play.open(new SoloNet({ ...settings, bots: Math.max(settings.bots, 15) }, m => play.on(m))); play.net.send({ t: 'join', host: true, play: true, ...look }); play.net.send({ t: 'start' }); }
+export async function solo(settings, look, back) { await boot(); begin('solo', back); play.open(new SoloNet({ ...settings, listen: settings.listen === 'off' ? 'off' : 'me', bots: Math.max(settings.bots, 15) }, m => play.on(m))); play.net.send({ t: 'join', host: true, play: true, ...look }); play.net.send({ t: 'start' }); }

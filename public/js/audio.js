@@ -3,7 +3,7 @@ let ac, master, music, sfx, verb, timer, on = true; try { on = localStorage.getI
 const hz = n => 440 * 2 ** ((n - 69) / 12);
 export const Sound = {
   get on() { return on; },
-  toggle() { on = !on; try { localStorage.setItem('malang.sound', on ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(on ? .8 : 0, ac.currentTime, .05); if (!on) speechSynthesis?.cancel(); return on; },
+  toggle() { on = !on; try { localStorage.setItem('malang.sound', on ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(on ? .8 : 0, ac.currentTime, .05); if (!on) this.hush(); return on; },
   unlock() {
     if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
     const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); master = ac.createGain(); master.gain.value = on ? .8 : 0; const c = ac.createDynamicsCompressor(); master.connect(c).connect(ac.destination);
@@ -50,5 +50,15 @@ export const Sound = {
       next += sp; step++; } };
     timer = setInterval(tick, 60);
   },
-  say(text) { if (!on || !window.speechSynthesis) return; speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.lang = 'ko-KR'; u.rate = 1.0; const v = speechSynthesis.getVoices().find(v => v.lang.startsWith('ko')); if (v) u.voice = v; speechSynthesis.speak(u); },
+  // 영어 문장을 기기에 들어 있는 목소리로 두 번 읽어 준다. 두 사람의 말(' - ')은 높낮이를 바꾼다. 못 읽으면 fail 을 부른다
+  english(text, fail, times = 2) {
+    const S = window.speechSynthesis; this.hush(); const all = S?.getVoices() || [], en = all.filter(v => /^en/i.test(v.lang)); if (!on || !S || (all.length && !en.length)) return fail?.();
+    const rank = v => (/^en[-_]US/i.test(v.lang) ? 4 : 0) + (v.localService ? 2 : 0) + (/Samantha|Google|Aria|Jenny|Zira/i.test(v.name) ? 1 : 0), v = en.sort((a, b) => rank(b) - rank(a))[0], me = this.talk = {}; let ok = false, n = 0;
+    const lost = () => { if (this.talk === me && !ok) { this.hush(); fail?.(); } }, parts = text.split(' - '); me.t = setTimeout(lost, 3000); this.duck(true);
+    const once = () => { n++; parts.forEach((p, i) => { const u = new SpeechSynthesisUtterance(p); u.lang = 'en-US'; if (v) u.voice = v; u.rate = .85; u.pitch = parts.length > 1 ? [.85, 1.3][i % 2] : 1; u.onstart = () => { ok = true; clearTimeout(me.t); }; u.onerror = lost; if (i === parts.length - 1) u.onend = () => { if (this.talk !== me) return; if (n < times) me.t = setTimeout(once, 900); else this.hush(); }; (me.us ??= []).push(u); S.speak(u); }); }; once();
+  },
+  hush() { clearTimeout(this.talk?.t); if (this.talk) { this.talk = null; speechSynthesis.cancel(); } this.duck(false); },
+  duck(q) { if (music) music.gain.setTargetAtTime(q ? .05 : .3, ac.currentTime, .12); },
+  // 아이폰은 화면을 한 번 누른 뒤에만 목소리를 낼 수 있어서, 소리 없는 말을 미리 한 번 한다
+  prime() { if (this.primed || !window.speechSynthesis) return; this.primed = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; if (!this.talk) speechSynthesis.speak(u); },
 };

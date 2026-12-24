@@ -4,7 +4,7 @@ import { UNIT_BY_ID, SUBS, partOf } from './bank.js';
 export const KIND = ['안전교육', '계기교육'];
 export const semName = s => { const p = partOf(s); if (p.sub === 'a') return `${p.grade}~${p.grade + 1}학년 ${KIND[p.sem - 1] || SUBS.a}`; return `${p.grade}학년${p.sem ? ` ${p.sem}학기` : ''}${p.sub ? ' ' + SUBS[p.sub] : ''}`; };
 // 고른 단원을 한 줄로: 5학년 2학기 분수의 곱셈 외 2개 단원
-export const pickName = units => { const u = UNIT_BY_ID[units[0]], n = units.length - 1, kor = units.filter(x => 'ka'.includes(x[2])).length; return `${semName(u.id)} ${u.name}${n ? ` 외 ${n}개${!kor ? ' 단원' : kor > n ? ' 주제' : ''}` : ''}`; };
+export const pickName = units => { const u = UNIT_BY_ID[units[0]], n = units.length - 1, kor = units.filter(x => 'kae'.includes(x[2])).length; return `${semName(u.id)} ${u.name}${n ? ` 외 ${n}개${!kor ? ' 단원' : kor > n ? ' 주제' : ''}` : ''}`; };
 export const titleOf = ({ units, types }) => pickName(units) + (types ? ' 다시 풀기' : '');
 export const mark = (x, q) => !x ? '' : x[0] === q.a ? 'O' : x[0] < 0 ? '-' : 'X';        // O 맞음, X 틀림, - 못 고름, 빈칸 없었음
 export const pct = (ok, n) => n ? Math.round(ok / n * 100) : 0;
@@ -29,5 +29,5 @@ export function standards(rows) {
 const cell = v => { let s = String(v ?? ''); if (/^[=+\-@\t\r]/.test(s) && s !== '-') s = "'" + s; return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s; };
 export function csvOf(lesson, nameOf = () => '') {
   const l = lesson, head = ['번호', '이름', '별명', '맞힌 수', '푼 수', ...l.qs.map((_, k) => `${k + 1}번`)], plain = s => String(s).replace(/\{(?:([^{} ]+) )?([^{}/]+)\/([^{}]+)\}/g, (_, w, n, d) => `${w ? w + '와 ' : ''}${n}/${d}`);
-  return '\ufeff' + [head, ...l.rows.map(r => [r.no, nameOf(r.no), r.nick, r.ok, r.ans.filter(Boolean).length, ...l.qs.map((q, k) => mark(r.ans[k], q))]), [], ['문제', '성취기준', '질문', '정답'], ...l.qs.map((q, k) => [`${k + 1}번`, q.code, plain(q.q), plain(q.c[q.a])])].map(r => r.map(cell).join(',')).join('\r\n');
+  return '\ufeff' + [head, ...l.rows.map(r => [r.no, nameOf(r.no), r.nick, r.ok, r.ans.filter(Boolean).length, ...l.qs.map((q, k) => mark(r.ans[k], q))]), [], ['문제', '성취기준', '질문', '정답'], ...l.qs.map((q, k) => [`${k + 1}번`, q.code, plain(q.q) + (q.say ? ` (${q.say})` : ''), plain(q.c[q.a])])].map(r => r.map(cell).join(',')).join('\r\n');
 }

@@ -6,7 +6,7 @@
 body[data-phase=intro] #card,body[data-phase=lobby] #card{opacity:0}
 .top{display:flex;justify-content:space-between;font-size:14px}.top em{font-style:normal;margin-left:8px;opacity:.7}
 .track{height:9px;border-radius:9px;background:#d9efe9;overflow:hidden;margin:5px 0 8px}.track i{display:block;height:100%;background:#12b58c;border-radius:9px;transform-origin:left}.track i.hurry{background:var(--tomato)}
-#qText .pic{font-size:1.45em;letter-spacing:.1em;line-height:1.25}#qText{white-space:pre-line;font-size:clamp(19px,3.3vmin,29px);line-height:1.35}
+#qText .pic{font-size:1.45em;letter-spacing:.1em;line-height:1.25}#hear{display:block;margin:8px auto 0;padding:7px 18px 9px;border:0;border-radius:99px;background:var(--y,#ffc927);color:#43290a;font:inherit;font-size:.72em;cursor:pointer}.heard{display:block;margin-top:4px;font-size:.86em}#qText{white-space:pre-line;font-size:clamp(19px,3.3vmin,29px);line-height:1.35}
 #choices{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:9px}#choices.n2{grid-template-columns:repeat(2,1fr)}#choices.n3{grid-template-columns:repeat(3,1fr)}
 #choices li{background:var(--c);color:#fff;border-radius:16px;padding:7px 6px;font:400 clamp(20px,3.6vmin,31px)/1.15 var(--fat);display:flex;align-items:center;justify-content:center;min-height:46px}#choices li.dk{color:#4a2c00}
 #choices li.me{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--ink)}#choices li.bad{opacity:.28}#choices li.good{box-shadow:0 0 0 4px #fff,0 0 0 8px var(--ink)}

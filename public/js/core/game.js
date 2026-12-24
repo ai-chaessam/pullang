@@ -20,6 +20,7 @@ const BAD = /시발|씨발|씨바|ㅅㅂ|ㅂㅅ|병신|개새|새끼|ㅈㄴ|존�
 
 export const DEFAULTS = { units: ['5-2-1', '5-2-2', '5-2-3', '5-2-4', '5-2-5', '5-2-6'], count: 10, time: 20, mode: 'score', gimmick: true, bots: 0, first: true, map: 'floor' };
 export const MAP_IDS = ['floor', 'door', 'roll', 'last', 'tail', 'kart'];
+export const LISTEN = ['tv', 'me', 'off'];                 // 영어 듣기: 큰 화면에서, 각자 기기에서, 빼기
 export const isArena = map => map === 'last' || map === 'tail' || map === 'kart';         // 답을 먼저 고르고 나서 한바탕 노는 맵
 const COURSE = { door: Door, roll: Roll, last: Cake, tail: Yard }, GIMS = { floor: GIMMICKS, door: Door.DOOR_GIMMICKS, roll: Roll.ROLL_GIMMICKS, last: Cake.CAKE_GIMMICKS, tail: Yard.YARD_GIMMICKS, kart: KART_GIMMICKS };
 export const gimmickOf = rd => (GIMS[rd.map] || GIMMICKS)[rd.gimmick] || GIMMICKS.none;
@@ -31,7 +32,7 @@ export function cleanSettings(s = {}) {
   if (!units.length) units = [...DEFAULTS.units];
   const map = pick(s.map, MAP_IDS, 'floor');
   return { map, units, count: pick(s.count, [5, 10, 15, 20], 10), time: pick(s.time, [12, 20, 30], 20),
-    mode: map !== 'floor' ? 'score' : pick(s.mode, ['score', 'survive'], 'score'), gimmick: s.gimmick !== false, first: isArena(map) || s.first !== false, ...(types.length && { types }), bots: Math.max(0, Math.min(30, s.bots | 0)) };
+    mode: map !== 'floor' ? 'score' : pick(s.mode, ['score', 'survive'], 'score'), gimmick: s.gimmick !== false, first: isArena(map) || s.first !== false, listen: pick(s.listen, LISTEN, 'tv'), ...(types.length && { types }), bots: Math.max(0, Math.min(30, s.bots | 0)) };
 }
 export function cleanName(n, kind) {
   n = String(n || '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 10);
@@ -208,7 +209,7 @@ export class GameRoom {
   }
   pubRd() {
     const { judged, giftAt, melt, fix, ...r } = this.rd, q = this.qs[this.qi];
-    if (q && (r.phase === 'think' || r.phase === 'run' || r.phase === 'rest' || r.phase === 'decide' || r.phase === 'lock' || r.phase === 'reveal')) { r.q = q.q; r.c = q.c; r.unit = q.unit; }
+    if (q && (r.phase === 'think' || r.phase === 'run' || r.phase === 'rest' || r.phase === 'decide' || r.phase === 'lock' || r.phase === 'reveal')) { r.q = q.q; r.c = q.c; r.unit = q.unit; if (q.say) { r.say = q.say; r.listen = this.settings.listen; } }
     if (['reveal', 'run', 'rest'].includes(r.phase)) { r.answer = q.a; r.why = q.why; r.res = this.res; r.count = this.count; }
     if (r.map === 'tail' && (r.phase === 'run' || r.phase === 'rest')) { r.tails = {}; for (const p of this.players.values()) r.tails[p.id] = p.tails; }
     return r;
@@ -238,11 +239,11 @@ export class GameRoom {
     }
     this.count = { by: q.c.map((_, i) => ps.filter(p => p.side === i).length), ok: right.length, n: ps.length, rare: rare && right.length > 0, saveAll };
     const hum = ps.filter(p => !p.bot);
-    this.hist.push({ q: q.q, c: q.c, a: q.a, why: q.why, unit: q.unit, i: q.i, code: q.code, by: q.c.map((_, i) => hum.filter(p => p.ans === i).length), ok: hum.filter(p => p.ans === ans).length, n: hum.length, okAll: right.length, nAll: ps.length });
+    this.hist.push({ q: q.q, c: q.c, a: q.a, why: q.why, unit: q.unit, i: q.i, code: q.code, ...(q.say && { say: q.say }), by: q.c.map((_, i) => hum.filter(p => p.ans === i).length), ok: hum.filter(p => p.ans === ans).length, n: hum.length, okAll: right.length, nAll: ps.length });
   }
   // 우리 반 수업이면 학생마다 처음 고른 답을 모아 넘긴다. 못 푼 문제는 null
   sendReport() {
-    if (!this.report) return; const qs = this.hist.map(({ q, c, a, why, unit, i, code }) => ({ q, c, a, why, unit, i, code })), l = new Map();
+    if (!this.report) return; const qs = this.hist.map(({ q, c, a, why, unit, i, code, say }) => ({ q, c, a, why, unit, i, code, ...(say && { say }) })), l = new Map();
     for (const p of [...this.past.values(), ...this.players.values()]) if (p.sid && p.log.some(Boolean)) l.set(p.sid, p);
     const rows = [...l.values()].map(p => { const ans = qs.map((_, k) => p.log[k] || null); return { sid: p.sid, ans, ok: ans.filter((x, k) => x && x[0] === qs[k].a).length, score: p.score }; });
     if (rows.length) this.report({ id: crypto.randomUUID(), at: this.began, title: titleOf(this.settings), total: qs.length, qs, rows });
