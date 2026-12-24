@@ -9,7 +9,7 @@
   // id 를 적지 않으면 처음 배포할 때 D1 이 저절로 만들어진다
   "d1_databases": [{ "binding": "DB", "database_name": "pullang-db" }],
   // 구글 로그인 번호(비밀이 아님). 구글 클라우드에서 만든 뒤 여기에 적는다
-  "vars": { "GOOGLE_CLIENT_ID": "" },
+  "vars": { "GOOGLE_CLIENT_ID": "934886283047-8g9vpa2mqnc5q5osne223q82fpq0b8ck.apps.googleusercontent.com" },
   // 하루 한 번 1년 지난 수업 기록을 지운다
   "triggers": { "crons": ["23 18 * * *"] },
   "observability": { "enabled": true }
