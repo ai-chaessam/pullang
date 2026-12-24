@@ -148,6 +148,40 @@ def _(i): return room(mix((0, noise(2.1, 160, 90, .8, .12, 1.6), 0), *[(j * .16,
 @snd('crash', -13)
 def _(i): return room(mix((0, crunch(.45, 5), 0), (0, smp('slam_03', hi=1500), -1), (0, sweep(170, 38, .5), 0), (0, powder(1.1, 5200), -3), (.05, noise(1., 700, 160, .8, .02, 4), -4), (.08, run(G, [103, 98, 95, 91], .06, 85), -14)), -18, .8)
 
+# ---- 대왕 문어: 물속이라 보글거리고, 문어는 고무처럼 쩍쩍 붙는다
+def bubs(n, d, k=(.8, 1.9)): return mix(*[(d * R.random() ** 1.2, smp(['bubble_01', 'bubble_02', 'bubble_03', 'drop_003', 'plop_02'][R.integers(5)], k=R.uniform(*k)), -5 - 10 * R.random()) for _ in range(n)])
+@snd('swim', -24, 3)
+def _(i): return mix((0, smp(['swish-7', 'swish-9', 'swish-12'][i], k=.55, hi=2600), -3), (0, sweep(210 + 30 * i, 520 + 50 * i, .2, a=.02, bend=.7), -6), (.03, bubs(4, .22, (1.2, 2.)), -3))
+@snd('bubble', -20)
+def _(i): return mix((0, bubs(16, .75, (.8, 1.9)), 0), (0, sweep(180, 760, .6, a=.08, curve=1.6, vib=.05, vr=11), -8))
+@snd('ink', -17)
+def _(i): return mix((0, smp('slime_05', k=.75), 0), (0, smp('splash_10', k=.7), -4), (0, sweep(280, 60, .3, vib=.08, vr=13), -2), (.25, smp('slime_09', k=.75), -5), (.4, bubs(6, .5, (.6, 1.1)), -7))
+@snd('squash', -16)
+def _(i): return mix((0, smp('slime_08', k=.8), -1), (0, sweep(620, 130, .22, h=(1, .4, .2)), -2), (.16, sweep(150, 430, .35, vib=.12, vr=19, curve=3), -5), (.02, smp('spring_04', 0, .5, k=1.2), -9))
+@snd('bop', -15, 3)
+def _(i): return mix((0, smp('qubodupImpactMeat0' + str(1 + i % 2), hi=2400), 0), (0, sweep(210 + 25 * i, 92, .16, h=(1, .4, .15)), -1), (.03, sweep(150 + 20 * i, 420 + 40 * i, .26, vib=.13, vr=18, curve=3.4), -6), (.01, smp('slime_1' + str(2 + i), k=.9, hi=3600), -8), (.03, run(G, [[88, 95], [91, 98], [86, 93]][i], .045, 92), -10))
+@snd('pearl', -13)
+def _(i): return room(mix((0, run(H, [60, 64, 67, 72, 76, 79, 84, 88], .045, 105, .6), -2), (.1, run(G, [84, 88, 91, 96, 100, 103], .06, 112, .5), -1), (.42, play(61, [(0, k, .5, 118) for k in (72, 76, 79, 84)], .6), -3), (.42, play(47, [(0, 48, .4, 115)], .8), -5), (.5, spark(.7, 11, 91), -8), (0, bubs(8, .6, (1., 1.9)), -10)), -15, 1.)
+@snd('octoko', -11)
+def _(i): return room(mix((0, smp('slam_02', hi=1800), 0), (0, sweep(130, 34, .6), 0), (.1, whistle(1250, 240, 1.2, bend=1.2), -8), (1.25, smp('slam_03', k=.8, hi=1600), -2), (1.25, sweep(100, 32, .5), -1), (.05, bubs(26, 1.5, (.5, 1.6)), -4), (1.35, play(61, [(0, k, .12, 118) for k in (67, 72, 76)] + [(.15, k, .9, 126) for k in (72, 76, 79, 84)], .7), -2), (1.5, crash(95, 1.6), -10), (1.5, spark(.9, 11, 88), -8)), -17, 1.)
+@snd('grab', -16)
+def _(i): return mix((0, smp('slime_05', k=1.1), -2), (0, sweep(160, 720, .22, bend=.8, h=(1, .4, .2)), -2), (.2, smp('pop1', k=.7), -4), (.24, run(M, [66, 60], .12, 112, .3), -5), (.22, sweep(240, 520, .3, vib=.1, vr=14, curve=3), -9))
+@snd('gulp', -18)
+def _(i): return mix((0, sweep(92, 260, .5, a=.12, curve=2, h=(1, .5, .3, .15), vib=.07, vr=12), 0), (.1, bubs(7, .45, (.5, 1.)), -4), (.5, smp('plop_01', k=.6), -4))
+@snd('rise', -21, 2)
+def _(i): return mix((0, sweep(78 + 12 * i, 215 + 25 * i, .75, a=.1, curve=1.6, h=(1, .55, .35, .2, .1), vib=.05, vr=9), 0), (0, noise(.75, 260, 900, .9, .25, 2.5), -7), (.1, bubs(6, .6, (.6, 1.2)), -7))
+@snd('slam', -12, 2)
+def _(i): return room(mix((0, smp(['slam_02', 'slam_04'][i], hi=1700), 0), (0, sweep(135, 36, .45), 1), (0, smp('splash_04', k=.7, hi=3200), -4), (.01, smp('slime_08', k=.6), -4), (.05, noise(.8, 620, 130, .8, .02, 4), -5), (.08, bubs(10, .7, (.6, 1.4)), -8)), -21, .6)
+@snd('sweep', -14)
+def _(i): return mix((0, noise(1.7, 260, 1100, .9, .5, 2.2), 0), (.25, smp('swish-9', k=.32), -2), (.7, smp('swish-7', k=.35), -3), (0, sweep(70, 150, 1.4, a=.3, curve=1.6, h=(1, .5, .3)), -5), (.2, bubs(12, 1.3, (.7, 1.6)), -9))
+@snd('splot', -21, 3)
+def _(i): return mix((0, smp(['slime_09', 'slime_12', 'slime_16'][i], k=.75), 0), (0, sweep(260 - 30 * i, 80, .15), -4), (.04, smp('drop_002', k=.7 + .1 * i), -6))
+@snd('jet', -11)
+def _(i): return room(mix((0, noise(1.5, 900, 2600, .7, .05, 2.6, .5), 0), (0, smp('splash_04', k=.8), -2), (.25, smp('splash_12', k=.7), -4), (0, sweep(160, 46, .6), -1), (0, bubs(24, 1.3, (.7, 1.8)), -5), (.1, sweep(300, 900, .5, vib=.06, vr=13), -14)), -19, .7)
+@snd('whale', -14)
+def _(i): return room(mix((0, sweep(150, 390, .85, a=.2, curve=1.2, h=(1, .5, .22, .1), vib=.03, vr=5), 0), (.8, sweep(400, 205, 1.05, a=.12, curve=1.8, h=(1, .5, .22, .1), vib=.045, vr=5.5), 0), (.2, bubs(9, 1.4, (.6, 1.2)), -9), (1.1, run(H, [67, 72, 76, 79], .07, 90, .6), -7)), -9, 1.4)
+
+OCTO = 'swim bubble ink squash bop pearl octoko grab gulp rise slam sweep splot jet whale'.split()
 SNOW = 'fling pack puff pow snowman thaw rumble crash'.split()
 KART = 'count start boost mini charge1 charge2 hop box item toss warn goo shield unshield wall bump kland trick spin fall back rocket pass up down horn finish'.split()
 # ---- 이어지는 소리(엔진, 미끄러짐, 바람, 분사): 끝과 처음이 맞물리게 겹친다
@@ -172,11 +206,13 @@ def sheet(clips, out, br, ch):
         g = np.zeros((2, int(np.ceil((y2.shape[1] / SR + .07) * 1000) / 1000 * SR))); g[:, :y2.shape[1]] = y2; parts.append(g); t += g.shape[1] / SR
     x = np.concatenate(parts, 1); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-ac', str(ch), '-c:a', 'libmp3lame', '-b:a', br, out], input=x.T.astype(np.float32).tobytes(), check=True); return at
 if __name__ == '__main__':
-    only = '--snow' in sys.argv; argv = [a for a in sys.argv if a != '--snow']; sys.argv = argv      # --snow: 눈싸움 소리만 다시 만든다
-    out = sys.argv[1]; os.makedirs(out, exist_ok=True); jobs = [(k, i) for k, v in C.items() for i in range(v[2]) if not only or k in SNOW]
+    MORE = {'snow': SNOW, 'octo': OCTO}; only = next((k for k in MORE if '--' + k in sys.argv), None); sys.argv = [a for a in sys.argv if a != f'--{only}']      # --snow, --octo: 그 맵 소리만 다시 만든다
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True); jobs = [(k, i) for k, v in C.items() for i in range(v[2]) if not only or k in MORE[only]]; own = KART + SNOW + OCTO
     with Pool(4) as p: res = p.map(one, jobs, 1)
-    A = [(k, y, 0) for (k, i), y in zip(jobs, res) if k not in KART + SNOW]; N = [(k, y, 0) for (k, i), y in zip(jobs, res) if k in SNOW]; B = [(k, y, 0) for (k, i), y in zip(jobs, res) if k in KART]
+    pick = lambda f: [(k, y, 0) for (k, i), y in zip(jobs, res) if f(k)]
     if len(sys.argv) > 2:                        # 따로따로도 남긴다(확인용)
         import soundfile as sf; os.makedirs(sys.argv[2], exist_ok=True); [sf.write(f'{sys.argv[2]}/{k}{i}.wav', y.T, SR) for (k, i), y in zip(jobs, res)]; [sf.write(f'{sys.argv[2]}/loop-{k}.wav', y.T, SR) for k, y in loops().items() if not only]
-    m = {**json.load(open(out + '/sfx.json')), 'snow': sheet(N, out + '/snow.mp3', '112k', 2)} if only else {'snow': sheet(N, out + '/snow.mp3', '112k', 2), 'sfx': sheet(A, out + '/sfx.mp3', '112k', 2), 'kart': sheet(B, out + '/kart.mp3', '112k', 2), 'loops': sheet([(k, y, 1) for k, y in loops().items()], out + '/loops.mp3', '80k', 1)}
+    new = {n: sheet(pick(lambda k: k in l), f'{out}/{n}.mp3', '112k', 2) for n, l in MORE.items() if only in (None, n)}
+    if only: m = {**json.load(open(out + '/sfx.json')), **new}
+    else: m = {**new, 'sfx': sheet(pick(lambda k: k not in own), out + '/sfx.mp3', '112k', 2), 'kart': sheet(pick(lambda k: k in KART), out + '/kart.mp3', '112k', 2), 'loops': sheet([(k, y, 1) for k, y in loops().items()], out + '/loops.mp3', '80k', 1)}
     json.dump(m, open(out + '/sfx.json', 'w'), separators=(',', ':')); print({k: len(v) for k, v in m.items()}, {f: os.path.getsize(f'{out}/{f}') // 1000 for f in os.listdir(out)})

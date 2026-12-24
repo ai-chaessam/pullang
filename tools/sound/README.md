@@ -1,6 +1,6 @@
 # 소리 만들기
 
-- `make.py` 효과음 62가지를 만들어 `sfx.mp3`(함께 쓰는 소리), `kart.mp3`(카트), `snow.mp3`(눈싸움), `loops.mp3`(엔진, 미끄러짐, 바람, 분사)와 자리표 `sfx.json` 을 낸다. 녹음한 소리, 악기, 셈으로 만든 소리를 겹치고, 귀에 들리는 크기를 맞춘다.
+- `make.py` 효과음 77가지를 만들어 `sfx.mp3`(함께 쓰는 소리), `kart.mp3`(카트), `snow.mp3`(눈싸움), `octo.mp3`(대왕 문어), `loops.mp3`(엔진, 미끄러짐, 바람, 분사)와 자리표 `sfx.json` 을 낸다. 녹음한 소리, 악기, 셈으로 만든 소리를 겹치고, 귀에 들리는 크기를 맞춘다.
 - `music.py` 배경음악에서 되돌아가는 자리를 찾고, 크기를 맞추고, 앞뒤를 0.15초씩 겹쳐 끊기지 않게 한다.
 - 화면에서는 `public/js/audio.js` 가 쓴다. 효과음을 더하면 `make.py` 에 `@snd('이름', 크기)` 로 적고 다시 만든다. 곡을 바꾸면 `audio.js` 의 `TUNES` 에 한 바퀴 길이를 적는다. 파일을 바꾸면 `sw.js` 의 `CACHE` 숫자를 올린다.
 
@@ -16,7 +16,7 @@ pip install numpy scipy librosa pyloudnorm mido soundfile
 SND=<재료 폴더> python tools/sound/make.py public/audio
 ```
 
-뒤에 `--snow` 를 붙이면 눈싸움 소리만 다시 만든다.
+뒤에 `--snow` 나 `--octo` 를 붙이면 그 맵 소리만 다시 만든다.
 
 ```bash
 python tools/sound/music.py <곡 폴더> <만든 곡을 둘 폴더>
@@ -35,6 +35,7 @@ python tools/sound/music.py <곡 폴더> <만든 곡을 둘 폴더>
 | 꼬리 뺏기 | Synesthesia | synesthesia |
 | 우리 반 숲속 마을 | Good Morning (Cakeflaps, 고를 수 있는 조건 가운데 CC0) | good-morning |
 | 눈싸움 대작전 | Happy synths loop with slight christmas feeling (Snabisch) | happy-synths-loop-with-slight-christmas-feeling |
+| 대왕 문어 대소동 | Pirate's Orchestra | pirates-orchestra-208 |
 | 말랑 카트, 마지막 경주 | Blossom Mountain, Climax | blossom-mountainremake |
 
 효과음 재료: 100-cc0-sfx, 40-cc0-water-splash-slime-sfx, interface-sounds(Kenney), some-sounds-0(카트 엔진), swishes-sound-pack, balloon-sounds, pop-sounds, spring-sounds, impact, 4-dry-snow-steps, 9-wet-snow-steps, rocket-engine, thruster, boost-or-launch-or-thruster-sound-effect
