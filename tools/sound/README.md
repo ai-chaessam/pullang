@@ -26,11 +26,11 @@ python tools/sound/music.py <곡 폴더> <만든 곡을 둘 폴더>
 | 쓰는 곳 | 곡 | 주소(opengameart.org/content/) |
 |---|---|---|
 | 대기실 | Somewhere in the Elevator | somewhere-in-the-elevator |
-| 바닥 무너지기 | Bouncy Hamster Dancing | bouncy-hamster-dancing-menu-music |
+| 바닥 무너지기 | Flowerbed Fields | flowerbed-fields-loop |
 | 문 뚫고 달리기 | Sky Blue Street | sky-blue-street |
 | 구르는 통 건너기 | Wacky Workings | wacky-workings |
 | 마지막 한 마리 | Children's March Theme | childrens-march-theme |
-| 꼬리 뺏기 | Starlight City | starlight-city-loop-included |
+| 꼬리 뺏기 | Synesthesia | synesthesia |
 | 말랑 카트, 마지막 경주 | Blossom Mountain, Climax | blossom-mountainremake |
 
 효과음 재료: 100-cc0-sfx, 40-cc0-water-splash-slime-sfx, interface-sounds(Kenney), some-sounds-0(카트 엔진), swishes-sound-pack, balloon-sounds, pop-sounds, spring-sounds, impact, rocket-engine, thruster, boost-or-launch-or-thruster-sound-effect

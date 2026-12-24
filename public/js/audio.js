@@ -1,7 +1,7 @@
 // 소리. 효과음은 한 줄로 이어 붙인 파일(audio/sfx.mp3, kart.mp3, loops.mp3)에서 잘라 쓰고, 배경음악은 맵마다 한 곡이다.
 // 만드는 법과 출처는 tools/sound/README.md
 const PRE = .15;                       // 곡 앞에 덧붙인 길이. 여기부터 한 바퀴를 돈다
-const TUNES = { lobby: 61.4458, floor: 29.53846, door: 116.36365, roll: 39.61168, last: 64, tail: 100.17392, kart: 102.85714, kartfast: 92.90322 };      // 한 바퀴(초)
+const TUNES = { lobby: 61.4458, floor: 105.93104, door: 116.36365, roll: 39.61168, last: 64, tail: 96, kart: 102.85714, kartfast: 92.90322 };      // 한 바퀴(초)
 const BARS = 13.71429;                // 카트 곡의 여덟 마디
 const PITCHED = 'tick go card pick good bad drum fanfare gong count start item up down horn finish charge1 charge2 warn'.split(' ');      // 높이를 바꾸면 안 되는 소리
 const GAPS = { pass: 900, up: 600, down: 2200, drop: 80, pit: 90, toss: 250, bump: 180 };      // 너무 자주 울리지 않게(밀리초)
