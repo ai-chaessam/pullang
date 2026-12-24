@@ -9,7 +9,8 @@ import * as Octo from './octo.js';
 import * as Hide from './hide.js';
 import * as Gulp from './gulp.js';
 import * as Cook from './cook.js';
-const COURSE = { door: Door, roll: Roll, last: Cake, tail: Yard, woods: Woods, snow: Snow, octo: Octo, hide: Hide, gulp: Gulp, cook: Cook };           // 바닥 맵이 아닌 맵은 제 파일의 pre 와 post 로 움직인다
+import * as Moon from './moon.js';
+const COURSE = { door: Door, roll: Roll, last: Cake, tail: Yard, woods: Woods, snow: Snow, octo: Octo, hide: Hide, gulp: Gulp, cook: Cook, moon: Moon };           // 바닥 맵이 아닌 맵은 제 파일의 pre 와 post 로 움직인다
 
 export const F = { DASH: 1, FROZEN: 2, GIANT: 4, FAST: 8, GHOST: 16, SWIM: 32, AIR: 64, AWAY: 128, SPLAT: 256 };
 export const SENT = 127 | F.SPLAT;          // 기기가 스스로 알리는 상태
@@ -101,7 +102,7 @@ function sink(b, now) {
 }
 
 export function respawn(b, rd, now, side = b.side) {
-  if (rd.map === 'door') return Door.respawnDoor(b, rd); if (rd.map === 'roll') return Roll.respawnRoll(b, rd); if (rd.map === 'last') return Cake.respawnCake(b, rd); if (rd.map === 'tail') return Yard.respawnYard(b, rd); if (rd.map === 'snow') return Snow.respawnSnow(b, rd); if (rd.map === 'octo') return Octo.respawnOcto(b, rd); if (rd.map === 'hide') return Hide.respawnHide(b, rd); if (rd.map === 'gulp') return Gulp.respawnGulp(b, rd); if (rd.map === 'cook') return Cook.respawnCook(b, rd); if (rd.map === 'woods') return Woods.respawnWoods(b);
+  if (rd.map === 'door') return Door.respawnDoor(b, rd); if (rd.map === 'roll') return Roll.respawnRoll(b, rd); if (rd.map === 'last') return Cake.respawnCake(b, rd); if (rd.map === 'tail') return Yard.respawnYard(b, rd); if (rd.map === 'snow') return Snow.respawnSnow(b, rd); if (rd.map === 'octo') return Octo.respawnOcto(b, rd); if (rd.map === 'hide') return Hide.respawnHide(b, rd); if (rd.map === 'gulp') return Gulp.respawnGulp(b, rd); if (rd.map === 'cook') return Cook.respawnCook(b, rd); if (rd.map === 'moon') return Moon.respawnMoon(b, rd); if (rd.map === 'woods') return Woods.respawnWoods(b);
   const L = layoutOf(rd), c = L.centers[side] || { x: 0, z: 0 }, w = L.centers[side] ? L.R * 1.1 : 3;
   let x = c.x, z = c.z;
   for (let k = 0; k < 16; k++) {

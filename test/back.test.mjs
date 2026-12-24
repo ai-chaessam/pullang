@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { GameRoom, isArena } from '../public/js/core/game.js';
-const MAPS = ['floor', 'door', 'roll', 'last', 'tail', 'kart', 'snow', 'octo', 'hide', 'gulp', 'cook'];
+const MAPS = ['floor', 'door', 'roll', 'last', 'tail', 'kart', 'snow', 'octo', 'hide', 'gulp', 'cook', 'moon'];
 const mk = map => { let now = 1e6; const out = [], g = new GameRoom({ send: (c, m) => out.push([c, JSON.parse(JSON.stringify(m))]), now: () => now, settings: { map, count: 5, bots: 3, time: 12 } }); const join = (c, t, name) => { g.attach(c); g.onMsg(c, { t: 'join', play: true, host: c === 'a', token: t, name }); }; return { g, out, join, run(ms) { for (let i = 0; i < ms; i += 100) { now += 100; g.tick(); } } }; };
 const until = (r, f) => { let n = 0; while (!f(r.g.rd)) { r.run(100); assert.ok(++n < 9000); } };
 for (const map of MAPS) test(`튕겼다가 돌아오기: ${map}`, () => {

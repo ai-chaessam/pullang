@@ -134,7 +134,7 @@ export function leap(b, x, z, k) { Object.assign(b, { leap: { x0: b.x, y0: b.y, 
 export function plan(ai, rd) { [ai.tx, ai.tz] = startSpot(rd); }
 export function drive(b, ai, rd, now, inp) {
   const go = (x, z, v = .92) => { const dx = x - b.x, dz = z - b.z, d = Math.hypot(dx, dz); if (d < .35) inp.x = inp.z = 0; else { inp.x = dx / d * v; inp.z = dz / d * v; } return d; };
-  if (b.swim && rd.phase === 'run') { if (now > (ai.look || 0)) { ai.look = now + 900 + Math.random() * 1500; ai.go = Math.random() < .5 ? -1 : 1; } const d = Math.hypot(b.x, b.z) || 1, v = .55 * ai.go; inp.x = -b.z / d * v; inp.z = b.x / d * v; return; }      // 볼풀에서는 케이크를 빙 돈다
+  if (b.swim && rd.phase === 'run') { if (!ai.go || now > (ai.look || 0)) { ai.look = now + 900 + Math.random() * 1500; ai.go = Math.random() < .5 ? -1 : 1; } const d = Math.hypot(b.x, b.z) || 1, v = .55 * ai.go; inp.x = -b.z / d * v; inp.z = b.x / d * v; return; }      // 볼풀에서는 케이크를 빙 돈다
   if (rd.phase !== 'run') { if (rd.phase === 'rest' || rd.phase === 'reveal') inp.x = inp.z = 0; else go(ai.tx ?? b.x, ai.tz ?? b.z, .7); return; }
   const C = cakeOf(rd), k = Math.min(2, tierOf(b.y)), T = C.tiers[k], here = pieceAt(rd, k, b.x, b.z), left = i => goneAt(i, rd, now) - now, rain = (rd.toss || []).filter(o => o.at > now && o.k === k && Math.hypot(o.x - b.x, o.z - b.z) < 5), near = (o, x, z) => Math.hypot(o.x - x, o.z - z) < reach(o.big) + .5;
   for (const o of rain) if (ai.saw !== o.i && near(o, b.x, b.z)) { ai.saw = o.i; if (Math.random() < ai.skill * .75) ai.look = now + 120; else ai.off = o.i; }        // 그림자를 보면 피한다. 못 볼 때도 있다

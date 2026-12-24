@@ -2,7 +2,7 @@
 import { partOf } from './core/bank.js';
 import { soloSettings } from './core/solo.js';
 import { $, $$, store, esc } from './util.js';
-const POSTERS = ['cook', 'gulp', 'hide', 'octo', 'snow', 'kart', 'tail', 'last', 'roll', 'door', 'floor'];
+const POSTERS = ['moon', 'cook', 'gulp', 'hide', 'octo', 'snow', 'kart', 'tail', 'last', 'roll', 'door', 'floor'];
 
 export function home({ go, play, st, half }) {
   // 방 코드

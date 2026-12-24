@@ -1,7 +1,7 @@
-// 소리. 효과음은 한 줄로 이어 붙인 파일(audio/sfx.mp3, kart.mp3, snow.mp3, octo.mp3, hide.mp3, gulp.mp3, cook.mp3, loops.mp3)에서 잘라 쓰고, 배경음악은 맵마다 한 곡이다.
+// 소리. 효과음은 한 줄로 이어 붙인 파일(audio/sfx.mp3, kart.mp3, snow.mp3, octo.mp3, hide.mp3, gulp.mp3, cook.mp3, moon.mp3, loops.mp3)에서 잘라 쓰고, 배경음악은 맵마다 한 곡이다.
 // 만드는 법과 출처는 tools/sound/README.md
 const PRE = .15;                       // 곡 앞에 덧붙인 길이. 여기부터 한 바퀴를 돈다
-const TUNES = { lobby: 61.4458, floor: 105.93104, door: 116.36365, roll: 39.61168, last: 64, tail: 96, kart: 102.85714, kartfast: 92.90322, woods: 121.08109, snow: 84, octo: 106.65889, hide: 106.66701, gulp: 87.65218, cook: 80.0002 }, OWN = ['kart', 'snow', 'octo', 'hide', 'gulp', 'cook'];      // 한 바퀴(초)
+const TUNES = { lobby: 61.4458, floor: 105.93104, door: 116.36365, roll: 39.61168, last: 64, tail: 96, kart: 102.85714, kartfast: 92.90322, woods: 121.08109, snow: 84, octo: 106.65889, hide: 106.66701, gulp: 87.65218, cook: 80.0002, moon: 100.17392 }, OWN = ['kart', 'snow', 'octo', 'hide', 'gulp', 'cook', 'moon'];      // 한 바퀴(초)
 const BARS = 13.71429;                // 카트 곡의 여덟 마디
 const PITCHED = 'tick go card pick good bad drum fanfare gong count start item up down horn finish charge1 charge2 warn level uhoh honk ding coin king bell hex hot'.split(' ');      // 높이를 바꾸면 안 되는 소리
 const GAPS = { pass: 900, up: 600, down: 2200, drop: 80, pit: 90, toss: 250, bump: 180, puff: 70, fling: 60, pack: 90, bop: 90, swim: 90, splot: 60, slam: 120, rise: 160, heart: 300, morph: 90, thunk: 90, nom: 60, swallow: 120, crunch: 160, chomp: 200, honk: 500, pop: 300, lift: 60, pat: 60, dish: 90, coin: 70, ding: 120, bell: 350, rolly: 200, hot: 700, huff: 250, sizzle: 150 };      // 너무 자주 울리지 않게(밀리초)
