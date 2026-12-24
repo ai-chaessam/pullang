@@ -71,3 +71,12 @@ body:is([data-role=student],[data-role=solo])[data-map=kart]:is([data-room=lobby
 @media(max-aspect-ratio:1/1){#race{top:calc(150px + var(--t))}}
 @media(max-height:480px){.kacts{transform:scale(.8);transform-origin:100% 100%}#mini{width:104px}#place b{font-size:46px}}
 body[data-map=kart][data-phase=rest] #place{display:none}
+/* 우리 반 숲속 마을 */
+#wood,#bSay{display:none}body[data-room=woods] #wood{display:flex;position:absolute;left:calc(12px + var(--l));top:calc(12px + var(--t));align-items:center;gap:6px 14px;flex-wrap:wrap;max-width:calc(100vw - 170px);pointer-events:none}
+#wName{font:400 24px/1.2 var(--fat);color:#fff6dc;background:#8a5227;border-radius:16px;padding:8px 18px 9px;box-shadow:inset 0 -5px 0 rgba(60,25,0,.28)}#wInfo{display:flex;gap:6px;flex-wrap:wrap}#wInfo span{background:rgba(255,255,255,.92);border-radius:99px;padding:6px 14px;font-size:15px;white-space:nowrap}#wInfo b{color:#c9371f}
+body[data-role=woods][data-room=woods] :is(.acts,#stick){display:flex}body[data-role=woods] #bSay{display:block}body[data-room=woods] #lobby,body[data-room=woods] #wait{display:none}
+#says{position:absolute;right:calc(116px + var(--r));top:calc(10px + var(--t));display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:12px}#says[hidden]{display:none}#says button{background:#e6f9ee;border-radius:14px;min-height:52px;padding:6px 14px;font:400 18px/1.1 var(--fat)}#says button:active{background:var(--lemon)}
+#room::after{content:"";position:absolute;inset:0;background:#fff3c4;opacity:0;pointer-events:none;transition:opacity .4s}body.fly #room::after{opacity:1}#callAll{margin-top:8px}
+@media(hover:hover) and (pointer:fine){body[data-role=woods] .keys{display:block}}@media(max-aspect-ratio:1/1){#says{right:10px;top:calc(120px + var(--t));left:10px}body[data-room=woods] #wood{top:calc(62px + var(--t));max-width:calc(100vw - 24px)}}@media(max-height:480px){#wName{font-size:19px;padding:5px 14px 7px}#says button{min-height:42px;font-size:16px}}
+/* 우리 반을 부르는 단추가 있으면 대기실 판을 조금 줄인다 */
+#lobby #callAll:not([hidden]){display:block;margin:10px auto 0;font-size:20px;padding:11px 24px 15px}#lobby:has(#callAll:not([hidden])){gap:8px;padding-top:18px;padding-bottom:16px}@media(min-aspect-ratio:1/1){#lobby:has(#callAll:not([hidden])) #qr svg{max-width:min(300px,30vh)}}

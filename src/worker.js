@@ -1,7 +1,8 @@
 import { DurableObject } from 'cloudflare:workers';
 import { GameRoom, cleanSettings } from '../public/js/core/game.js';
 import { db, saveLesson, sweep, LIFE } from './db.js';
-import { ban, json, readBody, classFor, setRoom, studentBy } from './ban.js';
+import { ban, json, readBody, classFor, setRoom, studentBy, woodsFor } from './ban.js';
+export { Woods } from './woods.js';
 import { part } from './video.js';
 
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
@@ -12,7 +13,7 @@ export default {
     if (p.startsWith('/video/')) return part(req, await env.ASSETS.fetch(new Request(url, { method: 'GET' })));
     if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
     if (from && from !== url.origin) return json({ error: 'origin' }, 403);        // 다른 사이트가 몰래 부르지 못하게
-    const room = code => env.ROOM.get(env.ROOM.idFromName(code));
+    const room = code => env.ROOM.get(env.ROOM.idFromName(code)), woods = id => env.WOODS.get(env.WOODS.idFromName('c' + id));
     try {
       if (p === '/api/visit' && req.method === 'POST') return await visit(env);
       if (p === '/api/room' && req.method === 'POST') {
@@ -30,7 +31,12 @@ export default {
         if (m[2]) return req.headers.get('upgrade') === 'websocket' ? await room(m[1]).fetch(req) : json({ error: 'ws' }, 426);
         return json(await room(m[1]).exists());
       }
-      return await ban(req, env, p, async code => (await room(code).exists()).ok) || json({ error: 'not found' }, 404);
+      const w = p.match(/^\/api\/woods\/(\d{1,12})\/(ws|watch)$/);
+      if (w) {
+        if (req.headers.get('upgrade') !== 'websocket') return json({ error: 'ws' }, 426); const watch = w[2] === 'watch', c = await woodsFor(env, req, w[1], watch), h = new Headers(req.headers); h.set('x-watch', watch ? '1' : '0');
+        if (c) return await woods(c.id).fetch(new Request(req, { headers: h })); const [client, ws] = Object.values(new WebSocketPair()); ws.accept(); ws.close(4005, ''); return new Response(null, { status: 101, webSocket: client });
+      }
+      return await ban(req, env, p, async code => (await room(code).exists()).ok, woods) || json({ error: 'not found' }, 404);
     } catch (e) { console.error(p, e.stack); return json({ error: 'server' }, 500); }
   },
   scheduled(_, env) { return sweep(env); },          // 하루 한 번, 1년 지난 기록을 지운다

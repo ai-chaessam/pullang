@@ -1,7 +1,7 @@
 // 소리. 효과음은 한 줄로 이어 붙인 파일(audio/sfx.mp3, kart.mp3, loops.mp3)에서 잘라 쓰고, 배경음악은 맵마다 한 곡이다.
 // 만드는 법과 출처는 tools/sound/README.md
 const PRE = .15;                       // 곡 앞에 덧붙인 길이. 여기부터 한 바퀴를 돈다
-const TUNES = { lobby: 61.4458, floor: 105.93104, door: 116.36365, roll: 39.61168, last: 64, tail: 96, kart: 102.85714, kartfast: 92.90322 };      // 한 바퀴(초)
+const TUNES = { lobby: 61.4458, floor: 105.93104, door: 116.36365, roll: 39.61168, last: 64, tail: 96, kart: 102.85714, kartfast: 92.90322, woods: 121.08109 };      // 한 바퀴(초)
 const BARS = 13.71429;                // 카트 곡의 여덟 마디
 const PITCHED = 'tick go card pick good bad drum fanfare gong count start item up down horn finish charge1 charge2 warn'.split(' ');      // 높이를 바꾸면 안 되는 소리
 const GAPS = { pass: 900, up: 600, down: 2200, drop: 80, pit: 90, toss: 250, bump: 180 };      // 너무 자주 울리지 않게(밀리초)
@@ -45,7 +45,7 @@ export const Sound = {
   // 배경음악. 문제를 풀 때는 벽 너머처럼 작고 먹먹하게, 뛰기 시작하면 또렷하게 들린다
   scene(rd) {
     if (!rd) { map = null; return this.tune(); } const p = rd.phase, home = p === 'lobby' || p === 'end', kart = rd.map === 'kart', cue = kart && p === 'run';
-    map = { tune: home ? 'lobby' : kart && rd.n === rd.total && (p === 'run' || p === 'rest') ? 'kartfast' : rd.map || 'floor', hot: p === 'decide' || p === 'run', vol: p === 'lock' ? .12 : p === 'think' ? .3 : home ? .5 : p === 'intro' || p === 'reveal' ? .42 : p === 'rest' ? .4 : .62, late: p === 'end' ? 3.4 : 0, cue: !cue ? -1 : rd.n === rd.total ? 0 : ((rd.n - 1) * 3 % 7) * BARS, wait: cue }; if (kart) { this.load('kart'); this.load('loops'); } this.tune();
+    map = { tune: home ? 'lobby' : kart && rd.n === rd.total && (p === 'run' || p === 'rest') ? 'kartfast' : rd.map || 'floor', hot: p === 'decide' || p === 'run' || p === 'free', vol: p === 'lock' ? .12 : p === 'think' ? .3 : home ? .5 : p === 'intro' || p === 'reveal' ? .42 : p === 'rest' ? .4 : p === 'free' ? .5 : .62, late: p === 'end' ? 3.4 : 0, cue: !cue ? -1 : rd.n === rd.total ? 0 : ((rd.n - 1) * 3 % 7) * BARS, wait: cue }; if (kart) { this.load('kart'); this.load('loops'); } this.tune();
   },
   go() { if (map?.wait) { map.wait = false; this.tune(); } },      // 카트는 '출발!'에 맞춰 음악을 터뜨린다
   async tune() {

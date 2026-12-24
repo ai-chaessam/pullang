@@ -4,8 +4,8 @@
   "main": "src/worker.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "public", "binding": "ASSETS", "run_worker_first": ["/api/*", "/video/*"] },
-  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }] },
-  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }],
+  "durable_objects": { "bindings": [{ "name": "ROOM", "class_name": "Room" }, { "name": "WOODS", "class_name": "Woods" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Room"] }, { "tag": "v2", "new_sqlite_classes": ["Woods"] }],
   // id 를 적지 않으면 처음 배포할 때 D1 이 저절로 만들어진다
   "d1_databases": [{ "binding": "DB", "database_name": "pullang-db" }],
   // 구글 로그인 번호(비밀이 아님). 구글 클라우드에서 만든 뒤 여기에 적는다

@@ -2,6 +2,7 @@
 import { step, newBody, flagsOf, F, SENT, RADIUS } from './core/physics.js';
 import { ballHits } from './core/game.js';
 import { nearest, worth, flyAt, flyCount, READY } from './core/yard.js';
+import * as Woods from './core/woods.js';
 import * as Drive from './drive.js';
 const SEND = 190;            // 내 위치는 이 간격(밀리초)보다 자주 보내지 않는다
 export class Play {
@@ -18,7 +19,7 @@ export class Play {
       case 'leave': this.tails.delete(m.id); av.remove(m.id); this.people.delete(m.id); this.ui.people?.(); break;
       case 'p': for (let i = 0; i < m.l.length; i += 6) { const [id, x, y, z, r, f] = m.l.slice(i, i + 6), a = av.map.get(id); if (!a) continue; a.ghost = !!(f & F.GHOST); if (a.local) continue; if (this.kart) { Drive.heard(a, m.s, x, y, z, r, f); continue; } const splash = (f & F.SWIM) && !(a.lf & F.SWIM); a.lf = f; if (a.buf.length > 30) a.buf.splice(0, 20); a.buf.push({ t: m.s, x: x / 100, y: y / 100, z: z / 100, r: r / 100, f }); if (splash) { this.stage.fx.splash(x / 100, z / 100, .8); snd.play('pit', .5); } } break;
       case 'rd': this.setRd(m.rd); break;
-      case 'hit': { const a = av.map.get(m.id); if (!a) break; av.bump(m.id, 8); av.bump(m.by, 5); this.stage.fx.puff(a.x, a.y + .6, a.z, 7); snd.play('hit', m.id === this.id || m.by === this.id ? 1 : .35); if (m.id === this.id) { Object.assign(this.me, { vx: m.dx, vz: m.dz, vy: 4.5, ground: false }); this.stage.shake = .8; } break; }
+      case 'hit': { const a = av.map.get(m.id); if (!a) break; av.bump(m.id, 8); av.bump(m.by, 5); this.stage.fx.puff(a.x, a.y + .6, a.z, 7); snd.play('hit', m.id === this.id || m.by === this.id ? 1 : .35); if (m.id === this.id && !this.me.ride) { Object.assign(this.me, { vx: m.dx, vz: m.dz, vy: 4.5, ground: false }); this.stage.shake = .8; } break; }
       case 'melt': { const o = this.rd.melt; for (let i = 0; i < m.l.length; i += 2) if (!(o[m.l[i]] <= m.l[i + 1])) o[m.l[i]] = m.l[i + 1]; break; }
       case 'fix': { for (const i of m.l) this.rd.fix[i] = m.at; const a = av.map.get(m.id); if (a && m.id !== this.id) this.stage.fx.ring(a.x, a.y + .2, a.z, 2.4, .5, '#ffe14a'); break; }
       case 'out': this.rd.left = m.left; this.ui.out?.(m); break;
@@ -31,6 +32,10 @@ export class Play {
       case 'gifts': this.gifts = m.l; break;
       case 'got': { const g = this.gifts.find(g => g.i === m.i); this.gifts = this.gifts.filter(g => g.i !== m.i); if (g) this.stage.fx.confetti(g.x, 1, g.z, 16, 5); if (m.id === this.id) { snd.play('pick'); if (m.item === 'giant') this.me.giant = 8; if (m.item === 'fast') this.me.fast = 8; if (m.item === 'ball') this.ammo = 3; this.ui.item?.(m.item, this.ammo); } break; }
       case 'emote': { const a = av.map.get(m.id); if (a) { a.emote = m.e; a.emoteT = 1.9; } break; }
+      // 숲속 마을: 공을 찼다, 골이 들어갔다, 선생님이 부른다
+      case 'kick': { const far = this.rd.ball && Math.hypot(m.b.x - this.rd.ball.x, m.b.z - this.rd.ball.z), mine = m.b.by === this.id; this.rd.ball = m.b; if (m.b.vx || m.b.vz) { if (!mine) snd.play('bonk', .25); } else if (far > 1) this.stage.fx.ring(Woods.FIELD.x, .1, Woods.FIELD.z, 2, .5); break; }
+      case 'goal': { this.rd.goals = m.goals; const x = Woods.FIELD.x + (m.side ? 1 : -1) * Woods.FIELD.hx; this.stage.fx.confetti(x, 1.5, Woods.FIELD.z, 70, 10); const a = av.map.get(m.by); if (a) { a.emote = 5; a.emoteT = 1.9; } snd.play('good', m.by === this.id ? 1 : .4); this.ui.goal?.(m); break; }
+      case 'call': this.stage.woods.calling = this.now(); if (this.me) Object.assign(this.me, { ride: { k: 'up', t: 0 }, slide: false }); this.ui.call?.(m); break;
       case 'end': this.end = m.end; break;
       default: this.ui.msg?.(m);
     }
@@ -44,7 +49,7 @@ export class Play {
   // 카트에 타거나 내린다
   swap(k) { this.kart = k; this.me = null; this.stage.cut = true; for (const p of this.people.values()) { const a = this.stage.av.map.get(p.id); if (!a) continue; a.buf.length = 0; const c = { ...p, x: k ? 890 - Math.random() * 34 : (Math.random() - .5) * 6, y: 0, z: (Math.random() - .5) * 6, r: 0 }; if (k) { Drive.seat(this, c); continue; } Drive.unseat(this, a); Object.assign(a, { x: c.x, y: 0, z: c.z, lx: c.x, ly: 0, lz: c.z, f: 0 }); if (a.local) this.me = newBody(c.x, c.z); } this.sound.engine?.(0); }
   setRd(rd) {
-    const prev = this.rd; this.rd = rd; if ((rd.map === 'kart') !== this.kart && rd.phase !== 'end') this.swap(rd.map === 'kart'); const same = prev.n === rd.n; rd.melt = same && prev.melt || {}; rd.fix = same && prev.fix || {}; const isNew = prev.phase !== rd.phase || prev.n !== rd.n; if (!isNew) return this.ui.rd?.(rd, false); if (rd.map === 'tail') this.setTails(rd); if (this.kart) Drive.phase(this, rd);
+    const prev = this.rd; this.rd = rd; if (rd.map === 'woods') this.hunt(rd); if ((rd.map === 'kart') !== this.kart && rd.phase !== 'end') this.swap(rd.map === 'kart'); const same = prev.n === rd.n; rd.melt = same && prev.melt || {}; rd.fix = same && prev.fix || {}; const isNew = prev.phase !== rd.phase || prev.n !== rd.n; if (!isNew) return this.ui.rd?.(rd, false); if (rd.map === 'tail') this.setTails(rd); if (this.kart) Drive.phase(this, rd);
     this.fired = {}; if (rd.phase === 'intro') { this.ammo = 0; this.balls = []; if (this.me) this.me.giant = this.me.fast = 0; this.sound.play(this.kart && rd.n === rd.total && rd.n > 1 ? 'horn' : 'card'); }
     if (rd.phase === 'decide') { this.stage.setChoices(rd.c); this.sound.play('go'); }
     if (rd.phase === 'run') { const r = rd.res?.[this.id], good = !!r && r[0] === rd.answer; if (this.me && !this.kart) Object.assign(this.me, { good, cush: good ? 1 : 0, steps: [], patch: null }); if (!this.kart) this.sound.play('go'); }
@@ -55,6 +60,12 @@ export class Play {
     this.sound.scene?.(rd); if (rd.phase === 'end') { this.sound.engine?.(0); this.sound.play('fanfare'); }
     this.ui.rd?.(rd, true);
   }
+  // 오늘의 황금 도토리. 찾은 것은 이 기기에만 적어 둔다
+  hunt(rd) { const day = Math.floor((this.now() + 9 * 36e5) / 864e5); rd.acorns = Woods.acorns(day); let l = []; try { const o = JSON.parse(localStorage.getItem('malang.acorn')); if (o?.day === day) l = o.l; } catch {} this.day = day; this.stage.woods.found = new Set(l); }
+  glade(me, a, now) {
+    const { rd, stage, sound } = this; if (now - (this.kickAt || 0) > 220 && !me.ride) { const k = Woods.kick(me, rd.ball, now); if (k) { this.kickAt = now; rd.ball = { ...k, at: now, by: this.id }; rd.ball.goal = Woods.goalOf(rd.ball); this.net.send({ t: 'kick', ...k }); sound.play('bonk', .5); stage.fx.puff(Woods.FIELD.x + k.x, .3, Woods.FIELD.z + k.z, 5); } }
+    rd.acorns.forEach((o, i) => { const f = stage.woods.found; if (f.has(i) || Math.hypot(o.x - me.x, o.z - me.z) > 1.25 || Math.abs(o.y - .7 - me.y) > 1.7) return; f.add(i); try { localStorage.setItem('malang.acorn', JSON.stringify({ day: this.day, l: [...f] })); } catch {} stage.fx.confetti(o.x, o.y, o.z, 34, 6); stage.fx.ring(o.x, o.y, o.z, 2.4, .5, '#ffe14a'); sound.play(f.size === Woods.ACORNS ? 'fanfare' : 'pick'); this.ui.acorn?.(f.size); });
+  }
   once(k, f) { if (!this.fired[k]) { this.fired[k] = 1; f(); } }
   frame(dt, view) {
     const now = this.now(), { rd, me, stage, sound } = this, av = stage.av, a = av.map.get(this.id);
@@ -64,6 +75,7 @@ export class Play {
       const hunt = rd.map === 'tail' && rd.phase === 'run' && now > rd.runAt + READY, prey = [...this.tails.values()]; me.tn = this.tails.get(this.id)?.h.length || 0;
       if (hunt && inp.dash && me.dashCd <= 0) { const q = nearest(prey, this.id, me.x, me.y, me.z, now, 3.6); if (q) { me.r = Math.atan2(q.x - me.x, q.z - me.z); inp.x = inp.z = 0; } this.reach = now + 420; }      // 가까운 꼬리 쪽으로 몸을 던져 준다
       let left = Math.min(dt, .1); while (left > 1e-4) { const h = Math.min(1 / 60, left); step(me, inp, rd, now - (left - h) * 1000, h); inp.jump = inp.dash = false; left -= h; }
+      if (rd.map === 'woods') this.glade(me, a, now);
       if (hunt && now < this.reach) { const q = nearest(prey, this.id, me.x, me.y, me.z, now); if (q) { this.reach = 0; this.net.send({ t: 'pull', id: q.id }); } }
       if (hunt) for (let i = 0; i < flyCount(rd); i++) if (!rd.got?.includes(i) && now - (this.fired['f' + i] || 0) > 600) { const f = flyAt(rd, i, now); if (Math.hypot(f.x - me.x, f.z - me.z) < 1.35 && Math.abs(f.y - me.y) < 2.2) { this.fired['f' + i] = now; this.net.send({ t: 'fly', i }); } }
       if (inp.ball && (this.ammo > 0 || a.ghost)) { this.ammo = Math.max(0, this.ammo - 1); this.net.send({ t: 'ball', r: me.r }); this.ui.item?.(null, this.ammo); }
@@ -71,7 +83,7 @@ export class Play {
       for (const o of av.map.values()) { if (o === a || (o.f | a.f) & (F.SWIM | F.SPLAT)) continue; const ox = me.x - o.x, oz = me.z - o.z, d = Math.hypot(ox, oz), min = RADIUS * 2 * (me.giant > 0 || o.f & F.GIANT ? 1.5 : 1.08); if (d > min || d < .001 || Math.abs(me.y - o.y) > 1.2 || me.swim) continue; const k = (min - d) * (me.giant > 0 ? .15 : .55); me.x += ox / d * k; me.z += oz / d * k; if (Math.hypot(me.vx, me.vz) > 3 && now - (o.touch || 0) > 260) { o.touch = now; av.bump(o.id, 3); av.bump(this.id, 3); } if (me.dashT > 0 && now - (this.hitAt || 0) > 240) { this.hitAt = now; this.net.send({ t: 'hit', id: o.id, dx: -ox, dz: -oz }); } }
       if (rd.phase === 'decide') for (const g of this.gifts) if (Math.hypot(g.x - me.x, g.z - me.z) < 1.25 && me.y < 1.2 && now - (g.asked || 0) > 500) { g.asked = now; this.net.send({ t: 'pick', i: g.i }); }
       for (const b of this.balls) if (b.by !== this.id && !b.done && me.giant <= 0 && ballHits(b, now, me)) { b.done = true; me.frozen = 1.4; me.vx = me.vz = 0; sound.play('freeze'); }
-      for (const e of me.ev.splice(0)) { if (e === 'splash') { stage.fx.splash(me.x, me.z, 1.4); stage.shake = 1; sound.play('pit'); } else if (e === 'land') { stage.fx.puff(me.x, rd.map === 'floor' || rd.map === 'door' ? 0 : me.y, me.z, 5); sound.play('land', .7); } else if (e === 'bonk') { sound.play('bonk'); stage.shake = .8; } else if (e === 'splat') { sound.play('splat'); stage.shake = 1; av.bump(this.id, 6); } else if (e === 'burst') { sound.play('dash'); stage.shake = 1.2; } else if (e === 'boing') { sound.play('boing'); av.bump(this.id, 6); } else if (e === 'cush') { sound.play('boing'); sound.play('pick'); stage.fx.ring(me.x, me.y + .2, me.z, 3, .6, '#ffe14a'); stage.fx.confetti(me.x, me.y + .5, me.z, 24, 5); av.bump(this.id, 6); } else if (e !== 'respawn') sound.play(e); }
+      for (const e of me.ev.splice(0)) { if (e === 'splash') { stage.fx.splash(me.x, me.z, 1.4); stage.shake = 1; sound.play('pit'); } else if (e === 'land') { stage.fx.puff(me.x, rd.map === 'floor' || rd.map === 'door' ? 0 : me.y, me.z, 5); sound.play('land', .7); } else if (e === 'bonk') { sound.play('bonk'); stage.shake = .8; } else if (e === 'splat') { sound.play('splat'); stage.shake = 1; av.bump(this.id, 6); } else if (e === 'burst') { sound.play('dash'); stage.shake = 1.2; } else if (e === 'boing') { sound.play('boing'); av.bump(this.id, 6); } else if (e === 'cush') { sound.play('boing'); sound.play('pick'); stage.fx.ring(me.x, me.y + .2, me.z, 3, .6, '#ffe14a'); stage.fx.confetti(me.x, me.y + .5, me.z, 24, 5); av.bump(this.id, 6); } else if (e !== 'respawn') sound.play({ whee: 'splash', shot: 'burst', slide: 'slip', gunin: 'drop', hopp: 'boing' }[e] || e); }
       if (me.patch) { this.net.send({ t: 'fix', l: me.patch.l }); me.patch = null; }
       a.x = me.x; a.y = me.y; a.z = me.z; a.r = me.r; a.f = flagsOf(me, a.ghost);
       const p = [me.x, me.y, me.z].map(v => Math.round(v * 100)), key = p.map(v => Math.round(v / 5)) + ',' + a.f; if (now - this.sent > SEND && (key !== this.last || me.steps?.length)) { this.sent = now; this.last = key; this.net.send({ t: 'm', p: [...p, Math.round(me.r * 100), a.f & SENT], ...(me.steps?.length && { s: me.steps.splice(0) }) }); }

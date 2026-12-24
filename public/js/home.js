@@ -1,13 +1,17 @@
 // 처음 화면: 방 코드 넣기, 소개 영상, 시작하는 법, 맵 포스터, 혼자 해 보기 창
 import { partOf } from './core/bank.js';
 import { soloSettings } from './core/solo.js';
-import { $, $$ } from './util.js';
+import { $, $$, store, esc } from './util.js';
 const POSTERS = ['kart', 'tail', 'last', 'roll', 'door', 'floor'];
 
 export function home({ go, play, st, half }) {
   // 방 코드
   const code = $('#hc'); code.oninput = () => code.value = code.value.replace(/\D/g, '').slice(0, 6);
   $('#homeCode').onsubmit = e => { e.preventDefault(); const v = code.value; code.value = ''; go(v.length === 6 ? 'ban-' + v : v.length === 5 ? 'join-' + v : 'join'); };
+
+  // 우리 반 들어가기: 이 기기로 들어간 적이 있으면 바로, 처음이면 반 코드를 넣는다
+  const bans = () => { const l = Object.entries(store.get('malang.bans', {})); $('#myBan').innerHTML = l.map(([c, m]) => `<a class="me" href="#ban-${esc(c)}"><img src="img/c-${esc(m.kind)}.webp" alt="" width="276" height="200"><span><b>${esc(m.cls || '우리 반')} 들어가기</b>${m.no}번 ${esc(m.nick)}</span></a>`).join(''); $('#myBan').hidden = !l.length; return l; };
+  $('#goBan').onclick = () => { const l = bans(); if (l.length === 1) return go('ban-' + l[0][0]); $('#hcT').textContent = l.length ? '어느 반에 들어갈까요?' : '반 코드 여섯 자리를 넣어요'; $('.enter').scrollIntoView({ behavior: 'smooth', block: 'center' }); if (!l.length) code.focus({ preventScroll: true }); };
 
   // 소개 영상: 누를 때만 받는다. 끝나거나 다른 화면으로 가면 처음 그림으로 돌아간다
   const v = $('#tr'), box = v.parentNode, stop = () => { v.pause(); v.controls = false; box.classList.remove('on'); v.removeAttribute('src'); v.load(); };
@@ -31,4 +35,5 @@ export function home({ go, play, st, half }) {
   $('#soloGo').onclick = () => open(); $$('[data-solo]').forEach(b => b.onclick = () => open(b.dataset.solo)); d.onclick = e => { if (e.target === d) d.close(); };
   $('#soloOn').onclick = e => play(e.target, soloSettings(map, grade, half()), () => d.close());
   addEventListener('hashchange', () => { d.close(); if (box.classList.contains('on')) stop(); });
+  return bans;
 }

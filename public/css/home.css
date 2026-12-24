@@ -42,3 +42,8 @@ body[data-page=home] header{padding:12px 12px}body[data-page=home] header{paddin
 @media(prefers-reduced-motion:reduce){#p-home .top .lg{animation:none}#p-home .acc article,#p-home .cine .sc img{transition:none}#p-home .belt{animation:none}}
 #p-home .top #visits{display:block;font-size:15px;font-weight:700;min-height:1.5em;margin:-10px 0 18px}@media(max-width:900px){#p-home .top #visits{margin:4px 0 0;font-size:14px}}
 #soloD .btn[disabled]{opacity:.7}
+/* 우리 반 들어가기 */
+#p-home .enter #myBan{display:flex;flex-wrap:wrap;gap:10px;flex:0 0 auto;background:none;padding:0;border-radius:0}#p-home .enter #myBan[hidden]{display:none}#myBan .me{display:flex;align-items:center;gap:12px;background:var(--lemon);color:var(--ink);text-decoration:none;border-radius:99px;padding:6px 26px 6px 14px;line-height:1.25;font-weight:700}#myBan img{width:74px;height:auto}#myBan b{display:block;font:400 21px/1.2 var(--fat)}
+@media(max-width:900px){#p-home .enter #myBan{flex:1 1 100%}#myBan .me{flex:1}}@media(max-width:560px){#p-home .two2 #goBan{flex:1 1 100%}}
+@media(min-width:901px){#p-home .top .lg{width:min(100%,calc((100svh - 96px)*.66));margin:0 auto}#p-home .top h1{margin-top:8px}#p-home .top p{margin-bottom:14px}#p-home .top .two2{display:inline-grid;grid-template-columns:auto auto}#p-home .two2 #goBan{grid-column:1/3}}
+@media(max-width:900px){#p-home .two2 #goBan{flex:1 1 100%}}@media(min-width:901px) and (max-width:1100px){#p-home .two2 .btn.l{font-size:21px;padding-left:20px;padding-right:20px}}

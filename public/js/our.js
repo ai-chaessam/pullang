@@ -59,17 +59,26 @@ const back = (href, t) => `<a class="back" href="#${href}">${t}</a>`;
 function klass() {
   const c = cls, demo = c.id === 'demo', here = c.students.filter(s => s.nick);
   box.innerHTML = `${back('our', '우리 반 목록 보기')}<div class="head"><div><h1>${esc(c.name)}</h1><p>${demo ? '지어낸 아이들과 기록이에요. 눌러 보며 둘러보세요.' : `반 코드 <b class="code">${c.code}</b> ${c.open ? '새 학생 등록을 받고 있어요' : '새 학생 등록을 막아 두었어요'}`}</p></div><button class="btn" id="openRoom">${demo ? '퀴즈 고르러 가기' : '이 반과 퀴즈 하기'}</button></div>
+    <section class="wood" id="wood1"><img src="img/woods.webp" alt="" width="1280" height="720"><div><h2>우리 반 숲속 마을</h2><p id="wSay">${demo ? '우리 반 학생끼리 만나 자유롭게 노는 곳이에요. 내 반을 만들면 열 수 있어요.' : '우리 반 학생끼리 만나 자유롭게 노는 곳이에요.'}</p><div class="row" id="wBtn"></div></div></section>
     <div class="acts2">${[['qr', '반 QR 띄우기'], ['roster', '명렬표 넣기'], ['print', '학생 QR 인쇄하기'], ['set', '반 설정 바꾸기']].map(([k, t]) => `<button class="btn w s" data-a="${k}">${t}</button>`).join('')}</div>
     <div class="seg tabs" role="group" aria-label="보기"><button data-t="students" aria-pressed="${tab === 'students'}">학생 ${c.students.length}명</button><button data-t="lessons" aria-pressed="${tab === 'lessons'}">수업 기록 ${c.lessons.length}개</button></div>
-    ${tab === 'students' ? c.students.length ? `<ul class="kids">${c.students.map(s => `<li><a href="#our-${c.id}-s-${s.id}" class="${s.nick ? '' : 'empty'}">${s.nick ? `<img src="img/${s.kind}.webp" alt="" width="300" height="213">` : ''}<b>${who(s)}</b>${s.nick && nameOf(s.no) ? `<span>${esc(s.nick)}</span>` : ''}</a></li>`).join('')}</ul>` : '<div class="none"><h2>아직 학생이 없어요</h2><p>반 QR을 띄우면 학생이 찍고 들어와 번호와 별명을 등록해요. 명렬표를 먼저 넣고 QR을 나눠 줘도 돼요.</p></div>'
+    ${tab === 'students' ? c.students.length ? `<ul class="kids">${c.students.map(s => `<li><a href="#our-${c.id}-s-${s.id}" class="${s.nick ? '' : 'empty'}">${s.nick ? `<img src="img/${s.kind}.webp" alt="" width="300" height="213">` : ''}<b>${who(s)}</b>${s.nick && nameOf(s.no) ? `<span>${esc(s.nick)}</span>` : ''}</a></li>`).join('')}</ul>` : '<div class="none"><h2>아직 학생이 없어요</h2><p>반 QR을 띄우면 학생이 찍고 들어와 번호를 눌러요. 명렬표를 먼저 넣고 QR을 나눠 줘도 돼요.</p></div>'
     : c.lessons.length ? `<ul class="days">${c.lessons.map(l => `<li><a href="#our-${c.id}-l-${l.id}"><b>${esc(l.title)}</b><span>${day(l.at)}</span><span>${l.n}명이 ${l.total}문제를 풀어 평균 ${pct(l.ok, l.n * l.total)}%를 맞혔어요</span></a></li>`).join('')}</ul>` : '<div class="none"><h2>아직 수업 기록이 없어요</h2><p>이 반과 퀴즈를 한 판 하면 여기에 저절로 남아요.</p></div>'}`;
   $$('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; klass(); });
+  if (!demo) woods().catch(e => e.message === 'off' || oops(e));
   act('#openRoom', () => { ctx.chosen(demo ? 0 : c.id); ctx.go('quiz'); });
   act('[data-a]', async b => { if (demo) throw new Error('demo'); await ({ qr, roster, print, set })[b.dataset.a](); });
 }
+// 숲속 마을: 정한 시간이 지나면 저절로 닫힌다
+async function woods(min) {
+  const id = cls.id, w = await api(`classes/${id}/woods`, ...(min === undefined ? [] : ['POST', { min }])), box = $('#wBtn'); if (!box || cls?.id !== id) return; const till = new Date(w.until).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
+  $('#wSay').textContent = w.until ? `${till}까지 열려 있고, 그때 저절로 닫혀요. 지금 ${w.n ? `${w.n}명이 놀고 있어요.` : '아무도 없어요.'} 방을 열면 대기실에서 우리 반을 부를 수 있어요.` : '우리 반 학생끼리 만나 자유롭게 노는 곳이에요. 얼마 동안 열까요? 시간이 지나면 저절로 닫혀요.';
+  box.innerHTML = w.until ? '<button class="btn s" id="wSee">숲 구경하기</button><button class="btn w s" data-m="0">숲 닫기</button>' : [[20, '20분 열기'], [60, '1시간 열기'], [180, '3시간 열기']].map(([m, t], i) => `<button class="btn s ${i ? 'w' : ''}" data-m="${m}">${t}</button>`).join('');
+  act('#wBtn [data-m]', async b => { const m = +b.dataset.m; if (!m && w.n && !await sure('숲을 닫을까요?', '숲에서 놀던 학생이 모두 나오게 돼요.', '숲 닫기')) return; await woods(m); toast(m ? '숲을 열었어요. 학생은 반 코드나 반 QR로 들어와요' : '숲을 닫았어요'); }); act('#wSee', () => ctx.watch(cls));
+}
 const reload = async () => { cls = await call('classes/' + cls.id); klass(); }, link = () => HOME + '#ban-' + cls.code;
 function qr() {
-  sheet(`<h2>${esc(cls.name)}에 들어와요</h2><div class="bigqr">${qrSvg(link(), '우리 반에 들어오는 QR 코드')}<div><p>카메라로 찍거나, 코드로 들어가기에서 이 숫자를 넣어요</p><strong>${cls.code}</strong></div></div><p>${cls.open ? '학생이 번호와 별명을 등록할 수 있어요. 모두 등록했으면 막아 두세요.' : '새 학생 등록을 막아 두었어요. 이미 등록한 학생은 들어올 수 있어요.'}</p><div class="row"><button class="btn s" id="tog">${cls.open ? '등록 막기' : '등록 받기'}</button><button class="btn w s" id="cp">주소 복사하기</button><button class="btn w s" data-x>닫기</button></div>`, true);
+  sheet(`<h2>${esc(cls.name)}에 들어와요</h2><div class="bigqr">${qrSvg(link(), '우리 반에 들어오는 QR 코드')}<div><p>카메라로 찍거나, 코드로 들어가기에서 이 숫자를 넣어요</p><strong>${cls.code}</strong></div></div><p>${cls.open ? '학생은 자기 번호만 누르면 들어와요. 모두 들어왔으면 새 학생 등록을 막아 두세요.' : '새 학생 등록을 막아 두었어요. 이미 등록한 학생은 들어올 수 있어요.'}</p><div class="row"><button class="btn s" id="tog">${cls.open ? '등록 막기' : '등록 받기'}</button><button class="btn w s" id="cp">주소 복사하기</button><button class="btn w s" data-x>닫기</button></div>`, true);
   act('#cp', () => copy(link(), '반 주소를 복사했어요')); act('#tog', async () => { Object.assign(cls, await api('classes/' + cls.id, 'PATCH', { open: !cls.open })); qr(); }); dlg.onclose = () => { dlg.onclose = null; if (location.hash === '#our-' + cls.id) reload().catch(oops); };
 }
 // 한 줄에 한 명. "3 김하늘", "3번 김하늘", "김하늘" 을 모두 알아듣는다
@@ -82,7 +91,7 @@ function roster() {
 }
 function print() {
   if (!cls.students.length) return toast('먼저 학생을 넣어 주세요');
-  $('#print').innerHTML = `<h1>${esc(cls.name)} 내 QR</h1><p>자기 QR을 찍으면 어느 기기에서든 바로 들어와요. 친구에게 보여 주지 말고 잘 보관해요.</p><div>${cls.students.map(s => `<article>${qrSvg(HOME + '#me-' + s.key, s.no + '번 QR')}<b>${s.no}번 ${esc(nameOf(s.no))}</b><span>${esc(s.nick)}</span></article>`).join('')}</div>`; window.print();
+  $('#print').innerHTML = `<h1>${esc(cls.name)} 내 QR</h1><p>자기 QR을 찍으면 어느 기기에서든 바로 들어와요. 잘 보관해요.</p><div>${cls.students.map(s => `<article>${qrSvg(HOME + '#me-' + s.key, s.no + '번 QR')}<b>${s.no}번 ${esc(nameOf(s.no))}</b><span>${esc(s.nick)}</span></article>`).join('')}</div>`; window.print();
 }
 function set() {
   sheet(`<h2>반 설정을 바꿔요</h2><label>반 이름<input id="nm" maxlength="20" autocomplete="off"></label><div class="row"><button class="btn s" id="sv">이름 바꾸기</button><button class="btn w s" data-x>닫기</button></div><hr><p>지우면 학생과 수업 기록이 함께 사라져요.</p><button class="txt" id="rm">이 반 지우기</button>`); $('#nm').value = cls.name;
@@ -117,7 +126,7 @@ async function student(id) {
     <h2>틀린 문제</h2>${std.some(x => x.wrong.length) ? `<ol class="allq">${rows.flatMap(r => r.qs.map((q, k) => [q, r.ans[k]])).filter(([q, x]) => x && x[0] !== q.a).slice(0, 30).map(([q, x]) => `<li>${qHtml(q)}<small>${x[0] < 0 ? '답을 고르지 못했어요' : `고른 답 ${math(q.c[x[0]])}`}</small></li>`).join('')}</ol>` : '<p>틀린 문제가 없어요.</p>'}
     <h2>수업마다 보기</h2><ul class="days">${rows.map(r => `<li><a href="#our-${cls.id}-l-${r.id}"><b>${esc(r.title)}</b><span>${day(r.at)}</span><span>${r.ans.filter(Boolean).length}문제 가운데 ${r.ok}개 맞힘</span></a></li>`).join('')}</ul>` : '<div class="none"><h2>아직 푼 문제가 없어요</h2><p>이 반으로 퀴즈를 하면 여기에 남아요.</p></div>'}
     ${demo ? '' : `<p class="foot"><button class="txt" id="myqr">이 학생 QR 보기</button>${s.nick ? '<button class="txt" id="nick">별명 바꾸기</button>' : ''}<button class="txt" id="rmS">학생 지우기</button></p>`}`;
-  const showQr = () => { sheet(`<h2>${who(s)}의 QR</h2><div class="bigqr">${qrSvg(HOME + '#me-' + s.key, '학생 QR 코드')}<div><p>이 QR을 찍으면 어느 기기에서든 이 학생으로 들어와요.</p></div></div><div class="row"><button class="btn w s" id="rk">새 QR로 바꾸기</button><button class="btn s" data-x>닫기</button></div><p class="hint">QR을 잃어버렸거나 다른 친구가 쓰면 새로 바꿔 주세요. 예전 QR과 기기로는 못 들어와요.</p>`, true); act('#rk', async () => { Object.assign(s, await api('students/' + id, 'PATCH', { rekey: true })); showQr(); toast('새 QR로 바꿨어요'); }); };
+  const showQr = () => { sheet(`<h2>${who(s)}의 QR</h2><div class="bigqr">${qrSvg(HOME + '#me-' + s.key, '학생 QR 코드')}<div><p>이 QR을 찍으면 어느 기기에서든 이 학생으로 들어와요.</p></div></div><div class="row"><button class="btn w s" id="rk">새 QR로 바꾸기</button><button class="btn s" data-x>닫기</button></div><p class="hint">QR을 잃어버렸으면 새로 바꿔 주세요. 예전 QR은 못 쓰게 돼요. 학생은 반 코드를 넣고 번호를 눌러도 들어올 수 있어요.</p>`, true); act('#rk', async () => { Object.assign(s, await api('students/' + id, 'PATCH', { rekey: true })); showQr(); toast('새 QR로 바꿨어요'); }); };
   act('#myqr', showQr);
   act('#nick', () => { sheet(`<h2>별명을 바꿔요</h2><label>별명<input id="nn" maxlength="10" autocomplete="off"></label><div class="row"><button class="btn s" id="ok">별명 저장하기</button><button class="btn w s" data-x>그만두기</button></div>`); $('#nn').value = s.nick; act('#ok', async () => { const v = $('#nn').value.trim(); if (!v) return toast('별명을 적어 주세요'); Object.assign(s, await api('students/' + id, 'PATCH', { nick: v })); dlg.close(); await student(id); }); });
   act('#rmS', async () => { if (!await sure(`${s.no}번 학생을 지울까요?`, '이 학생의 수업 기록도 사라지고 되돌릴 수 없어요.', '학생 지우기')) return; await api('students/' + id, 'DELETE'); const o = { ...names(cls.id) }; delete o[s.no]; setNames(cls.id, o); ctx.go('our-' + cls.id); });

@@ -31,6 +31,7 @@ python tools/sound/music.py <곡 폴더> <만든 곡을 둘 폴더>
 | 구르는 통 건너기 | Wacky Workings | wacky-workings |
 | 마지막 한 마리 | Children's March Theme | childrens-march-theme |
 | 꼬리 뺏기 | Synesthesia | synesthesia |
+| 우리 반 숲속 마을 | Good Morning (Cakeflaps, 고를 수 있는 조건 가운데 CC0) | good-morning |
 | 말랑 카트, 마지막 경주 | Blossom Mountain, Climax | blossom-mountainremake |
 
 효과음 재료: 100-cc0-sfx, 40-cc0-water-splash-slime-sfx, interface-sounds(Kenney), some-sounds-0(카트 엔진), swishes-sound-pack, balloon-sounds, pop-sounds, spring-sounds, impact, rocket-engine, thruster, boost-or-launch-or-thruster-sound-effect

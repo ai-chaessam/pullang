@@ -8,6 +8,6 @@ test('부르는 효과음이 모두 파일에 있다', () => {
 });
 test('잘라 쓸 자리가 겹치지 않고, 맵마다 음악이 있다', () => {
   for (const k of ['sfx', 'kart']) { const l = Object.values(at[k]).flat().sort((a, b) => a[0] - b[0]); l.forEach(([a, d], i) => { assert.ok(a >= .21 && d > .05); if (i) assert.ok(a >= l[i - 1][0] + l[i - 1][1] + .04); }); }
-  const s = src.find(x => x[0] === 'audio.js')[1], tunes = [...s.match(/const TUNES = \{(.*?)\}/)[1].matchAll(/(\w+): ([\d.]+)/g)]; assert.equal(tunes.length, 8);
+  const s = src.find(x => x[0] === 'audio.js')[1], tunes = [...s.match(/const TUNES = \{(.*?)\}/)[1].matchAll(/(\w+): ([\d.]+)/g)]; assert.equal(tunes.length, 9);
   for (const [, n, len] of tunes) { const z = statSync(new URL(`audio/m-${n}.mp3`, R)).size; const sec = z * 8 / 112000; assert.ok(Math.abs(sec - (+len + .45)) < .5, `${n} ${sec}`); assert.ok(z < 1.8e6); }
 });

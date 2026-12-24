@@ -26,12 +26,13 @@ function page(p) { document.body.dataset.page = p; $$('header a[data-p]').forEac
 function route() {
   const h = location.hash.slice(1), m = h.match(/^join-(\d{5})$/), b = h.match(/^ban-(\d{6})$/), k = h.match(/^me-([\w-]{8,40})$/), o = h.match(/^our(-.*)?$/); const p = m ? 'join' : b || k ? 'ban' : o ? 'our' : PAGES.includes(h) ? h : 'home';
   if (document.body.dataset.page === 'room') { if (R?.open()) R.pause(); else if (R) { R.exit(); return; } }
-  $('#dlg').close(); if (m) $('#codeIn').value = m[1]; page(p); if (p === 'home') visit(); scrollTo(0, 0); if (p === 'maps') { bar(); classes(); } if (p === 'join') { $('#joinF .look').append($('#looks')); $('#looks').hidden = false; (m ? $('#nameIn') : $('#codeIn')).focus({ preventScroll: true }); }
+  $('#dlg').close(); if (m) $('#codeIn').value = m[1]; page(p); if (p === 'home') { visit(); homeBans(); } scrollTo(0, 0); if (p === 'maps') { bar(); classes(); } if (p === 'join') { $('#joinF .look').append($('#looks')); $('#looks').hidden = false; (m ? $('#nameIn') : $('#codeIn')).focus({ preventScroll: true }); }
   if (p === 'ban') { $('#p-ban .look').append($('#looks')); $('#looks').hidden = true; $('#banGo').hidden = true; ban().then(x => b ? x.show(ctx, b[1]) : x.byKey(ctx, k[1])); }
   if (o) our().then(x => x.show(ctx, o[1] || ''));
 }
 const enter = () => { document.body.dataset.page = 'room'; scrollTo(0, 0); }, back = () => { document.body.dataset.page = ''; route(); };
-const ctx = { look, go, looks: () => looks(), chosen(id) { st.cls = id; save(); }, retry(types, title) { retry = { types, title }; st.count = types.length > 5 ? 10 : 5; save(); counts(); }, enter: async (code, who) => { R = await room(); enter(); await R.student(code, who, back); } };
+const ctx = { look, go, looks: () => looks(), chosen(id) { st.cls = id; save(); }, retry(types, title) { retry = { types, title }; st.count = types.length > 5 ? 10 : 5; save(); counts(); }, enter: async (code, who) => { R = await room(); enter(); await R.student(code, who, back); },
+  woods: async (code, key) => { R = await room(); enter(); await R.woods(code, key, back, c => ctx.enter(c, { skey: key })); }, watch: async cls => { R = await room(); enter(); await R.woodsTv(cls, back); } };
 async function busy(b, f) { const t = b.textContent; b.disabled = true; b.textContent = '말랑이를 부르고 있어요'; try { await f(); } catch (e) { console.error(e); $('#toast').textContent = '3D 화면을 열지 못했어요. 다른 브라우저로 열어 주세요.'; $('#toast').classList.add('on'); setTimeout(() => $('#toast').classList.remove('on'), 4000); back(); } b.disabled = false; b.textContent = t; }
 
 // ---- 퀴즈 고르기
@@ -80,7 +81,7 @@ $('#open').onclick = e => R?.open() ? (R.resume(), R.go(settings())) : busy(e.ta
   R = await room(); enter(); await R.host(r, settings(), back); });
 $('#try').onclick = e => busy(e.target, async () => { R = await room(); enter(); await R.solo(settings(), { ...look, name: look.name || '나' }, back); });
 
-home({ go, st, half: () => half, play: (b, set, done) => busy(b, async () => { R = await room(); done(); enter(); await R.solo(set, { ...look, name: look.name || '나' }, back); }) });
+const homeBans = home({ go, st, half: () => half, play: (b, set, done) => busy(b, async () => { R = await room(); done(); enter(); await R.solo(set, { ...look, name: look.name || '나' }, back); }) });
 
 // ---- 코드로 들어가기
 function looks() { $('#kinds').innerHTML = KINDS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k === look.kind}"><img src="img/${k}.webp" alt="" width="300" height="213">${KIND_NAMES[k]}</button>`).join(''); $('#hues').innerHTML = COLORS.map((c, i) => `<button type="button" data-h="${i}" style="--c:${c}" aria-label="색 ${i + 1}" aria-pressed="${i === look.hue}"></button>`).join(''); }

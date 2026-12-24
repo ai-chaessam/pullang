@@ -12,20 +12,23 @@ export async function readBody(req) { try { const t = await req.text(); if (t.le
 const lookOf = b => { const kind = KINDS.includes(b.kind) ? b.kind : KINDS[0]; return [kind, Number.isInteger(b.hue) ? Math.abs(b.hue) % HUES : BEST_HUE[kind]]; };
 
 // 모르는 주소면 undefined
-export async function ban(req, env, p, live) {
+export async function ban(req, env, p, live, woods) {
   const M = req.method, seg = p.split('/').slice(2), [a, id, sub] = seg;
   if (!['login', 'logout', 'teacher', 'classes', 'students', 'lessons', 'class', 'me'].includes(a)) return;
   const body = M === 'POST' || M === 'PATCH' ? await readBody(req) : {}, d = await db(env), now = Date.now();
 
   // ---- 학생
   if (a === 'class' && /^\d{6}$/.test(id || '')) {
-    const c = await d.prepare('SELECT id, name, open, room, room_at FROM classes WHERE code = ?1').bind(id).first(); if (!c) return no(404, 'none');
+    const c = await d.prepare('SELECT c.id, c.name, c.open, c.room, c.room_at, w.until FROM classes c LEFT JOIN woods w ON w.class = c.id WHERE c.code = ?1').bind(id).first(); if (!c) return no(404, 'none');
     if (M === 'GET') {
-      const taken = c.open ? (await d.prepare("SELECT no FROM students WHERE class = ?1 AND nick != ''").bind(c.id).all()).results.map(r => r.no) : [];
-      return json({ name: c.name, open: !!c.open, taken, room: c.room && now - c.room_at < LIFE && await live(c.room) ? c.room : null });
+      const kids = (await d.prepare("SELECT no, nick, kind, hue FROM students WHERE class = ?1 AND nick != '' ORDER BY no").bind(c.id).all()).results;
+      return json({ name: c.name, open: !!c.open, kids, woods: c.until > now, room: c.room && now - c.room_at < LIFE && await live(c.room) ? c.room : null });
     }
     if (M === 'POST') {
-      if (!c.open) return no(403, 'closed'); const n = num(body.no); if (!n) return no(400, 'no');
+      const n = num(body.no); if (!n) return no(400, 'no');
+      // 이미 등록한 학생이 다른 기기에서 번호만 눌러 들어온다
+      if (body.back) { const s = await d.prepare("SELECT no, nick, kind, hue, key FROM students WHERE class = ?1 AND no = ?2 AND nick != ''").bind(c.id, n).first(); return s ? json(s) : no(404, 'none'); }
+      if (!c.open) return no(403, 'closed');
       const [kind, hue] = lookOf(body), nick = cleanName(body.nick, kind);
       // 선생님이 번호만 만들어 둔 자리는 채우고, 이미 쓰는 번호는 건드리지 않는다
       const r = await d.prepare("INSERT INTO students (class, no, nick, kind, hue, key, at) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7) ON CONFLICT (class, no) DO UPDATE SET nick = excluded.nick, kind = excluded.kind, hue = excluded.hue WHERE nick = '' RETURNING no, nick, key").bind(c.id, n, nick, kind, hue, secret(12), now).first();
@@ -44,7 +47,7 @@ export async function ban(req, env, p, live) {
   const me = await teacherOf(env, req);
   if (a === 'teacher' && M === 'GET') return json({ in: !!me, gid: env.GOOGLE_CLIENT_ID || '', classes: me ? (await d.prepare('SELECT c.id, c.name, c.code, (SELECT COUNT(*) FROM students s WHERE s.class = c.id) AS n FROM classes c WHERE teacher = ?1 ORDER BY id').bind(me).all()).results : [] });
   if (!me) return no(401, 'login');
-  if (a === 'teacher' && M === 'DELETE') { await d.batch([...dropClasses(d, 'teacher = ?1', me), d.prepare('DELETE FROM sessions WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM teachers WHERE id = ?1').bind(me)]); return json({ ok: true }, 200, await logout(env, req)); }
+  if (a === 'teacher' && M === 'DELETE') { for (const w of (await d.prepare('SELECT w.class FROM woods w JOIN classes c ON c.id = w.class WHERE c.teacher = ?1').bind(me).all()).results) await woods(w.class).open(w.class, '', 0); await d.batch([...dropClasses(d, 'teacher = ?1', me), d.prepare('DELETE FROM sessions WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM teachers WHERE id = ?1').bind(me)]); return json({ ok: true }, 200, await logout(env, req)); }
 
   if (a === 'classes' && !id && M === 'POST') {
     const name = clean(body.name, 20); if (!name) return no(400, 'name');
@@ -60,10 +63,14 @@ export async function ban(req, env, p, live) {
       const st = d.prepare("INSERT INTO students (class, no, nick, kind, hue, key, at) VALUES (?1, ?2, '', ?3, ?4, ?5, ?6) ON CONFLICT (class, no) DO NOTHING");
       await d.batch(Array.from({ length: to }, (_, i) => { const k = KINDS[i % KINDS.length]; return st.bind(n, i + 1, k, BEST_HUE[k], secret(12), now); })); return json({ ok: true });
     }
+    // 숲속 마을을 몇 분 동안 연다(0 이면 닫는다), 그 안의 학생을 지금 방으로 부른다
+    if (sub === 'woods' && M === 'GET') { const w = await d.prepare('SELECT until FROM woods WHERE class = ?1 AND until > ?2').bind(n, now).first(); return json({ until: w?.until || 0, n: w ? await woods(n).count() : 0 }); }
+    if (sub === 'woods' && M === 'POST') { const min = Math.max(0, Math.min(180, +body.min || 0)), until = min ? now + Math.round(min * 60e3) : 0; await (min ? d.prepare('INSERT INTO woods (class, until) VALUES (?1, ?2) ON CONFLICT (class) DO UPDATE SET until = excluded.until').bind(n, until) : d.prepare('DELETE FROM woods WHERE class = ?1').bind(n)).run(); await woods(n).open(n, c.name, until); return json({ until, n: min ? await woods(n).count() : 0 }); }
+    if (sub === 'call' && M === 'POST') { const r = await d.prepare('SELECT room, room_at FROM classes WHERE id = ?1').bind(n).first(); return r.room && now - r.room_at < LIFE && await live(r.room) ? json({ n: await woods(n).call(r.room) }) : no(409, 'room'); }
     if (sub) return no(404, 'none');
     if (M === 'GET') { const [s, l] = await d.batch([d.prepare('SELECT id, no, nick, kind, hue, key FROM students WHERE class = ?1 ORDER BY no').bind(n), d.prepare('SELECT id, at, title, total, n, ok FROM lessons WHERE class = ?1 ORDER BY at DESC LIMIT 100').bind(n)]); return json({ ...c, open: !!c.open, students: s.results, lessons: l.results }); }
     if (M === 'PATCH') { const name = clean(body.name ?? c.name, 20) || c.name, open = typeof body.open === 'boolean' ? +body.open : c.open; await d.prepare('UPDATE classes SET name = ?2, open = ?3 WHERE id = ?1').bind(n, name, open).run(); return json({ ...c, name, open: !!open }); }
-    if (M === 'DELETE') { await d.batch(dropClasses(d, 'id = ?1', n)); return json({ ok: true }); }
+    if (M === 'DELETE') { await woods(n).open(n, '', 0); await d.batch(dropClasses(d, 'id = ?1', n)); return json({ ok: true }); }
   }
   if (a === 'students' && n) {
     const s = await d.prepare('SELECT s.id, s.class, s.no, s.nick FROM students s JOIN classes c ON c.id = s.class WHERE s.id = ?1 AND c.teacher = ?2').bind(n, me).first(); if (!s) return no(404, 'none');
@@ -83,3 +90,5 @@ export async function ban(req, env, p, live) {
 export async function classFor(env, req, id) { const me = await teacherOf(env, req); return me && Number.isInteger(id) ? (await db(env)).prepare('SELECT id, name, code, room FROM classes WHERE id = ?1 AND teacher = ?2').bind(id, me).first() : null; }
 export const setRoom = async (env, id, code) => (await db(env)).prepare('UPDATE classes SET room = ?2, room_at = ?3 WHERE id = ?1').bind(id, code, Date.now()).run();
 export const studentBy = async (env, cls, key) => (await db(env)).prepare("SELECT id, no, nick, kind, hue FROM students WHERE key = ?1 AND class = ?2 AND nick != ''").bind(String(key || ''), cls).first();
+// 숲속 마을에 이어 줄 반: 학생은 반 코드로, 구경하는 선생님은 로그인한 반 번호로 찾는다
+export async function woodsFor(env, req, code, watch) { const me = watch ? await teacherOf(env, req) : 0; if (watch && !me) return null; return (await db(env)).prepare(`SELECT c.id FROM classes c JOIN woods w ON w.class = c.id AND w.until > ?2 WHERE ${watch ? 'c.id = ?1 AND c.teacher = ?3' : 'c.code = ?1'}`).bind(...[code, Date.now(), ...(watch ? [me] : [])]).first(); }

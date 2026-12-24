@@ -8,7 +8,7 @@ export const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#
 const LOOK = { star: [.16, 0], flower: [.14, 0], fish: [.14, 0], mochi: [1, 3], glitter: [.72, 1], cheese: [1, 4], pudding: [1, 4], slime: [1, 2] };
 const GEL = { star: 1, flower: 1, fish: 1, glitter: 1 };   // 속이 비쳐서 안쪽 면도 그리는 말랑이
 const FLAT = [0, 0], MAX = 60, GREY = new T.Color('#9fb2b6'), PALE = new T.Color('#eafcff');
-export const EMOTE_TEXT = ['하하!', '좋아!', '도와줘~', '메롱~', '미안!', '최고야!'];
+export const EMOTE_TEXT = ['하하!', '좋아!', '도와줘~', '메롱~', '미안!', '최고야!', '안녕!', '이리 와!', '같이 놀자!'];
 
 // 말랑이 재질. aJel = (옆 흔들림, 앞뒤 흔들림, 불투명도, 무늬)
 // part: 'shell' 안쪽 젤리(불투명), 'in' 몸속 장식, 'body' 겉면, 'out' 얼굴과 귀
@@ -69,11 +69,11 @@ export class Malangs {
     this.shade = add(new T.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#10333a', transparent: true, opacity: .2, depthWrite: false }));
     this.ring = new T.Mesh(new T.RingGeometry(1, 1.2, 40).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: .95, depthWrite: false })); this.ring.visible = false; scene.add(this.ring);
     this.lab = canvas(1024, 1024); this.lg = this.lab.getContext('2d'); this.labels = new Billboards(this.lab, 4, 16, MAX); scene.add(this.labels.mesh); this.cells = Array.from({ length: 64 }, (_, i) => i);
-    const ec = canvas(768, 256); this.eg = ec.getContext('2d'); this.bub = new Billboards(ec, 3, 2, 24, 12); scene.add(this.bub.mesh); this.redraw();
+    const ec = canvas(768, 384); this.eg = ec.getContext('2d'); this.bub = new Billboards(ec, 3, 3, 24, 12); scene.add(this.bub.mesh); this.redraw();
     this.M = new T.Matrix4(); this.R = new T.Matrix4(); this.c = new T.Color();
   }
   redraw() {
-    const g = this.eg; g.clearRect(0, 0, 768, 256); EMOTE_TEXT.forEach((s, i) => { const x = i % 3 * 256, y = (i / 3 | 0) * 128; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x + 14, y + 10, 228, 82, 40); g.fill(); g.beginPath(); g.moveTo(x + 108, y + 88); g.lineTo(x + 128, y + 122); g.lineTo(x + 146, y + 88); g.fill(); g.fillStyle = '#17434b'; g.font = "50px Jalnan, Pretendard, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x + 128, y + 54); }); this.bub.tex.needsUpdate = true;
+    const g = this.eg; g.clearRect(0, 0, 768, 384); EMOTE_TEXT.forEach((s, i) => { const x = i % 3 * 256, y = (i / 3 | 0) * 128; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x + 14, y + 10, 228, 82, 40); g.fill(); g.beginPath(); g.moveTo(x + 108, y + 88); g.lineTo(x + 128, y + 122); g.lineTo(x + 146, y + 88); g.fill(); g.fillStyle = '#17434b'; g.font = "50px Jalnan, Pretendard, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x + 128, y + 54, 206); }); this.bub.tex.needsUpdate = true;
     for (const a of this.map.values()) this.label(a);
   }
   label(a) { const g = this.lg, x = a.cell % 4 * 256, y = (a.cell / 4 | 0) * 64; g.clearRect(x, y, 256, 64); g.font = '700 32px Pretendard, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.lineJoin = 'round'; g.lineWidth = 9; g.strokeStyle = 'rgba(12,54,62,.9)'; g.strokeText(a.name, x + 128, y + 33, 236); g.fillStyle = a.me ? '#ffe14d' : '#fff'; g.fillText(a.name, x + 128, y + 33, 236); this.labels.tex.needsUpdate = true; }
@@ -93,7 +93,7 @@ export class Malangs {
   }
   bump(id, k = 6) { const a = this.map.get(id); if (a) a.vsq -= k; }
 
-  update(dt, now, { leader, party, names = true, near = null, solo = false, floor = null, flow = null, hide = null, eye = null }) {
+  update(dt, now, { leader, party, names = true, near = null, solo = false, floor = null, flow = null, hide = null, eye = null, far = 7.5 }) {
     const t = U.time.value, { M, R, c } = this; dt = Math.max(dt, .001); let i = 0, ic = 0, sh = 0, cr = 0; const L = this.L;
     this.labels.begin(); this.bub.begin(); this.ring.visible = false;
     for (const a of this.map.values()) { if (i >= MAX) break;
@@ -122,7 +122,7 @@ export class Malangs {
       if (a.id === leader) this.crown.setMatrixAt(cr++, R.multiplyMatrices(M, mat(jx, 1.48 + Math.sin(t * 3) * .05, jz, 1, 1, 1, 0, t * 2)));
       const over = !seat && !swim && y > fy - .4; if (over) { const k = B * .86 * clamp(1 - (y - fy) * .09, .3, 1); this.shade.setMatrixAt(sh++, mat(a.x, fy + .035, a.z, k, 1, k, ft)); }
       if (a.me && over && !party) { this.ring.visible = true; this.ring.position.set(a.x, fy + .06, a.z); this.ring.rotation.x = ft; const s = B * (1 + Math.sin(t * 5) * .05); this.ring.scale.set(s, 1, s); }
-      const hx = seat ? M.elements[12] : a.x, hz = seat ? M.elements[14] : a.z, cd = seat && eye ? clamp(Math.hypot(hx - eye.x, hz - eye.z) / 13, .3, 1) : 1, head = (seat ? M.elements[13] : y) + 1.36 * B * sy + (a.id === leader ? .45 : 0); const close = !near || a.me ? 1 : solo ? 0 : clamp(((seat ? 30 : 7.5) - Math.hypot(a.x - near.x, a.z - near.z, (a.y - near.y) * 2)) / 1.5); if (names && close > .02 && (a.me || !hide?.(a))) this.labels.add(hx + a.wx * .4, head, hz, (a.me ? 2.6 : 2) * cd, (a.me ? .65 : .5) * cd, a.cell, (a.me ? 1 : .8) * close);
+      const hx = seat ? M.elements[12] : a.x, hz = seat ? M.elements[14] : a.z, cd = seat && eye ? clamp(Math.hypot(hx - eye.x, hz - eye.z) / 13, .3, 1) : 1, head = (seat ? M.elements[13] : y) + 1.36 * B * sy + (a.id === leader ? .45 : 0); const close = !near || a.me ? 1 : solo ? 0 : clamp(((seat ? 30 : far) - Math.hypot(a.x - near.x, a.z - near.z, (a.y - near.y) * 2)) / 1.5); if (names && close > .02 && (a.me || !hide?.(a))) this.labels.add(hx + a.wx * .4, head, hz, (a.me ? 2.6 : 2) * cd, (a.me ? .65 : .5) * cd, a.cell, (a.me ? 1 : .8) * close);
       a.emoteT -= dt; if (a.emoteT > 0) { const q = clamp((1.9 - a.emoteT) * 6); this.bub.add(hx, head + (names ? .6 : .1), hz, 2.3 * cd, 1.15 * cd, a.emote, clamp(a.emoteT * 4), q < 1 ? q * 1.15 : 1); }
       i++;
     }
