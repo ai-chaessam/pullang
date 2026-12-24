@@ -1,5 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { L, GAP, WALL, RUN, READY, THROW, KF, KSENT, KART_GIMMICKS, ITEMS, SLOT, rowsOf, ahead, lap, road, ground, place, newKart, rolling, rubber, hurt, kflags, ride, crash, grid, START, points, roll, pilot, rock, CELLS } from '../public/js/core/kart.js';
+import { wait } from '../public/js/core/race.js';
 import { GameRoom, cleanSettings, gimmickOf } from '../public/js/core/game.js';
 const mk = s => { let now = 1e6; const out = [], g = new GameRoom({ send: (c, m) => out.push([c, m]), now: () => now, settings: { map: 'kart', first: false, ...s } }); return { g, out, now: () => now, run(ms) { for (let i = 0; i < ms; i += 100) { now += 100; g.tick(); } } }; };
 const until = (r, ph) => { let n = 0; while (r.g.rd.phase !== ph) { r.run(100); assert.ok(++n < 9000, ph + ' 단계가 오지 않음'); } };
@@ -55,4 +56,13 @@ test('도중에 들어온 카트는 맨 뒤에서 달리고, 맵을 바꾸면 �
 });
 test('혼자와 로봇 11마리가 끝까지 달리고, 규칙이 골고루 나온다', () => {
   const r = mk({ count: 6, bots: 11 }), { g } = r, seen = new Set(); g.attach('a'); g.onMsg('a', { t: 'join', play: true, host: true, token: 'a', hue: 1 }); g.onMsg('a', { t: 'start' }); let n = 0, ph = ''; while (g.rd.phase !== 'end') { r.run(100); if (g.rd.phase !== ph) { ph = g.rd.phase; if (ph === 'run') seen.add(g.rd.gimmick); if (ph === 'rest') for (const p of g.players.values()) { assert.ok(Number.isFinite(p.score)); if (p.bot) assert.ok(p.x - p.s0 > 500, '로봇이 멈췄다'); } } assert.ok(++n < 9000); } assert.ok(seen.size >= 4, [...seen].join());
+});
+test('로봇 카트는 앞서 가면 사람을 기다려 주고, 한 사람에게 물풍선을 잇달아 던지지 않는다', () => {
+  assert.equal(wait(0, .9), 1); assert.ok(wait(200, .5) < .8 && wait(200, .9) < .8); for (let g = 0; g < 150; g += 5) assert.ok(wait(g + 5, .7) <= wait(g, .7));
+  const r = mk({ count: 3, bots: 15, time: 12 }), { g } = r; g.attach('a'); g.onMsg('a', { t: 'join', play: true, host: true, token: 'a', hue: 1 }); const id = g.clients.get('a').pid, me = g.players.get(id); g.onMsg('a', { t: 'start' });
+  const gaps = [], wet = []; let n = 0, seen = 0; while (g.rd.phase !== 'end' && n++ < 9000) {       // 1초에 22미터씩 꾸준히 가는 사람 (드리프트도 부스터도 안 쓴다)
+    const rd = g.rd, t = r.now() - rd.runAt - READY; if (rd.phase === 'think') g.onMsg('a', { t: 'ans', i: 0 }); if (rd.phase === 'run' && t > 0) { g.onMsg('a', { t: 'm', p: [Math.round((me.s0 + t * .022) * 100), 0, 0, 0, 0] }); if (t > 30000) gaps.push(Math.max(...[...g.players.values()].filter(p => p.bot).map(p => p.x)) - me.x); }
+    r.run(100); for (; seen < r.out.length; seen++) { const m = r.out[seen][1]; if (m.t === 'use' && m.to === id && r.out[seen][0] === null) wet.push(m.at); } if (g.rd.phase === 'reveal' || g.rd.phase === 'rest') g.onMsg('a', { t: 'next' });
+  }
+  assert.ok(gaps.length > 50 && Math.max(...gaps) < 75, '가장 앞선 로봇 ' + Math.max(...gaps)); wet.forEach((t, i) => assert.ok(!i || t - wet[i - 1] >= 14000, '물풍선 사이 ' + (t - wet[i - 1])));
 });

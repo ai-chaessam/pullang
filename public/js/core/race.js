@@ -5,7 +5,10 @@ const here = g => [...g.players.values()].filter(p => !p.gone), TOP = 46, MAXFUE
 
 // 도중에 들어온 카트는 맨 뒤에서 이어 달린다
 export function spot(g) { const l = g.playing ? here(g) : []; if (!l.length) return startSpot(); return [Math.min(...l.map(p => p.x)) - 5, (Math.random() - .5) * 8]; }
-export const botBody = p => Object.assign(newKart(p.x, p.z), { mul: .905 + .085 * p.ai.skill });
+// 로봇 친구는 사람보다 조금 느리다. 맨 앞의 사람보다 앞서 가면 속도를 늦춰 기다려 준다(기다리는 거리는 저마다 다르다). 한 사람에게 물풍선을 던지면 DRY 동안 쉰다
+const pace = ai => .8 + .14 * ai.skill, WAIT = .26, DRY = 15000;
+const part = v => Math.max(0, Math.min(1, v)); export const wait = (gap, skill) => 1 - WAIT * part((gap - 4 - (skill - .5) * 60) / 45) - .22 * part((gap - 45) / 50), LEFT = 150;      // 이보다 멀면 멈춰 있는 사람이라 기다리지 않는다
+export const botBody = p => Object.assign(newKart(p.x, p.z), { mul: pace(p.ai) });
 // 다른 맵에서 넘어왔으면 카트에 태운다
 export function board(g) { for (const p of g.players.values()) { if (p.wheels) continue; [p.x, p.z] = startSpot(); p.y = p.r = p.f = 0; p.wheels = true; p.dirty = true; if (p.bot) p.body = botBody(p); } }
 
@@ -37,17 +40,17 @@ export function bubble(g, p) {
 export function use(g, p) {
   const rd = g.rd, now = g.now(), it = p.item; if (rd.phase !== 'run' || !it || now >= rd.runEnd) return; const m = { t: 'use', id: p.id, it }, b = p.body; p.item = null;
   if (it === 'goo') { const o = { i: ++g.gooN, s: Math.round((p.x - 3.6) * 10) / 10, u: Math.round(p.z * 10) / 10, by: p.id }; rd.goo.push(o); if (rd.goo.length > 24) rd.goo.shift(); m.goo = o; }
-  if (it === 'splash') { let t = null, d = 1e9; for (const q of here(g)) { if (q === p) continue; const e = q.x - p.x, w = e > 0 ? e : 400 - e; if (w < d) { d = w; t = q; } } if (t) { m.to = t.id; m.at = now + THROW; g.shots.push({ id: t.id, by: p.id, at: m.at }); } }
+  if (it === 'splash') { let t = null, d = 1e9; for (const q of here(g)) { if (q === p || (b && !q.bot && now < (q.dryTo || 0))) continue; const e = q.x - p.x, w = e > 0 ? e : 400 - e; if (w < d) { d = w; t = q; } } if (t) { t.dryTo = now + DRY; m.to = t.id; m.at = now + THROW; g.shots.push({ id: t.id, by: p.id, at: m.at }); } }
   if (b) { if (it === 'shield') b.shield = SHIELD / 1000; if (it === 'fuel') b.fuel = Math.min(MAXFUEL, b.fuel + 2); if (it === 'rocket') b.rocket = 3.2; }
   g.send(null, m);
 }
 export function wipe(g, p, i) { const rd = g.rd, k = rd.goo?.findIndex(o => o.i === i) ?? -1; if (k < 0 || Math.abs(ahead(p.x, rd.goo[k].s)) > 16) return; rd.goo.splice(k, 1); g.send(null, { t: 'ungoo', i, id: p.id }); }
 
 export function moveBots(g, now, dt) {
-  const rd = g.rd, all = here(g), bots = all.filter(p => p.bot); if (!bots.length || rd.phase === 'end') return; const run = rd.phase === 'run', live = run && now >= rd.runAt + READY, lead = Math.max(...all.map(p => p.x));
+  const rd = g.rd, all = here(g), bots = all.filter(p => p.bot); if (!bots.length || rd.phase === 'end') return; const run = rd.phase === 'run', live = run && now >= rd.runAt + READY, kids = all.filter(p => !p.bot), front = kids.length ? Math.max(...kids.map(p => p.x)) : null, lead = front ?? Math.max(...all.map(p => p.x));
   const who = all.map(p => ({ id: p.id, p, s: p.x, u: p.z, y: level(p.x, p.z) + p.y, f: p.f }));
   for (const p of bots) {
-    const b = p.body, ai = p.ai, inp = ai.wheel ||= { x: 0, hold: false, dash: false }; b.lag = run ? lead - b.s : 0; let left = dt;
+    const b = p.body, ai = p.ai, inp = ai.wheel ||= { x: 0, hold: false, dash: false }; b.lag = run ? lead - b.s : 0; const gap = run && front !== null && b.s - front < LEFT ? b.s - front : 0; b.mul = pace(ai) * wait(gap, ai.skill); if (gap > 5) { b.rocket = Math.min(b.rocket, .05); b.boost = Math.min(b.boost, gap > 40 ? .1 : .5); } let left = dt;
     while (left > .001) { const h = Math.min(1 / 30, left), t = now - (left - h) * 1000; pilot(b, ai, rd, t, inp, rd.goo || [], p.item); ride(b, inp, rd, t, h); left -= h; } if (rolling(rd, now)) crash(b, p.id, who, now); b.ev.length = 0;
     if (live && b.lost <= 0) {
       if (!p.item) for (const s of rowsOf(rd)) if (Math.abs(ahead(b.s, s)) < 2.4 && SLOT.some(u => Math.abs(u - b.u) < 1.3)) { p.x = b.s; bubble(g, p); break; }
