@@ -3,11 +3,27 @@ import { $, $$, api, store, esc, math, toast, hold, qrSvg, copy, HOME } from './
 import { mark, pct, questionStats, hardOnes, typesOf, standards, csvOf } from './core/report.js';
 import { STANDARDS } from './core/standards.js';
 import { demoApi, demoNames } from './demo.js';
+import { weak, wrap, prove, open, seal, unseal } from './core/vault.js';
 
 const box = $('#p-our'), day = t => new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
 let ctx, me = null, call = api, cls = null, tab = 'students';
 const names = id => id === 'demo' ? demoNames : store.get('malang.names', {})[id] || {};
-const setNames = (id, o) => { const a = store.get('malang.names', {}); if (o) a[id] = o; else delete a[id]; return store.set('malang.names', a); };
+const setNames = (id, o) => { if (!o) seen(id, null); const a = store.get('malang.names', {}); if (o) a[id] = o; else delete a[id]; return store.set('malang.names', a); };
+// 이름 비밀번호. seen 은 반마다 이 기기가 본 서버 판({ at })과, 아직 못 보낸 것이 있는지({ late })
+const seen = (id, v) => { const a = store.get('malang.roll', {}); if (v === undefined) return a[id] || { at: 0 }; if (v) a[id] = v; else delete a[id]; store.set('malang.roll', a); };
+const keyOf = () => { const k = store.get('malang.vault', null); return me?.vault && k?.kid === me.vault.kid ? k.key : null; }, locked = () => !!me?.vault && !keyOf();
+const wipe = () => { for (const k of ['names', 'roll', 'vault']) store.set('malang.' + k, k === 'vault' ? null : {}); };
+// 이 기기의 이름과 서버에 잠가 둔 이름을 맞춘다. live 는 지금 있는 번호(지운 학생의 이름은 서버에서도 지운다)
+async function sync(id, r, live) {
+  const key = keyOf(); if (!key) return; const had = seen(id), o = names(id); let s = null, n = o;
+  if (r && (r.at !== had.at || had.late)) { s = await unseal(key, r.box, id); if (!s) throw new Error('box'); n = had.late ? { ...s, ...o } : had.at ? s : { ...o, ...s }; }
+  if (live) n = Object.fromEntries(Object.entries(n).filter(([k]) => live.has(+k)));
+  const same = (a, b) => JSON.stringify(a) === JSON.stringify(b), base = s || (r ? o : {}); if (!same(n, o)) setNames(id, n); if (had.late || !same(n, base)) return push(id, n, r?.at || 0); if (r) seen(id, { at: r.at });
+}
+async function push(id, o, was) { const { at } = await api(`classes/${id}/roll`, 'POST', { kid: me.vault.kid, box: await seal(keyOf(), o, id), was }); seen(id, { at }); }
+const syncAll = async () => { for (const c of me.classes) await sync(c.id, await api(`classes/${c.id}/roll`)); };
+// 이름을 바꾼 뒤 부른다. 서버에 못 보냈으면 적어 두었다가 다음에 보낸다. 이 기기에 저장했으면 true
+async function saveNames(id, o) { const ok = setNames(id, o); if (!me.vault) return ok; const had = seen(id); seen(id, { ...had, late: 1 }); if (keyOf()) try { try { await push(id, o, had.at); } catch (e) { if (e.message !== 'newer') throw e; await sync(id, await api(`classes/${id}/roll`)); } } catch (e) { console.error('names', e.message); toast('이 기기에는 저장했고, 서버에는 다음에 다시 보낼게요'); return null; } return ok; }
 const nameOf = no => names(cls.id)[no] || '', who = s => `${s.no}번 ${esc(nameOf(s.no) || s.nick || '아직 등록 안 함')}`;
 const WHY = { off: '지금은 서버에 연결할 수 없어요', demo: '예시 반이라 바꿀 수 없어요', none: '찾지 못했어요. 이미 지웠을 수 있어요', login: '다시 로그인해 주세요', many: '반은 20개까지 만들 수 있어요', name: '반 이름을 적어 주세요' };
 const oops = e => { if (e.message === 'login') { me = null; store.set('malang.teacher', 0); ctx.go('our'); } toast(WHY[e.message] || '잘 안 됐어요. 잠시 뒤에 다시 해 주세요'); if (!WHY[e.message]) console.error(e); };
@@ -22,22 +38,46 @@ function sheet(h, wide) { dlg.innerHTML = h; dlg.className = wide ? 'wide' : '';
 const sure = (t, p, verb) => new Promise(ok => { sheet(`<h2>${t}</h2><p>${p}</p><div class="row"><button class="btn s" id="yes">${verb}</button><button class="btn w s" data-x>그만두기</button></div>`); let y = false; $('#yes').onclick = () => { y = true; dlg.close(); }; dlg.onclose = () => { dlg.onclose = null; ok(y); }; });
 
 // ---- 어느 화면을 보여 줄지
+let turn = 0;
 export async function show(c, rest) {
-  ctx = c; const m = rest.match(/^(?:-(\d+|demo)(?:-(l|s)-([\w-]+))?)?$/) || ['']; const [, id, kind, sub] = m;
+  const my = ++turn; ctx = c;      // 불러오는 사이에 다른 화면으로 옮겼으면 늦게 온 것은 그리지 않는다
+  const m = rest.match(/^(?:-(\d+|demo)(?:-(l|s)-([\w-]+))?)?$/) || ['']; const [, id, kind, sub] = m;
   call = id === 'demo' ? demoApi : api; if (!box.firstChild || !id) box.innerHTML = '<p class="hint">불러오고 있어요</p>';
   try {
-    if (id !== 'demo') { try { await teacher(); } catch (e) { if (e.message !== 'off') throw e; me = { in: false, gid: '', classes: [], off: true }; } if (!me.in) return gate(); }
+    if (id !== 'demo') { try { await teacher(); } catch (e) { if (e.message !== 'off') throw e; me = { in: false, gid: '', classes: [], off: true }; } if (my !== turn) return; if (!me.in) return gate(); }
     if (!id) return list();
-    if (!cls || String(cls.id) !== id || !kind) cls = await call('classes/' + id);
+    if (!cls || String(cls.id) !== id || !kind) { const c = await load(id); if (my !== turn) return; cls = c; }
     if (kind === 'l') await lesson(sub); else if (kind === 's') await student(+sub); else klass();
   } catch (e) { oops(e); if (e.message !== 'login') box.innerHTML = '<h1>화면을 불러오지 못했어요</h1><p><a href="#our">우리 반으로 돌아가기</a></p>'; }
+}
+
+async function load(id) { const c = await call('classes/' + id); if (c.id !== 'demo') { me.vault = c.vault; try { await sync(c.id, c.roll, new Set(c.students.map(s => s.no))); } catch (e) { console.error('names', e.message); } } return c; }
+
+// ---- 이름 비밀번호
+const field = (id, t) => `<label>${t}<input id="${id}" class="pin" type="password" inputmode="numeric" autocomplete="off" maxlength="4"></label>`;
+const eye = () => { $('#eye').onclick = () => { const l = dlg.querySelectorAll('input'), on = l[0].type === 'password'; l.forEach(i => i.type = on ? 'text' : 'password'); $('#eye').textContent = on ? '비밀번호 가리기' : '비밀번호 보기'; }; };
+const form = f => { $('#pwF').onsubmit = e => { e.preventDefault(); const b = $('#pwGo'), t = b.textContent; hold(b, async () => { b.textContent = '잠시만 기다려 주세요'; try { await f(t => { $('#pwMsg').textContent = t; }); } finally { b.textContent = t; } }).catch(e => { if (e.message !== 'vault') return oops(e); dlg.close(); toast('다른 기기에서 이름 비밀번호를 바꿨어요. 다시 해 주세요'); redo().catch(oops); }); }; };
+const redo = async () => { await teacher(true); if (cls && location.hash === '#our-' + cls.id) await reload(); else if (location.hash === '#our') list(); };
+// how: new 처음 정하기, change 바꾸기, reset 잊어서 새로 정하기
+function newPw(how) {
+  sheet(`<h2>${how === 'change' ? '이름 비밀번호를 바꿔요' : '이름 비밀번호를 정해요'}</h2><p>${how === 'change' ? '다른 기기에서 이름을 볼 때 새 비밀번호를 넣어요.' : '학생 이름을 이 비밀번호로 잠가서 서버에 맡겨요. 다른 기기에서는 구글로 로그인하고 이 번호를 처음 한 번만 넣으면 이름이 보여요.'}</p><form id="pwF">${field('pw', '숫자 네 자리')}${field('pw2', '한 번 더 적기')}<p class="hint">잊으면 찾아 드릴 수 없어요. 그때는 명렬표를 다시 넣으면 돼요. 학생이 알 만한 번호나 은행에서 쓰는 번호는 피해 주세요.</p><p id="pwMsg" class="warn" role="alert"></p><div class="row"><button class="btn s" id="pwGo">비밀번호 저장하기</button><button type="button" class="btn w s" data-x>그만두기</button><button type="button" class="txt" id="eye">비밀번호 보기</button></div></form>`); eye();
+  form(async say => { const pw = $('#pw').value, bad = weak(pw); if (bad) return say(bad); if (pw !== $('#pw2').value) return say('두 비밀번호가 서로 달라요');
+    const w = how === 'change' ? await wrap(pw, keyOf(), me.vault.kid) : await wrap(pw); await api('teacher/vault', 'POST', { ...w.send, ...(how === 'change' ? { was: me.vault.salt } : how === 'reset' && { reset: true }) });
+    me.vault = w.vault; const kept = store.set('malang.vault', { kid: w.vault.kid, key: w.key }); if (how !== 'change') { store.set('malang.roll', {}); if (kept) await syncAll(); } dlg.close(); toast(how === 'change' ? '이름 비밀번호를 바꿨어요' : '이름을 잠가서 맡겼어요. 다른 기기에서도 볼 수 있어요'); await redo(); });
+}
+// 다른 기기에서 이름 열기. then 은 열린 뒤에 할 일
+function openPw(then) {
+  sheet(`<h2>학생 이름을 열어요</h2><p>이름 비밀번호 네 자리를 넣어 주세요. 이 기기에서는 처음 한 번만 넣으면 돼요.</p><form id="pwF">${field('pw', '숫자 네 자리')}<p id="pwMsg" class="warn" role="alert"></p><div class="row"><button class="btn s" id="pwGo">이름 보기</button><button type="button" class="btn w s" data-x>그만두기</button><button type="button" class="txt" id="eye">비밀번호 보기</button></div></form><p><button type="button" class="txt" id="lost">비밀번호를 잊었어요</button></p>`); eye();
+  form(async say => { const pin = $('#pw').value; if (!/^\d{4}$/.test(pin)) return say('숫자 네 자리를 적어 주세요'); const { kek, proof } = await prove(pin, me.vault.salt); let r; try { r = await api('teacher/vault/open', 'POST', { proof }); } catch (e) { if (e.message === 'pin') { $('#pw').value = ''; return say('번호가 달라요. 다시 적어 주세요'); } if (e.message === 'wait') return say('여러 번 틀려서 잠시 잠겼어요. 조금 뒤에 다시 해 주세요'); throw e; }
+    const key = r.kid === me.vault.kid && await open(kek, r.wrap, r.kid); if (!key) throw new Error('vault'); store.set('malang.vault', { kid: me.vault.kid, key }); try { await syncAll(); } catch (e) { console.error('names', e.message); } dlg.close(); toast('이름을 열었어요'); await redo(); then?.(); });
+  $('#pw').oninput = () => { if ($('#pw').value.length === 4) $('#pwF').requestSubmit(); }; act('#lost', async () => { if (await sure('이름 비밀번호를 새로 정할까요?', '예전 비밀번호 없이는 아무도 이름을 열 수 없어요. 새로 정하면 서버에 잠가 둔 이름은 지워지고, 명렬표를 다시 넣어야 해요. 번호와 별명, 수업 기록은 그대로예요. 이름이 보이는 다른 기기가 있으면 그 기기의 우리 반 목록에서 비밀번호를 바꿀 수 있어요.', '새로 정하기')) newPw('reset'); });
 }
 
 // ---- 로그인
 function gate() {
   box.innerHTML = `<section class="gate"><div><h1>누가 무엇을 틀렸는지 한눈에 봐요</h1><p>반을 만들어 두면 학생이 번호로 들어와요. 놀이가 끝나면 학생마다 어떤 문제를 틀렸는지, 우리 반이 무엇을 어려워하는지 남아요.</p>
     <div id="gbtn"></div>${me.gid ? '<p class="hint">카카오톡 안에서는 구글 로그인이 안 될 수 있어요. 크롬이나 사파리로 열어 주세요.</p>' : '<p class="hint">선생님 로그인은 아직 준비하고 있어요. 먼저 예시 반으로 둘러보세요.</p>'}
-    <a class="btn y" href="#our-demo">예시 반 둘러보기</a><p class="hint">구글에서 받은 이름과 이메일은 저장하지 않아요. 학생은 번호와 별명만 저장해요.</p></div><img src="img/friends.webp" alt="" width="1672" height="690"></section>`;
+    <a class="btn y" href="#our-demo">예시 반 둘러보기</a><p class="hint">구글에서 받은 이름과 이메일은 저장하지 않아요. 학생은 번호와 별명으로 저장하고, 진짜 이름은 선생님이 정한 비밀번호로 잠가요.</p></div><img src="img/friends.webp" alt="" width="1672" height="690"></section>`;
   if (!me.gid) return;
   const draw = () => { google.accounts.id.initialize({ client_id: me.gid, callback: async r => { try { await api('login', 'POST', { credential: r.credential }); await teacher(true); if (location.hash === '#our') list(); } catch (e) { toast(e.message === 'login' ? '로그인하지 못했어요. 다시 해 주세요' : WHY[e.message] || '잘 안 됐어요. 잠시 뒤에 다시 해 주세요'); } } }); if ($('#gbtn')) google.accounts.id.renderButton($('#gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', locale: 'ko', width: 280 }); };
   if (window.google?.accounts) return draw(); const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = draw; s.onerror = () => toast('구글 로그인을 불러오지 못했어요. 학교 인터넷이 막았을 수 있어요'); document.head.append(s);
@@ -48,10 +88,13 @@ function list() {
   const l = me.classes;
   box.innerHTML = `<h1>우리 반</h1>${l.length ? `<ul class="bans">${l.map(c => `<li><a href="#our-${c.id}"><b>${esc(c.name)}</b><span>${c.n ? `학생 ${c.n}명` : '아직 학생이 없어요'}</span></a></li>`).join('')}</ul>` : '<p>아직 만든 반이 없어요. 반 이름을 적고 첫 반을 만들어 보세요.</p>'}
     <form id="mk" class="mk"><label>새 반 이름<input id="mkName" maxlength="20" autocomplete="off" placeholder="햇살반"></label><button class="btn">반 만들기</button></form><p class="hint">학교 이름은 쓰지 말고 우리끼리 아는 이름으로 지어 주세요.</p>
-    <p class="foot"><a href="#our-demo">예시 반 둘러보기</a><button class="txt" id="out">로그아웃하기</button><button class="txt" id="bye">모두 지우고 탈퇴하기</button></p>`;
+    <p class="foot"><a href="#our-demo">예시 반 둘러보기</a>${me.vault ? '<button class="txt" id="pwCh">이름 비밀번호 바꾸기</button><button class="txt" id="pwRm">서버에 맡긴 이름 지우기</button>' : ''}<button class="txt" id="out">로그아웃하기</button><button class="txt" id="bye">모두 지우고 탈퇴하기</button></p>`;
   $('#mk').onsubmit = e => { e.preventDefault(); hold(e.submitter || $('#mk button'), async () => { const c = await api('classes', 'POST', { name: $('#mkName').value }); await teacher(true); ctx.go('our-' + c.id); }).catch(oops); };
-  act('#out', async () => { await api('logout', 'POST'); const had = Object.keys(store.get('malang.names', {})).length; if (had && await sure('이 기기에 적어 둔 학생 이름도 지울까요?', '학교에서 함께 쓰는 컴퓨터라면 지우는 게 좋아요. 지우면 다시 적어야 해요.', '이름 지우기')) store.set('malang.names', {}); me = null; store.set('malang.teacher', 0); ctx.chosen(0); show(ctx, ''); });
-  act('#bye', async () => { if (!await sure('모두 지우고 탈퇴할까요?', '만든 반과 학생, 수업 기록이 모두 사라지고 되돌릴 수 없어요.', '모두 지우기')) return; await api('teacher', 'DELETE'); store.set('malang.names', {}); me = null; store.set('malang.teacher', 0); ctx.chosen(0); toast('모두 지웠어요'); show(ctx, ''); });
+  act('#pwCh', () => keyOf() ? newPw('change') : openPw(() => newPw('change')));
+  act('#pwRm', async () => { if (!await sure('서버에 맡긴 이름을 지울까요?', '이 기기에 있는 이름은 그대로 남아요. 다른 기기에서는 이름을 새로 열 수 없어요.', '이름 지우기')) return; await api('teacher/vault', 'DELETE'); me.vault = null; store.set('malang.vault', null); store.set('malang.roll', {}); toast('서버에 맡긴 이름을 지웠어요'); list(); });
+  // 이름을 서버에 맡겼으면, 로그아웃할 때 이 기기의 이름은 저절로 지운다
+  act('#out', async () => { let safe = false; if (keyOf()) try { await syncAll(); safe = true; } catch (e) { console.error('names', e.message); } await api('logout', 'POST'); if (safe) { wipe(); toast('로그아웃하고 이 기기의 학생 이름도 지웠어요'); } const had = Object.keys(store.get('malang.names', {})).length; if (had && await sure('이 기기에 적어 둔 학생 이름도 지울까요?', '학교에서 함께 쓰는 컴퓨터라면 지우는 게 좋아요. 지우면 다시 적어야 해요.', '이름 지우기')) wipe(); me = null; store.set('malang.teacher', 0); ctx.chosen(0); show(ctx, ''); });
+  act('#bye', async () => { if (!await sure('모두 지우고 탈퇴할까요?', '만든 반과 학생, 수업 기록이 모두 사라지고 되돌릴 수 없어요.', '모두 지우기')) return; await api('teacher', 'DELETE'); wipe(); me = null; store.set('malang.teacher', 0); ctx.chosen(0); toast('모두 지웠어요'); show(ctx, ''); });
 }
 
 // ---- 반 화면
@@ -61,11 +104,13 @@ function klass() {
   box.innerHTML = `${back('our', '우리 반 목록 보기')}<div class="head"><div><h1>${esc(c.name)}</h1><p>${demo ? '지어낸 아이들과 기록이에요. 눌러 보며 둘러보세요.' : `반 코드 <b class="code">${c.code}</b> ${c.open ? '새 학생 등록을 받고 있어요' : '새 학생 등록을 막아 두었어요'}`}</p></div><button class="btn" id="openRoom">${demo ? '퀴즈 고르러 가기' : '이 반과 퀴즈 하기'}</button></div>
     <section class="wood" id="wood1"><img src="img/woods.webp" alt="" width="1280" height="720"><div><h2>우리 반 숲속 마을</h2><p id="wSay">${demo ? '우리 반 학생끼리 만나 자유롭게 노는 곳이에요. 내 반을 만들면 열 수 있어요.' : '우리 반 학생끼리 만나 자유롭게 노는 곳이에요.'}</p><div class="row" id="wBtn"></div></div></section>
     <div class="acts2">${[['qr', '반 QR 띄우기'], ['roster', '명렬표 넣기'], ['print', '학생 QR 인쇄하기'], ['set', '반 설정 바꾸기']].map(([k, t]) => `<button class="btn w s" data-a="${k}">${t}</button>`).join('')}</div>
+    ${demo ? '' : locked() ? c.roll || seen(c.id).late ? '<p class="lockbar"><span>학생 이름이 잠겨 있어요.</span><button class="btn y s" id="nmOpen">이름 보기</button></p>' : '' : !c.vault && Object.keys(names(c.id)).length ? '<p class="lockbar"><span>학생 이름이 이 기기에만 있어요.</span><button class="btn y s" id="nmNew">다른 기기에서도 보기</button></p>' : ''}
     <div class="seg tabs" role="group" aria-label="보기"><button data-t="students" aria-pressed="${tab === 'students'}">학생 ${c.students.length}명</button><button data-t="lessons" aria-pressed="${tab === 'lessons'}">수업 기록 ${c.lessons.length}개</button></div>
     ${tab === 'students' ? c.students.length ? `<ul class="kids">${c.students.map(s => `<li><a href="#our-${c.id}-s-${s.id}" class="${s.nick ? '' : 'empty'}">${s.nick ? `<img src="img/${s.kind}.webp" alt="" width="300" height="213">` : ''}<b>${who(s)}</b>${s.nick && nameOf(s.no) ? `<span>${esc(s.nick)}</span>` : ''}</a></li>`).join('')}</ul>` : '<div class="none"><h2>아직 학생이 없어요</h2><p>반 QR을 띄우면 학생이 찍고 들어와 번호를 눌러요. 명렬표를 먼저 넣고 QR을 나눠 줘도 돼요.</p></div>'
     : c.lessons.length ? `<ul class="days">${c.lessons.map(l => `<li><a href="#our-${c.id}-l-${l.id}"><b>${esc(l.title)}</b><span>${day(l.at)}</span><span>${l.n}명이 ${l.total}문제를 풀어 평균 ${pct(l.ok, l.n * l.total)}%를 맞혔어요</span></a></li>`).join('')}</ul>` : '<div class="none"><h2>아직 수업 기록이 없어요</h2><p>이 반과 퀴즈를 한 판 하면 여기에 저절로 남아요.</p></div>'}`;
   $$('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; klass(); });
   if (!demo) woods().catch(e => e.message === 'off' || oops(e));
+  act('#nmOpen', () => openPw()); act('#nmNew', () => newPw('new'));
   act('#openRoom', () => { ctx.chosen(demo ? 0 : c.id); ctx.go('quiz'); });
   act('[data-a]', async b => { if (demo) throw new Error('demo'); await ({ qr, roster, print, set })[b.dataset.a](); });
 }
@@ -76,7 +121,7 @@ async function woods(min) {
   box.innerHTML = w.until ? '<button class="btn s" id="wSee">숲 구경하기</button><button class="btn w s" data-m="0">숲 닫기</button>' : [[20, '20분 열기'], [60, '1시간 열기'], [180, '3시간 열기']].map(([m, t], i) => `<button class="btn s ${i ? 'w' : ''}" data-m="${m}">${t}</button>`).join('');
   act('#wBtn [data-m]', async b => { const m = +b.dataset.m; if (!m && w.n && !await sure('숲을 닫을까요?', '숲에서 놀던 학생이 모두 나오게 돼요.', '숲 닫기')) return; await woods(m); toast(m ? '숲을 열었어요. 학생은 반 코드나 반 QR로 들어와요' : '숲을 닫았어요'); }); act('#wSee', () => ctx.watch(cls));
 }
-const reload = async () => { cls = await call('classes/' + cls.id); klass(); }, link = () => HOME + '#ban-' + cls.code;
+const reload = async () => { cls = await load(cls.id); klass(); }, link = () => HOME + '#ban-' + cls.code;
 function qr() {
   sheet(`<h2>${esc(cls.name)}에 들어와요</h2><div class="bigqr">${qrSvg(link(), '우리 반에 들어오는 QR 코드')}<div><p>카메라로 찍거나, 코드로 들어가기에서 이 숫자를 넣어요</p><strong>${cls.code}</strong></div></div><p>${cls.open ? '학생은 자기 번호만 누르면 들어와요. 모두 들어왔으면 새 학생 등록을 막아 두세요.' : '새 학생 등록을 막아 두었어요. 이미 등록한 학생은 들어올 수 있어요.'}</p><div class="row"><button class="btn s" id="tog">${cls.open ? '등록 막기' : '등록 받기'}</button><button class="btn w s" id="cp">주소 복사하기</button><button class="btn w s" data-x>닫기</button></div>`, true);
   act('#cp', () => copy(link(), '반 주소를 복사했어요')); act('#tog', async () => { Object.assign(cls, await api('classes/' + cls.id, 'PATCH', { open: !cls.open })); qr(); }); dlg.onclose = () => { dlg.onclose = null; if (location.hash === '#our-' + cls.id) reload().catch(oops); };
@@ -84,10 +129,11 @@ function qr() {
 // 한 줄에 한 명. "3 김하늘", "3번 김하늘", "김하늘" 을 모두 알아듣는다
 export function parseRoster(t) { const o = {}; let n = 0; for (const line of t.split(/\r?\n/)) { const m = line.trim().match(/^(?:(\d{1,2})\s*(?:번|[.),\t])?\s*)?(.*)$/), name = m[2].replace(/[<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 12); if (!m[1] && !name) continue; n = m[1] ? +m[1] : n + 1; if (n >= 1 && n <= 60) o[n] = name; } return o; }
 function roster() {
+  if (locked() && cls.roll) return openPw(roster);
   const o = names(cls.id), max = Math.max(0, ...cls.students.map(s => s.no), ...Object.keys(o));
-  sheet(`<h2>명렬표를 넣어요</h2><p>한 줄에 한 명씩 붙여 넣으세요. 엑셀에서 복사해도 돼요.</p><textarea id="ro" rows="10" spellcheck="false" aria-label="명렬표" placeholder="1 가온&#10;2 나래&#10;3 다온"></textarea><p class="hint">이름은 <b>이 기기에만</b> 저장하고 서버로 보내지 않아요. 서버에는 번호만 만들어요. 다른 기기에서도 이름을 보려면 거기서 한 번 더 넣어 주세요.</p><div class="row"><button class="btn s" id="ok">명렬표 저장하기</button><button class="btn w s" data-x>그만두기</button></div>`);
+  sheet(`<h2>명렬표를 넣어요</h2><p>한 줄에 한 명씩 붙여 넣으세요. 엑셀에서 복사해도 돼요.</p><textarea id="ro" rows="10" spellcheck="false" aria-label="명렬표" placeholder="1 가온&#10;2 나래&#10;3 다온"></textarea><p class="hint">${me.vault ? '이름은 <b>이름 비밀번호로 잠가서</b> 서버에 맡겨요.' : '이름은 <b>이 기기에만</b> 저장해요. 다른 기기에서도 보려면 저장한 뒤에 이름 비밀번호를 정해 주세요.'}</p><div class="row"><button class="btn s" id="ok">명렬표 저장하기</button><button class="btn w s" data-x>그만두기</button></div>`);
   $('#ro').value = Array.from({ length: max }, (_, i) => `${i + 1} ${o[i + 1] || ''}`.trim()).join('\n');
-  act('#ok', async () => { const l = parseRoster($('#ro').value), k = Object.keys(l).map(Number); if (!k.length) return toast('한 명 이상 적어 주세요'); if (Math.max(...k) > Math.max(0, ...cls.students.map(s => s.no))) await api(`classes/${cls.id}/students`, 'POST', { to: Math.max(...k) }); const kept = setNames(cls.id, Object.fromEntries(Object.entries(l).filter(([, v]) => v))); dlg.close(); toast(kept ? '명렬표를 저장했어요' : '번호는 만들었지만 이 기기에 이름을 저장하지 못했어요'); await reload(); });
+  act('#ok', async () => { const l = parseRoster($('#ro').value), k = Object.keys(l).map(Number); if (!k.length) return toast('한 명 이상 적어 주세요'); if (k.some(n => !cls.students.some(s => s.no === n))) await api(`classes/${cls.id}/students`, 'POST', { to: Math.max(...k) }); const kept = await saveNames(cls.id, Object.fromEntries(Object.entries(l).filter(([, v]) => v))); dlg.close(); if (kept !== null) toast(kept ? '명렬표를 저장했어요' : '번호는 만들었지만 이 기기에 이름을 저장하지 못했어요'); await reload(); });
 }
 function print() {
   if (!cls.students.length) return toast('먼저 학생을 넣어 주세요');
@@ -129,5 +175,5 @@ async function student(id) {
   const showQr = () => { sheet(`<h2>${who(s)}의 QR</h2><div class="bigqr">${qrSvg(HOME + '#me-' + s.key, '학생 QR 코드')}<div><p>이 QR을 찍으면 어느 기기에서든 이 학생으로 들어와요.</p></div></div><div class="row"><button class="btn w s" id="rk">새 QR로 바꾸기</button><button class="btn s" data-x>닫기</button></div><p class="hint">QR을 잃어버렸으면 새로 바꿔 주세요. 예전 QR은 못 쓰게 돼요. 학생은 반 코드를 넣고 번호를 눌러도 들어올 수 있어요.</p>`, true); act('#rk', async () => { Object.assign(s, await api('students/' + id, 'PATCH', { rekey: true })); showQr(); toast('새 QR로 바꿨어요'); }); };
   act('#myqr', showQr);
   act('#nick', () => { sheet(`<h2>별명을 바꿔요</h2><label>별명<input id="nn" maxlength="10" autocomplete="off"></label><div class="row"><button class="btn s" id="ok">별명 저장하기</button><button class="btn w s" data-x>그만두기</button></div>`); $('#nn').value = s.nick; act('#ok', async () => { const v = $('#nn').value.trim(); if (!v) return toast('별명을 적어 주세요'); Object.assign(s, await api('students/' + id, 'PATCH', { nick: v })); dlg.close(); await student(id); }); });
-  act('#rmS', async () => { if (!await sure(`${s.no}번 학생을 지울까요?`, '이 학생의 수업 기록도 사라지고 되돌릴 수 없어요.', '학생 지우기')) return; await api('students/' + id, 'DELETE'); const o = { ...names(cls.id) }; delete o[s.no]; setNames(cls.id, o); ctx.go('our-' + cls.id); });
+  act('#rmS', async () => { if (!await sure(`${s.no}번 학생을 지울까요?`, '이 학생의 수업 기록도 사라지고 되돌릴 수 없어요.', '학생 지우기')) return; await api('students/' + id, 'DELETE'); const o = { ...names(cls.id) }; delete o[s.no]; await saveNames(cls.id, o); ctx.go('our-' + cls.id); });
 }
