@@ -218,6 +218,40 @@ def _(i): return room(mix((0, smp('balloon_pop.f', k=.62), 0), (0, smp('splash_0
 def _(i): t = [0, .17]; return room(mix(*[(a, play(56, [(0, k + 2 * i, .1 if a == 0 else .2, 112) for k in (65, 69)], .12), 0) for a in t], *[(a, sweep(349 * 2 ** (i / 6), 349 * 2 ** (i / 6), .1 if a == 0 else .2, curve=.8, h=(1, .7, .5, .4, .3)), -5) for a in t]), -22, .4)
 
 GULP = 'nom swallow crunch chomp spit level uhoh pop honk'.split()
+
+# ---- 말랑 분식집: 집기, 놓기, 지글지글, 접시, 땡, 엽전, 냠냠, 흥, 종, 임금 행차, 끓어 넘치기, 타기, 말기, 도깨비 장난, 넘칠랑 말랑
+@snd('lift', -21, 3)
+def _(i): return mix((0, sweep(300 + 40 * i, 720 + 70 * i, .1, bend=.6, h=(1, .3, .1)), -2), (.0, smp('pop' + str([2, 5, 8][i]), k=1.05), -5), (.02, smp('plop_01', k=1.3 + .1 * i), -9))
+@snd('pat', -20, 2)
+def _(i): return mix((0, smp('qubodupImpactMeat0' + str(1 + i), k=1.25, hi=2600), -3), (0, play(M, [(0, 55 + 4 * i, .1, 100)], .3), -5), (.03, smp('slime_16', 0, .2, hi=3000), -10))
+@snd('sizzle', -17)
+def _(i): return mix((0, smp('splash_10', k=1.2), -7), (0, fade(noise(1.5, 5200, 3400, 1.3, .02, 2.2), .5), -1), (.02, fade(smp('cooking_without', 2, 3.6, k=1.35), .5), -3), (.03, balls(20, 1.1, (1.8, 3.2)), -9), (0, sweep(260, 90, .15), -8))
+@snd('dish', -18, 2)
+def _(i): return room(mix((0, smp(['glass_002', 'glass_004'][i], k=.9), -3), (.03, run(G, [86 + 2 * i, 91 + 2 * i], .05, 95, .25), -5), (0, sweep(260, 540, .12, bend=.6), -6), (.05, smp('plop_02', k=1.1), -9)), -20, .5)
+@snd('ding', -14.5)
+def _(i): return room(mix((0, play(14, [(0, 88, .8, 112)], 1.1), -4), (0, play(G, [(0, 88, .5, 118), (.0, 100, .5, 90), (.13, 93, .9, 118)], 1), 0), (.0, smp('bell_03', k=1.2), -10), (.13, play(M, [(0, 81, .3, 110)], .5), -6), (.02, spark(.4, 6, 91), -15)), -17, .8)
+@snd('coin', -15.5, 3)
+def _(i): return room(mix(*[(.02 + j * .06, smp(f'coin.{1 + (i * 4 + j) % 12}.ogg', k=1.05 + .05 * j), -3 - j) for j in range(4)], (0, run(G, [91 + 2 * i, 96 + 2 * i, 100 + 2 * i], .06, 105, .25), -3), (0, run(M, [79 + 2 * i, 84 + 2 * i], .06, 105, .2), -7)), -19, .5)
+@snd('yum', -17, 3)
+def _(i): f = [300, 360, 260][i]; return mix((0, smp(f'crunch.{[1, 4, 6][i]}.ogg', 0, .2, k=1.05), -6), (.12, sweep(f, f * 1.55, .16, a=.02, bend=.7, h=(1, .5, .3, .12), vib=.02, vr=8), -1), (.30, sweep(f * 1.3, f * 1.95, .26, a=.03, bend=.8, h=(1, .5, .3, .12), vib=.03, vr=8), 0), (.32, run(G, [84, 88, 91], .06, 90, .2), -11))
+@snd('huff', -17, 2)
+def _(i): f = [230, 280][i]; return mix((0, noise(.32, 1500, 500, 1, .03, 4), -6), (.05, sweep(f, f * .55, .34, a=.02, curve=1.6, h=(1, .7, .5, .3, .2), vib=.05, vr=22), 0), (.42, play(47, [(0, 41, .1, 110), (.16, 38, .1, 110)], .4), -5), (.02, play(58, [(0, 50, .16, 100), (.2, 46, .28, 104)], .3), -7))
+@snd('bell', -21, 2)
+def _(i): return room(mix((0, play(112, [(0, 84 + 3 * i, .2, 90), (.11, 84 + 3 * i, .3, 74)], .6), -2), (0, run(G, [93 + 3 * i, 98 + 3 * i], .1, 70, .3), -9)), -18, .6)
+@snd('king', -13.5)
+def _(i): return room(mix((0, play(47, [(0, 41, .2, 120), (.24, 41, .1, 105), (.36, 41, .1, 110), (.48, 36, .6, 125)], .9), -2), (0, play(61, [(0, 55, .2, 112), (.24, 55, .1, 105), (.36, 58, .1, 110), (.48, 62, .75, 122), (.48, 55, .75, 112)], .5), -1), (.0, play(111, [(.48, 74, .16, 105), (.62, 77, .16, 105), (.76, 79, .5, 112)], .4), -8), (.48, crash(100, 1.8), -9), (0, play(14, [(0, 43, 1, 110)], 1.2), -9)), -15, 1)
+@snd('boil', -11.5)
+def _(i): return room(mix((0, sweep(90, 330, .3, a=.12, curve=1.4, h=(1, .5, .3), vib=.08, vr=14), -3), (.2, smp('splash_03', k=.75), 0), (.22, smp('splash_12', k=.7), -3), (.2, sweep(300, 45, .5), -1), (.25, fade(noise(1.9, 4600, 2300, 1.2, .02, 2), .8), -5), (.2, balls(34, 1.3, (.5, 1.4)), -3), (.3, fade(smp('cooking_without', 1, 2.8, k=.95), .7), -3), (.24, play(58, [(0, 48, .22, 118), (.24, 43, .5, 120)], .4), -6)), -19, .5)
+@snd('fizz', -15)
+def _(i): return mix((0, fade(noise(1.4, 6500, 1600, 1.1, .02, 2.4), .6), -1), (0, smp('slam_03', k=1.3, hi=1600), -8), (.1, play(58, [(0, 53, .16, 100), (.18, 50, .16, 100), (.36, 45, .5, 104)], .4), -4), (.1, balls(10, .9, (.5, .9)), -10))
+@snd('rolly', -22, 3)
+def _(i): return mix((0, noise(.24, 900 + 200 * i, 2000 + 200 * i, 1.2, .08, 3), -4), (.02, sweep(210 + 35 * i, 380 + 60 * i, .17, a=.03, h=(1, .3, .1)), -4), (.1, smp('wooden_01', k=1.5 + .1 * i), -11))
+@snd('hex', -15)
+def _(i): return room(mix((0, run(M, [84, 80, 83, 79, 82, 78, 81, 77], .045, 105, .15), -1), (.38, run(G, [89, 95, 101], .05, 108, .4), -3), (.36, smp('pop1', k=.8), -2), (.36, noise(.5, 900, 4200, 1, .03, 3), -9), (.4, sweep(320, 760, .3, a=.02, h=(1, .5, .3, .15), vib=.08, vr=13), -7)), -17, .7)
+@snd('hot', -18)
+def _(i): return mix((0, play(M, [(0, 79, .08, 112), (.09, 80, .08, 112), (.18, 79, .08, 112), (.27, 80, .1, 116)], .4), -2), (0, play(47, [(j * .09, 45, .08, 90 + j * 8) for j in range(4)], .4), -5), (0, fade(noise(.55, 1300, 3600, 1.1, .1, 2), .2), -9), (0, balls(12, .5, (.9, 1.7)), -7))
+
+COOK = 'lift pat sizzle dish ding coin yum huff bell king boil fizz rolly hex hot'.split()
 HIDE = 'morph nab turn swoop thunk heart thunder'.split()
 OCTO = 'swim bubble ink squash bop pearl octoko grab gulp rise slam sweep splot jet whale'.split()
 SNOW = 'fling pack puff pow snowman thaw rumble crash'.split()
@@ -244,8 +278,8 @@ def sheet(clips, out, br, ch):
         g = np.zeros((2, int(np.ceil((y2.shape[1] / SR + .07) * 1000) / 1000 * SR))); g[:, :y2.shape[1]] = y2; parts.append(g); t += g.shape[1] / SR
     x = np.concatenate(parts, 1); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-ac', str(ch), '-c:a', 'libmp3lame', '-b:a', br, out], input=x.T.astype(np.float32).tobytes(), check=True); return at
 if __name__ == '__main__':
-    MORE = {'snow': SNOW, 'octo': OCTO, 'hide': HIDE, 'gulp': GULP}; only = next((k for k in MORE if '--' + k in sys.argv), None); sys.argv = [a for a in sys.argv if a != f'--{only}']      # --snow, --octo, --hide, --gulp: 그 맵 소리만 다시 만든다
-    out = sys.argv[1]; os.makedirs(out, exist_ok=True); jobs = [(k, i) for k, v in C.items() for i in range(v[2]) if not only or k in MORE[only]]; own = KART + SNOW + OCTO + HIDE + GULP
+    MORE = {'snow': SNOW, 'octo': OCTO, 'hide': HIDE, 'gulp': GULP, 'cook': COOK}; only = next((k for k in MORE if '--' + k in sys.argv), None); sys.argv = [a for a in sys.argv if a != f'--{only}']      # --snow, --octo, --hide, --gulp, --cook: 그 맵 소리만 다시 만든다
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True); jobs = [(k, i) for k, v in C.items() for i in range(v[2]) if not only or k in MORE[only]]; own = KART + SNOW + OCTO + HIDE + GULP + COOK
     with Pool(4) as p: res = p.map(one, jobs, 1)
     pick = lambda f: [(k, y, 0) for (k, i), y in zip(jobs, res) if f(k)]
     if len(sys.argv) > 2:                        # 따로따로도 남긴다(확인용)

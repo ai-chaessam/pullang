@@ -7,7 +7,7 @@ import { UNIT_BY_ID, UNITS, pickQuestions } from '../public/js/core/bank.js';
 import { part } from '../src/video.js';
 
 test('혼자 해 보기: 모든 학년, 학기, 맵에서 그 학년 문제만 나온다', () => {
-  for (const map of ['gulp', 'hide', 'octo', 'snow', 'kart', 'tail', 'last', 'roll', 'door', 'floor']) for (let g = 1; g <= 6; g++) for (const half of [1, 2]) {
+  for (const map of ['cook', 'gulp', 'hide', 'octo', 'snow', 'kart', 'tail', 'last', 'roll', 'door', 'floor']) for (let g = 1; g <= 6; g++) for (const half of [1, 2]) {
     const s = soloSettings(map, g, half), c = cleanSettings(s);
     assert.equal(c.map, map); assert.equal(c.bots, 15); assert.ok(c.units.length >= 5, `${g}-${half}`);
     for (const id of c.units) { const u = UNIT_BY_ID[id]; assert.equal(u.grade, g); assert.notEqual(u.sub, '창체'); assert.ok(!u.sem || u.sem === half); }

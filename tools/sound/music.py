@@ -8,7 +8,7 @@ L = {
   'elevator': ('Somewhere_in_the_Elevator', 0), 'morning': ('Good_Morning', 0), 'insect': ('insect_factory', (20, 47)), 'flower': ('flowerbed_fields', 0),
   'hamster': ('AlexBouncy', (24, 60)), 'march': ("March Theme.ogg", 0), 'sky': ('sky_blue_street_bpm165', 0), 'skyfast': ('sky_blue_street_climax', 0), 'funky': ('Funky_House', (24, 64)),
   'wacky': ('wackyworkings', 0), 'carnival': ('carnivalrides.ogg', 0), 'toy': ('toy_soldiers', (40, 110)), 'starlight': ('Starlight City LOOP', 0), 'synesthesia': ('synesthesia', (30, 100)),
-  'blossom': ('mountain_remake_bpm140', 0), 'blossomfast': ('climax_remake_bpm155', 0), 'snow': ('Christmas_synths', 0), 'octo': ('Orchestra.mp3', (45, 115)), 'hide': ('musicbox1_spooky_waltz', 0), 'gulp': ('urban_theme_bpm115', 0), 'fever': ('fever_stadium_bpm165', 0), 'feverfast': ('fever_stadium_climax', 0), 'road': ('hot_roadway_bpm160', 0), 'roadfast': ('hot_roadway_climax', 0),
+  'blossom': ('mountain_remake_bpm140', 0), 'blossomfast': ('climax_remake_bpm155', 0), 'snow': ('Christmas_synths', 0), 'octo': ('Orchestra.mp3', (45, 115)), 'hide': ('musicbox1_spooky_waltz', 0), 'gulp': ('urban_theme_bpm115', 0), 'cook': ('foolsphilosophy', (45, 115)), 'fever': ('fever_stadium_bpm165', 0), 'feverfast': ('fever_stadium_climax', 0), 'road': ('hot_roadway_bpm160', 0), 'roadfast': ('hot_roadway_climax', 0),
 }
 def load(name):
     f = next(os.path.join(d, x) for d, _, fs in os.walk(sys.argv[1]) for x in fs if name in os.path.join(d, x) and x.endswith(('.ogg', '.mp3', '.wav')))
