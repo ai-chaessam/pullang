@@ -10,6 +10,7 @@ import { UNIT_BY_ID } from './core/bank.js';
 import { gimmickOf, isArena } from './core/game.js';
 import { worth } from './core/yard.js';
 import { ACORNS } from './core/woods.js';
+import { TEAMS } from './core/snow.js';
 import { EMOTE_TEXT } from './view/malang.js';
 import { hardOnes, typesOf } from './core/report.js';
 import { share, sheet } from './first.js';
@@ -31,6 +32,7 @@ const SAY = {
   last: { run: '', any: '', go: '버텨!', lock: '', late: '', none: '답을 못 골랐어요', keys: '방향키로 도망치고, 스페이스로 점프하고, J로 밀쳐요', wait: '', bad: '아쉬워요!', win: '' },
   tail: { run: '', any: '', go: '꼬리 뽑기!', lock: '', late: '', none: '답을 못 골랐어요', keys: '방향키로 쫓아가고, 스페이스로 점프하고, J로 꼬리를 뽑아요', wait: '', bad: '아쉬워요!', win: '' },
   kart: { run: '', any: '', go: '', lock: '', late: '', none: '답을 못 골랐어요', keys: '방향키로 돌고, 스페이스를 꾹 눌러 드리프트하고, J로 부스터, K로 아이템을 써요', wait: '', bad: '아쉬워요!', win: '' },
+  snow: { run: '', any: '', go: '눈싸움 시작!', lock: '', late: '', none: '답을 못 골랐어요', keys: '방향키로 움직이고, K를 꾹 눌러 던지고, 스페이스로 점프하고, J로 피해요', wait: '', bad: '아쉬워요!', win: '' },
 }, name = p => String(p?.name || '').replace(/[<>&"]/g, ''), say = () => SAY[play.rd.map] || SAY.floor;
 // 영어 듣기: 큰 화면에서 듣기로 했으면 선생님 화면이, 각자 듣기로 했으면 학생 기기가 읽는다
 const reads = rd => rd.say && (rd.listen === 'me') === player(), heard = rd => `<span class="heard">“${mathHTML(rd.say)}”</span>`;
@@ -47,11 +49,17 @@ const ui = {
   quiz(rd) { html($('#qText'), mathHTML(rd.q) + (!rd.say ? '' : rd.answer !== undefined || plain === rd.n ? heard(rd) : '<button id="hear" type="button">다시 듣기</button>')); },
   ask(rd) { this.quiz(rd); html($('#qNo'), `${rd.n} / ${rd.total} <em>${UNIT_BY_ID[rd.unit].name}</em>`); $('#choices').innerHTML = rd.c.map((c, i) => `<li style="--c:${CHOICE[i]}" class="${i === 1 ? 'dk' : ''}${i === mine ? ' mine' : ''}">${rd.phase === 'think' && player() ? `<button data-i="${i}" aria-pressed="${i === mine}">${mathHTML(c)}</button>` : mathHTML(c)}</li>`).join(''); $('#choices').className = 'n' + rd.c.length; $('#why').hidden = true; this.s = null;
     $('#ask').hidden = !rd.thinkAt || rd.phase === 'reveal'; if (rd.phase === 'run') return this.left(rd); $('#ask').textContent = rd.phase === 'think' ? (player() ? '먼저 혼자 답을 골라요' : '각자 기기에서 답을 골라요') : player() && mine < 0 ? say().any : say().run; },
-  left(rd) { if (rd.map === 'kart') return; if (rd.map === 'tail') { const k = play.king, o = play.tails.get(play.id); html($('#ask'), o && player() ? `내 꼬리 <b>${worth(o.h)}</b>개` : k ? `꼬리왕 ${name(play.people.get(k))} <b>${play.top}</b>개` : '꼬리를 뽑아요'); $('#ask').hidden = false; return; } html($('#ask'), `남은 말랑이 <b>${rd.left}</b>마리`); $('#ask').hidden = false; },
+  left(rd) { if (rd.map === 'kart') return; if (rd.map === 'snow') { const [a, b] = play.war.sum; html($('#ask'), `<span class="vs"><i>${TEAMS[0]}</i><b>${a}</b><s>대</s><b>${b}</b><i>${TEAMS[1]}</i></span>`); $('#ask').hidden = false; return; } if (rd.map === 'tail') { const k = play.king, o = play.tails.get(play.id); html($('#ask'), o && player() ? `내 꼬리 <b>${worth(o.h)}</b>개` : k ? `꼬리왕 ${name(play.people.get(k))} <b>${play.top}</b>개` : '꼬리를 뽑아요'); $('#ask').hidden = false; return; } html($('#ask'), `남은 말랑이 <b>${rd.left}</b>마리`); $('#ask').hidden = false; },
   // 마지막 한 마리에서 누가 떨어졌을 때
   out(m) { this.left(play.rd); if (m.id === play.id) big('퐁당!', m.left ? `${m.left}마리가 아직 버티고 있어요` : '마지막까지 버텼어요', 'bad'); },
   // 꼬리 뺏기에서 꼬리가 오갔을 때
   tails(m) { this.left(play.rd); if (m.t === 'pull' && player()) { if (m.by === play.id) big('쏙!', `꼬리 ${m.n}개를 뽑았어요`, 'good mini'); else if (m.id === play.id) big('앗!', '꼬리를 뺏겼어요. 다시 뽑아요!', 'bad mini'); } },
+  // 눈싸움에서 맞고 맞히고 구했을 때
+  duel(m) {
+    if (m.t === 'empty') return big('눈덩이가 없어요', '눈 더미에 올라가면 빨리 뭉쳐요', 'bad mini'); this.left(play.rd); if (!player()) return; const who = i => name(play.people.get(i));
+    if (m.t === 'snowed') { if (m.id === play.id) big(m.k ? '왕눈덩이!' : '꽁꽁!', '우리 편이 다가오면 풀려나요', 'bad mini'); else if (m.by === play.id) big('명중!', `${who(m.id)}, 눈사람이 됐어요`, 'good mini'); }
+    else if (m.id === play.id) big('풀려났어요!', m.by ? `${who(m.by)} 덕분이에요` : '다시 던져요!', 'good mini'); else if (m.by === play.id) big('구했어요!', `${who(m.id)}, 다시 뛰어요`, 'good mini');
+  },
   // 카트에서 벌어진 일
   race(k, n) { n = name({ name: n }); if (k === 'watch') big('물풍선!', `${n}, 방패로 막거나 버텨요`, 'bad mini'); if (k === 'hit') big('명중!', `${n}에게 맞았어요`, 'good mini'); if (k === 'spin') big('빙글빙글!', '', 'bad mini'); },
   pick(i) { const rd = play.rd; if (rd.phase !== 'think' || !player() || i >= rd.c.length) return; mine = i; Sound.play('tap'); play.net.send({ t: 'ans', i }); [...$('#choices').children].forEach((e, k) => { e.classList.toggle('mine', k === i); e.firstElementChild?.setAttribute('aria-pressed', k === i); }); $('#ask').textContent = '골랐어요! 시간 안에는 바꿀 수 있어요'; },
@@ -63,24 +71,26 @@ const ui = {
     $('.keys').textContent = say().keys; if (rd.phase === 'intro') { mine = -1; $('#choices').innerHTML = ''; html($('#qNo'), `${rd.n} / ${rd.total}`); const g = gimmickOf(rd); big(rd.n === 1 ? '시작!' : g.name, g.tip); }
     if (rd.phase === 'think') { this.ask(rd); $('#big').className = ''; }
     if (rd.phase === 'decide') { this.ask(rd); $('#big').className = ''; if (rd.thinkAt || rd.map !== 'floor') big(say().go); }
-    if (rd.phase === 'run') { const r = rd.res?.[play.id]; this.ask(rd); if (rd.map !== 'kart') big(say().go, !r ? '' : rd.map === 'tail' ? (r[0] === rd.answer ? '꼬리 2개로 시작해요. 더 빨라졌어요!' : '꼬리 1개로 시작해요. 친구 꼬리를 뽑아요!') : r[0] === rd.answer ? '떨어질 때 한 번, 새 젤리가 받쳐 줘요' : '발밑이 빨리 녹아요. 계속 움직여요'); }
+    if (rd.phase === 'run') { const r = rd.res?.[play.id]; this.ask(rd); if (rd.map === 'snow') { const t = play.me?.team; body.dataset.team = t ?? ''; big(t === undefined || !player() ? say().go : `나는 ${TEAMS[t]}!`, !r ? '' : r[0] === rd.answer ? '눈덩이를 8개까지 들어요' : '눈덩이를 4개까지 들어요', t === undefined || !player() ? '' : 'team' + t); } else if (rd.map !== 'kart') big(say().go, !r ? '' : rd.map === 'tail' ? (r[0] === rd.answer ? '꼬리 2개로 시작해요. 더 빨라졌어요!' : '꼬리 1개로 시작해요. 친구 꼬리를 뽑아요!') : r[0] === rd.answer ? '떨어질 때 한 번, 새 젤리가 받쳐 줘요' : '발밑이 빨리 녹아요. 계속 움직여요'); }
     if (rd.phase === 'rest') { const r = rd.live?.[play.id], n = rd.win?.length || 0, one = n === 1 && rd.from > 1; $('#ask').hidden = true; if (r) $('#score').textContent = r[1] + '점';
       if (rd.map === 'kart') { if (r) big(r[2] === 1 ? '1등!' : `${r[2]}등!`, `+${r[0]}점`, r[2] <= 3 ? 'good up' : 'up'); else big('결승선!', n ? `1등 ${name(play.people.get(rd.win[0]))}` : '', 'good up'); return; }
+      if (rd.map === 'snow') { const t = rd.side, won = t < 0 ? '비겼어요!' : `${TEAMS[t]}이 이겼어요!`, m = rd.mvp && play.people.get(rd.mvp); if (r) big(t < 0 ? won : rd.win.includes(play.id) ? '우리 편이 이겼어요!' : won, `맞히기 ${r[2]}번, 구하기 ${r[3]}번, +${r[0]}점`, t < 0 || rd.win.includes(play.id) ? 'good up' : 'up'); else big(won, m ? `눈싸움 왕 ${name(m)}, ${rd.live[rd.mvp][2]}번 맞혔어요` : '', 'good up'); return; }
       if (rd.map === 'tail') { if (r) big(rd.win.includes(play.id) ? '꼬리왕!' : r[2] ? `꼬리 ${r[2]}개!` : '꼬리가 없어요', r[0] ? `+${r[0]}점` : '다음에는 꼭 뽑아 봐요', r[0] ? 'good up' : 'up'); else big(n === 1 ? '꼬리왕!' : n ? `꼬리왕이 ${n}마리예요!` : '모두 꼬리가 없어요', n ? `${n === 1 ? name(play.people.get(rd.win[0])) + ', ' : ''}꼬리 ${rd.top}개` : '', 'good up'); return; }
       if (!r) big(one ? '마지막 한 마리!' : n ? `${n}마리가 끝까지 버텼어요!` : '모두 퐁당!', one ? name(play.people.get(rd.win[0])) : '', 'good'); else if (rd.win.includes(play.id)) big(one ? '마지막 한 마리!' : '끝까지 버텼어요!', `+${r[0]}점`, 'good'); else big(`${r[2]}초 버텼어요`, r[0] ? `+${r[0]}점` : '다음에는 더 오래 버텨 봐요'); }
     if (rd.phase === 'lock') big(say().lock, say().wait);
-    $('#next').textContent = rd.map === 'last' ? '버티기 시작하기' : rd.map === 'tail' ? '꼬리 뺏기 시작하기' : rd.map === 'kart' ? '경주 시작하기' : '다음 문제로 가기'; $('#bDash').textContent = rd.map === 'tail' ? '뽑기' : '밀치기'; if (rd.phase === 'reveal') { $('#big').className = ''; if (isArena(rd.map)) { this.ask(rd); $('#ask').hidden = false; $('#ask').textContent = '과연 정답은?'; } }
+    $('#next').textContent = rd.map === 'last' ? '버티기 시작하기' : rd.map === 'tail' ? '꼬리 뺏기 시작하기' : rd.map === 'kart' ? '경주 시작하기' : rd.map === 'snow' ? '눈싸움 시작하기' : '다음 문제로 가기'; $('#bDash').textContent = rd.map === 'tail' ? '뽑기' : rd.map === 'snow' ? '피하기' : '밀치기'; this.hand(rd); if (rd.phase === 'reveal') { $('#big').className = ''; if (isArena(rd.map)) { this.ask(rd); $('#ask').hidden = false; $('#ask').textContent = '과연 정답은?'; } }
   },
   judged(rd, r) {
     this.quiz(rd); [...$('#choices').children].forEach((e, i) => { e.classList.add(i === rd.answer ? 'good' : 'bad'); if (role !== 'student') e.insertAdjacentHTML('beforeend', `<em>${rd.count.by[i]}명</em>`); }); $('#ask').hidden = true; $('#why').hidden = false; html($('#why'), mathHTML(rd.why)); const ok = r && r[0] === rd.answer;
     if (!r) return big(`${rd.count.ok}명이 맞혔어요!`, '', 'good');
-    if (isArena(rd.map)) { if (ok) big(r[3] > 1 ? `${r[3]}번 연속 정답!` : '정답!', `+${r[1]}점, ${rd.map === 'kart' ? '부스터 세 칸을 받아요' : rd.map === 'tail' ? '꼬리도 하나 더 받아요' : '새 젤리도 얻었어요'}`, 'good'); else big(r[0] < 0 ? say().none : say().bad, `${rd.count.ok}명이 맞혔어요`, 'bad'); $('#score').textContent = r[2] + '점'; return; }
+    if (isArena(rd.map)) { if (ok) big(r[3] > 1 ? `${r[3]}번 연속 정답!` : '정답!', `+${r[1]}점, ${rd.map === 'kart' ? '부스터 세 칸을 받아요' : rd.map === 'tail' ? '꼬리도 하나 더 받아요' : rd.map === 'snow' ? '눈덩이도 더 많이 들어요' : '새 젤리도 얻었어요'}`, 'good'); else big(r[0] < 0 ? say().none : say().bad, `${rd.count.ok}명이 맞혔어요`, 'bad'); $('#score').textContent = r[2] + '점'; return; }
     if (rd.thinkAt && !ok && r[6] === rd.answer) { big('답은 맞았어요!', r[1] ? `${say().late.replace('어요', '지만')} +${r[1]}점` : say().late, 'good'); $('#score').textContent = r[2] + '점'; return; }
     if (rd.thinkAt && ok && r[6] !== rd.answer) { big(say().win, `먼저 고른 답은 아쉬웠어요 +${r[1]}점`, 'good'); $('#score').textContent = r[2] + '점'; return; }
     if (ok) big(r[3] > 1 ? `${r[3]}번 연속 정답!` : '정답!', `+${r[1]}점`, 'good'); else big(r[0] === -1 ? say().none : say().bad, `${rd.count.ok}명이 맞혔어요`, 'bad'); $('#score').textContent = r[2] + '점';
   },
+  hand(rd) { const on = rd.map === 'snow'; $('#bBall').firstChild.data = on ? '던지기 ' : '얼음 공 '; if (on) { $('#bBall').hidden = rd.phase !== 'run' || !player(); $('#ammo').textContent = Math.floor(play.war.ammo); } else if (!play.ammo) $('#bBall').hidden = true; },
   item(it, n) { $('#bBall').hidden = !n; $('#ammo').textContent = n; if (it) toast({ giant: '왕말랑이로 변신! 아무도 못 밀어요', fast: '번개처럼 빨라졌어요!', ball: '얼음 공 세 개를 얻었어요!' }[it]); },
-  tick(now, rd, me) { if (rd.map === 'kart') hud.tick(now, rd, player() ? me : null); if (rd.phase === 'run') { const k = clamp((rd.runEnd - now) / (rd.runEnd - rd.runAt)); $('#bar').style.transform = `scaleX(${k})`; $('#bar').classList.toggle('hurry', k < .25); return; } const th = rd.phase === 'think'; if (th || rd.phase === 'decide') { const bar = $('#bar'), k = Math.min(1, Math.max(0, th ? (rd.thinkEnd - now) / (this.len ??= rd.thinkEnd - rd.thinkAt) : (rd.lockAt - now) / (rd.lockAt - rd.decideAt))); bar.style.transform = `scaleX(${k})`; bar.classList.toggle('hurry', k < .25); const s = me && !th ? me.side : -1; if (!th) this.len = undefined; if (s !== this.s) { this.s = s; [...$('#choices').children].forEach((e, i) => e.classList.toggle('me', i === s)); } } else this.s = null; },
+  tick(now, rd, me) { if (rd.map === 'kart') hud.tick(now, rd, player() ? me : null); if (rd.phase === 'run' && rd.map === 'snow' && me) { const n = Math.floor(play.war.ammo); if (n !== this.am) { this.am = n; $('#ammo').textContent = n; $('#bBall').classList.toggle('no', n < 1); } } if (rd.phase === 'run') { const k = clamp((rd.runEnd - now) / (rd.runEnd - rd.runAt)); $('#bar').style.transform = `scaleX(${k})`; $('#bar').classList.toggle('hurry', k < .25); return; } const th = rd.phase === 'think'; if (th || rd.phase === 'decide') { const bar = $('#bar'), k = Math.min(1, Math.max(0, th ? (rd.thinkEnd - now) / (this.len ??= rd.thinkEnd - rd.thinkAt) : (rd.lockAt - now) / (rd.lockAt - rd.decideAt))); bar.style.transform = `scaleX(${k})`; bar.classList.toggle('hurry', k < .25); const s = me && !th ? me.side : -1; if (!th) this.len = undefined; if (s !== this.s) { this.s = s; [...$('#choices').children].forEach((e, i) => e.classList.toggle('me', i === s)); } } else this.s = null; },
   result(end) {
     if (!end || !end.rank.length) return play.net.send({ t: 'lobby' }); const i = play.id ? end.rank.findIndex(p => p.id === play.id) : -1, me = end.rank[i], l = [...end.rank.slice(0, 5).map((p, k) => [p, k + 1]), ...(i > 4 ? [[me, i + 1]] : [])];
     $('#rTitle').textContent = !me ? '모두 잘 뛰었어요!' : i < 5 ? `${i + 1}등이에요!` : '끝까지 뛰었어요!'; $('#rSub').textContent = me && !me.correct ? '다음 판에는 더 잘할 수 있어요' : me ? `${end.total}문제 가운데 ${me.correct}개를 ${end.first ? '혼자 힘으로 ' : ''}맞혔어요` : end.acc === null ? `${end.total}문제를 함께 풀었어요` : `우리 반 정답률은 ${end.acc}%예요`;

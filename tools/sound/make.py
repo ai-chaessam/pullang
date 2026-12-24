@@ -128,6 +128,27 @@ def _(i): return room(mix((0, play(61, [(0, k, .16, 118) for k in (72, 77, 81)] 
 @snd('finish', -13)
 def _(i): return room(mix((0, play(56, [(0, 74, .12, 115), (.13, 74, .12, 115), (.26, 78, .3, 120), (.58, 74, .14, 115), (.74, 81, 1.1, 126), (.74, 78, 1.1, 118), (.74, 86, 1.1, 118)], .6), 0), (0, play(57, [(0, 62, .12, 105), (.13, 62, .12, 105), (.26, 66, .3, 110), (.58, 62, .14, 105), (.74, 50, 1.1, 120), (.74, 57, 1.1, 115), (.74, 62, 1.1, 115)], .6), -3), (0, play(47, [(0, 45, .1, 100), (.26, 50, .2, 115), (.74, 50, .6, 127)], .8), -3), (.74, crash(115, 1.8), -8), (.74, run(G, [86, 90, 93, 98, 102], .06, 110), -7), (.5, fade(play(126, [(0, 60, 2, 110), (0, 65, 2, 95)], .3), .25, 1), -7)), -16, 1.1)
 
+# ---- 눈싸움: 뽀드득 뭉치고, 퍽 부서진다
+def crunch(k=1., n=2): return mix(*[(j * .07, smp(f'snow_step_dry-0{1 + int(R.integers(4))}', 0, .22, k=k * R.uniform(.9, 1.15)), -j * 3) for j in range(n)])
+def powder(d=.35, f=3800): return noise(d, f, f * .35, .8, .004, 5)
+@snd('fling', -21, 3)
+def _(i): return mix((0, smp(['swish-9', 'swish-7', 'swish-12'][i], k=.72), 0), (0, noise(.24, 1700, 3600, 1.1, .05, 4), -6), (0, crunch(1.5, 1), -10), (.02, sweep(300, 620, .13, bend=.7), -13))
+@snd('pack', -25, 3)
+def _(i): return mix((0, smp(f'snow_step_wet-0{i * 3 + 1}', 0, .24, k=1.3), 0), (.08, crunch(1.6, 1), -5), (.09, sweep(420 + 50 * i, 760, .08), -9))
+@snd('puff', -21, 3)
+def _(i): return mix((0, crunch(.95 + .1 * i, 1), 0), (0, powder(.28), -4), (0, sweep(210, 80, .11, h=(1, .2)), -5))
+@snd('pow', -14, 2)
+def _(i): return room(mix((0, crunch(.72, 2), 0), (0, smp('qubodupImpactMeat02', hi=2400), -2), (0, powder(.5, 5200), -5), (0, sweep(330, 70, .2, h=(1, .35, .15)), -1), (.05, smp('spring_05', 0, .3, k=1.5 + .2 * i), -12), (.03, run(G, [91, 98], .05, 95), -13)), -22, .5)
+@snd('snowman', -16)
+def _(i): return room(mix((0, crunch(.6, 4), 0), (0, powder(.7, 4500), -5), (0, sweep(300, 62, .32, h=(1, .35, .1)), -1), (.16, run(G, [100, 95, 91, 88], .07, 95), -7), (.42, play(M, [(0, 60, .2, 110), (.12, 55, .4, 105)], .5), -4), (.34, smp('glass_002', hi=9000), -13)), -17, .8)
+@snd('thaw', -15)
+def _(i): return room(mix((0, crunch(.9, 3), -1), (0, powder(.6, 6000), -6), (.02, smp('balloon_pop.f', k=1.1), -7), (.04, sweep(190, 760, .24, h=(1, .4, .2), vib=.06, vr=14), -2), (.1, run(M, [72, 76, 79, 84], .055, 112, .3), -3), (.1, run(G, [84, 88, 91, 96, 100], .055, 105, .3), -3)), -17, .7)
+@snd('rumble', -15)
+def _(i): return room(mix((0, noise(2.1, 160, 90, .8, .12, 1.6), 0), *[(j * .16, crunch(.42, 1), -5 - j * .7) for j in range(12)], (0, sweep(90, 46, 1.8, a=.1, curve=1.8, vib=.12, vr=7, h=(1, .5, .3)), -2)), -20, .5)
+@snd('crash', -13)
+def _(i): return room(mix((0, crunch(.45, 5), 0), (0, smp('slam_03', hi=1500), -1), (0, sweep(170, 38, .5), 0), (0, powder(1.1, 5200), -3), (.05, noise(1., 700, 160, .8, .02, 4), -4), (.08, run(G, [103, 98, 95, 91], .06, 85), -14)), -18, .8)
+
+SNOW = 'fling pack puff pow snowman thaw rumble crash'.split()
 KART = 'count start boost mini charge1 charge2 hop box item toss warn goo shield unshield wall bump kland trick spin fall back rocket pass up down horn finish'.split()
 # ---- 이어지는 소리(엔진, 미끄러짐, 바람, 분사): 끝과 처음이 맞물리게 겹친다
 def around(x, d, x2=.35):
@@ -151,10 +172,11 @@ def sheet(clips, out, br, ch):
         g = np.zeros((2, int(np.ceil((y2.shape[1] / SR + .07) * 1000) / 1000 * SR))); g[:, :y2.shape[1]] = y2; parts.append(g); t += g.shape[1] / SR
     x = np.concatenate(parts, 1); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-ac', str(ch), '-c:a', 'libmp3lame', '-b:a', br, out], input=x.T.astype(np.float32).tobytes(), check=True); return at
 if __name__ == '__main__':
-    out = sys.argv[1]; os.makedirs(out, exist_ok=True); jobs = [(k, i) for k, v in C.items() for i in range(v[2])]
+    only = '--snow' in sys.argv; argv = [a for a in sys.argv if a != '--snow']; sys.argv = argv      # --snow: 눈싸움 소리만 다시 만든다
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True); jobs = [(k, i) for k, v in C.items() for i in range(v[2]) if not only or k in SNOW]
     with Pool(4) as p: res = p.map(one, jobs, 1)
-    A = [(k, y, 0) for (k, i), y in zip(jobs, res) if k not in KART]; B = [(k, y, 0) for (k, i), y in zip(jobs, res) if k in KART]
+    A = [(k, y, 0) for (k, i), y in zip(jobs, res) if k not in KART + SNOW]; N = [(k, y, 0) for (k, i), y in zip(jobs, res) if k in SNOW]; B = [(k, y, 0) for (k, i), y in zip(jobs, res) if k in KART]
     if len(sys.argv) > 2:                        # 따로따로도 남긴다(확인용)
-        import soundfile as sf; os.makedirs(sys.argv[2], exist_ok=True); [sf.write(f'{sys.argv[2]}/{k}{i}.wav', y.T, SR) for (k, i), y in zip(jobs, res)]; [sf.write(f'{sys.argv[2]}/loop-{k}.wav', y.T, SR) for k, y in loops().items()]
-    m = {'sfx': sheet(A, out + '/sfx.mp3', '112k', 2), 'kart': sheet(B, out + '/kart.mp3', '112k', 2), 'loops': sheet([(k, y, 1) for k, y in loops().items()], out + '/loops.mp3', '80k', 1)}
+        import soundfile as sf; os.makedirs(sys.argv[2], exist_ok=True); [sf.write(f'{sys.argv[2]}/{k}{i}.wav', y.T, SR) for (k, i), y in zip(jobs, res)]; [sf.write(f'{sys.argv[2]}/loop-{k}.wav', y.T, SR) for k, y in loops().items() if not only]
+    m = {**json.load(open(out + '/sfx.json')), 'snow': sheet(N, out + '/snow.mp3', '112k', 2)} if only else {'snow': sheet(N, out + '/snow.mp3', '112k', 2), 'sfx': sheet(A, out + '/sfx.mp3', '112k', 2), 'kart': sheet(B, out + '/kart.mp3', '112k', 2), 'loops': sheet([(k, y, 1) for k, y in loops().items()], out + '/loops.mp3', '80k', 1)}
     json.dump(m, open(out + '/sfx.json', 'w'), separators=(',', ':')); print({k: len(v) for k, v in m.items()}, {f: os.path.getsize(f'{out}/{f}') // 1000 for f in os.listdir(out)})

@@ -17,7 +17,7 @@ const SKY = `vec3 skyc(vec3 d){ float y = max(d.y, 0.); vec3 c = mix(vec3(1., .9
 const END = '\n#include <colorspace_fragment>';
 // 말랑이를 가리는 것은 둥글게 뚫어 보인다 (화면 자리, 거리, 반지름)
 const CUT = { value: new T.Vector4(0, 0, -1, 1) };
-function seen(m) { const f = m.onBeforeCompile, k = m.customProgramCacheKey(); m.onBeforeCompile = s => { f(s); s.uniforms.uCut = CUT; s.fragmentShader = 'uniform vec4 uCut;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
+export function seen(m) { const f = m.onBeforeCompile, k = m.customProgramCacheKey(); m.onBeforeCompile = s => { f(s); s.uniforms.uCut = CUT; s.fragmentShader = 'uniform vec4 uCut;\n' + s.fragmentShader.replace('#include <clipping_planes_fragment>', `#include <clipping_planes_fragment>
   if (uCut.z > 0. && vViewPosition.z < uCut.z - 1.3) { float d = distance(gl_FragCoord.xy, uCut.xy) / uCut.w; vec2 q = mod(gl_FragCoord.xy, 4.); if (d < .78 + .22 * fract(q.x * .25 + q.y * .5625 + .1)) discard; }`); }; m.customProgramCacheKey = () => k + 'cut'; return m; }
 
 export class Woods {
