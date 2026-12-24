@@ -181,6 +181,23 @@ def _(i): return room(mix((0, noise(1.5, 900, 2600, .7, .05, 2.6, .5), 0), (0, s
 @snd('whale', -14)
 def _(i): return room(mix((0, sweep(150, 390, .85, a=.2, curve=1.2, h=(1, .5, .22, .1), vib=.03, vr=5), 0), (.8, sweep(400, 205, 1.05, a=.12, curve=1.8, h=(1, .5, .22, .1), vib=.045, vr=5.5), 0), (.2, bubs(9, 1.4, (.6, 1.2)), -9), (1.1, run(H, [67, 72, 76, 79], .07, 90, .6), -7)), -9, 1.4)
 
+# ---- 유령 저택: 변신, 들킴, 꼬마 유령 되기, 덮치기, 헛잡기, 두근거림, 천둥
+@snd('morph', -13, 2)
+def _(i): return room(mix((0, smp('balloon_pop.f', k=1.25 + .15 * i), 0), (0, sweep(260 + 60 * i, 980, .2, h=(1, .35, .15), bend=.7), -4), (.02, noise(.35, 2600, 900, .9, .01, 4), -7), (.05, run(G, [79, 86, 91, 98], .045, 100, .35), -5), (.08, spark(.3, 7, 93), -13)), -17, .6)
+@snd('nab', -11.5)
+def _(i): return room(mix((0, smp('swish-7', k=.8), -6), (.04, smp('pop1', k=.8), 0), (.05, play(M, [(0, k, .16, 118) for k in (67, 71)] + [(.13, k, .5, 124) for k in (72, 76, 79)], .5), -1), (.18, play(G, [(0, 96, .7, 108)], .7), -6), (.05, sweep(300, 900, .22, h=(1, .4, .2)), -8), (.2, spark(.4, 9, 88), -10)), -17, .7)
+@snd('turn', -12.5)
+def _(i): return room(mix((0, sweep(330, 760, .55, a=.12, curve=1.2, h=(1, .22, .06), vib=.055, vr=6.5), 0), (.5, sweep(760, 380, .75, a=.02, curve=1.9, h=(1, .22, .06), vib=.06, vr=6.5), 0), (0, noise(1.1, 500, 1500, 1.1, .4, 2.4), -12), (.1, run(H, [64, 67, 70, 76], .1, 85, .5), -9)), -11, 1.2)
+@snd('swoop', -17, 3)
+def _(i): return room(mix((0, smp(['swish-7', 'swish-9', 'swish-12'][i], k=.62), 0), (0, sweep(300 + 40 * i, 640 + 50 * i, .24, a=.06, curve=1.8, h=(1, .25, .08), vib=.03, vr=9), -4), (0, noise(.3, 500, 1700, 1, .1, 4), -8)), -17, .5)
+@snd('thunk', -13, 3)
+def _(i): return mix((0, smp(['wooden_01', 'wooden_02', 'wooden_01'][i], k=[.8, .9, 1.][i]), 0), (0, smp('qubodupImpactMeat01', hi=1800), -4), (0, sweep(190 + 20 * i, 80, .13), -3), (.04, smp('spring_05', 0, .3, k=1.2 + .15 * i), -10), (.06, balls(4, .25, (.6, 1.)), -9))
+@snd('heart', -15)
+def _(i): b = lambda k: filt(mix((0, sweep(96 * k, 44, .16, a=.004, curve=3, h=(1, .5, .25)), 0), (0, smp('qubodupImpactMeat02', hi=420), -3)), 30, 900); return mix((0, b(1), 0), (.17, b(.86), -4))
+@snd('thunder', -10, 2)
+def _(i): return room(mix((0, noise(.18, 5200, 1500, .8, .002, 6), -2), (.03, noise(2.4, 420, 70, .7, .02, 1.5), 0), (.05, sweep(88, 30, 1.6, a=.02, curve=2, h=(1, .6, .4, .2), vib=.2, vr=5), -2), (.35 + .2 * i, noise(1.7, 260, 60, .8, .15, 1.7), -1), (0, smp('explosion', k=.5, hi=1400), -3)), -13, 1.2)
+
+HIDE = 'morph nab turn swoop thunk heart thunder'.split()
 OCTO = 'swim bubble ink squash bop pearl octoko grab gulp rise slam sweep splot jet whale'.split()
 SNOW = 'fling pack puff pow snowman thaw rumble crash'.split()
 KART = 'count start boost mini charge1 charge2 hop box item toss warn goo shield unshield wall bump kland trick spin fall back rocket pass up down horn finish'.split()
@@ -206,8 +223,8 @@ def sheet(clips, out, br, ch):
         g = np.zeros((2, int(np.ceil((y2.shape[1] / SR + .07) * 1000) / 1000 * SR))); g[:, :y2.shape[1]] = y2; parts.append(g); t += g.shape[1] / SR
     x = np.concatenate(parts, 1); subprocess.run(['ffmpeg', '-v', 'error', '-y', '-f', 'f32le', '-ar', str(SR), '-ac', '2', '-i', '-', '-ac', str(ch), '-c:a', 'libmp3lame', '-b:a', br, out], input=x.T.astype(np.float32).tobytes(), check=True); return at
 if __name__ == '__main__':
-    MORE = {'snow': SNOW, 'octo': OCTO}; only = next((k for k in MORE if '--' + k in sys.argv), None); sys.argv = [a for a in sys.argv if a != f'--{only}']      # --snow, --octo: 그 맵 소리만 다시 만든다
-    out = sys.argv[1]; os.makedirs(out, exist_ok=True); jobs = [(k, i) for k, v in C.items() for i in range(v[2]) if not only or k in MORE[only]]; own = KART + SNOW + OCTO
+    MORE = {'snow': SNOW, 'octo': OCTO, 'hide': HIDE}; only = next((k for k in MORE if '--' + k in sys.argv), None); sys.argv = [a for a in sys.argv if a != f'--{only}']      # --snow, --octo, --hide: 그 맵 소리만 다시 만든다
+    out = sys.argv[1]; os.makedirs(out, exist_ok=True); jobs = [(k, i) for k, v in C.items() for i in range(v[2]) if not only or k in MORE[only]]; own = KART + SNOW + OCTO + HIDE
     with Pool(4) as p: res = p.map(one, jobs, 1)
     pick = lambda f: [(k, y, 0) for (k, i), y in zip(jobs, res) if f(k)]
     if len(sys.argv) > 2:                        # 따로따로도 남긴다(확인용)

@@ -95,3 +95,12 @@ body[data-map=snow] .acts #bBall{width:118px;height:118px;background:#fff;color:
 #inky{position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .9s}#inky.on{opacity:.86;transition:opacity .08s}#inky svg{width:100%;height:100%;fill:#1a1030}
 body[data-map=octo] .acts #bDash{order:3;width:112px;height:112px;font-size:23px}body[data-map=octo] .acts #bJump{order:1;width:92px;height:92px;font-size:18px}body[data-map=octo] .acts #bDash.hot{background:#ffb01f;color:#3a1c00;box-shadow:inset 0 -8px 0 #d97f0a,0 0 0 6px #fff6c2}
 @media(max-height:480px){body[data-map=octo] .acts #bDash{width:92px;height:92px;font-size:19px}body[data-map=octo] .acts #bJump{width:76px;height:76px;font-size:15px}}
+
+/* 유령 저택 숨바꼭질: 술래의 눈 감기, 유령이 가까울 때 어두워지는 가장자리, 변신 단추 */
+#dread{position:absolute;inset:0;pointer-events:none;opacity:0;background:radial-gradient(ellipse at 50% 55%,transparent 42%,rgba(28,6,58,.55) 78%,rgba(20,2,44,.92))}
+#blind{position:absolute;inset:0;pointer-events:none;display:grid;place-content:center;justify-items:center;gap:10px;background:radial-gradient(circle at 50% 56%,rgba(38,24,92,.93),rgba(10,5,32,.985) 70%);opacity:0;visibility:hidden;transition:opacity .35s,visibility .35s;padding-top:16vh}#blind.on{opacity:1;visibility:visible}
+#blind p{font:400 clamp(22px,4.6vmin,38px)/1.2 var(--fat);color:#d9ccff}#blind b{font:400 clamp(110px,30vmin,240px)/1 var(--fat);color:#ffd36a;text-shadow:0 0 50px rgba(255,170,60,.55)}
+body[data-map=hide] .acts #bDash{order:3;width:116px;height:116px;font-size:22px;line-height:1.05;background:#7a4be0;color:#fff;box-shadow:inset 0 -8px 0 #532ba8}body[data-map=hide] .acts #bDash small{display:block;font:700 14px/1.2 Pretendard;margin-top:4px;opacity:.95}body[data-map=hide] .acts #bDash.hot{background:#ffc02e;color:#3a1c00;box-shadow:inset 0 -8px 0 #d98a0a,0 0 0 6px #fff3c4}
+body[data-map=hide] .acts #bJump{order:1;width:84px;height:84px;font-size:17px;background:#fff;color:#3f2a86;box-shadow:inset 0 -7px 0 #cdbff5}body[data-map=hide] .acts #bJump.no{opacity:.45}body[data-map=hide][data-spook=g] .acts #bJump{display:none}
+@media(max-height:480px){body[data-map=hide] .acts #bDash{width:94px;height:94px;font-size:18px}body[data-map=hide] .acts #bJump{width:70px;height:70px;font-size:14px}#blind{padding-top:24vh}}
+@media(max-height:480px){body[data-map=hide] #big.mini{top:46%}}

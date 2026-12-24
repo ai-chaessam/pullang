@@ -9,6 +9,7 @@ import { Kart } from './kart.js';
 import { Woods } from './woods.js';
 import { Snow } from './snow.js';
 import { Octo } from './octo.js';
+import { Hide } from './hide.js';
 import { floorAt as snowAt } from '../core/snow.js';
 import { floorAt } from '../core/woods.js';
 import { Y as TIER } from '../core/cake.js';
@@ -27,7 +28,7 @@ export class Stage {
     r.outputColorSpace = T.SRGBColorSpace; r.toneMapping = T.NeutralToneMapping; r.toneMappingExposure = 1; r.shadowMap.enabled = true; r.shadowMap.type = T.PCFShadowMap;
     this.scene = new T.Scene(); this.cam = new T.PerspectiveCamera(46, 1, .3, 300); this.world = new Machine(this.scene);
     const pm = new T.PMREMGenerator(r), es = new T.Scene(); es.add(this.world.sky.clone()); const lamp = new T.Mesh(new T.SphereGeometry(16, 16, 12), new T.MeshBasicMaterial({ color: new T.Color(7, 6.8, 6.2) })); lamp.position.set(-40, 70, 40); es.add(lamp); this.scene.environment = pm.fromScene(es, 0, .1, 300).texture; pm.dispose();
-    this.pads = new Pads(this.scene); this.track = new Track(this.scene, this.pads.cv, puckGeo()); this.drum = new Drum(this.scene, this.pads.cv); this.cake = new Cake(this.scene); this.yard = new Yard(this.scene); this.kart = new Kart(this.scene); this.woods = new Woods(this.scene); this.snow = new Snow(this.scene); this.octo = new Octo(this.scene); this.av = new Malangs(this.scene, shapes); this.fx = new Fx(this.scene, this.world);
+    this.pads = new Pads(this.scene); this.track = new Track(this.scene, this.pads.cv, puckGeo()); this.drum = new Drum(this.scene, this.pads.cv); this.cake = new Cake(this.scene); this.yard = new Yard(this.scene); this.kart = new Kart(this.scene); this.woods = new Woods(this.scene); this.snow = new Snow(this.scene); this.octo = new Octo(this.scene); this.hide = new Hide(this.scene); this.av = new Malangs(this.scene, shapes); this.fx = new Fx(this.scene, this.world);
     this.pos = new T.Vector3(0, 16, 30); this.look = new T.Vector3(); this.shake = 0; this.t = 0; this.max = Math.min(devicePixelRatio || 1, 2); this.q = this.max; this.ft = 16; this.qt = 0; this.cut = true;
     this.resize(); addEventListener('resize', () => this.resize());
   }
@@ -40,10 +41,11 @@ export class Stage {
   }
   // view: 'me' 따라가기, 'tv' 전체, 'home' 처음 화면, 'party' 결과
   frame(dt, now, { rd, gifts = [], balls = [], view, me, leader, cb, tails, race = {}, war = PEACE, tune = true }) {
-    if (this.play !== view) { this.play = view; this.resize(); } this.t += dt; U.time.value = this.t; const t = this.t, P = this.pos, K = this.look, nr = this.narrow; let px, py, pz, lx, ly, lz, k = 4, hero = null; const map = view === 'party' || view === 'home' ? 'floor' : rd.map || 'floor', door = map === 'door', roll = map === 'roll', cake = map === 'last', yard = map === 'tail', kart = map === 'kart', woods = map === 'woods', snow = map === 'snow', octo = map === 'octo'; if (map !== this.map) { this.kart.g.visible = kart; this.woods.g.visible = woods; this.snow.g.visible = snow; this.octo.g.visible = octo; if (!woods) this.woods.leave(this); if (!snow) this.snow.leave(this); if (!octo) this.octo.leave(this); if (kart) { this.kart.load(this); this.kart.enter(this); } else this.kart.leave(this); if (woods) { this.woods.load(this); this.woods.enter(this); } if (snow) { this.snow.load(this); this.snow.enter(this); } if (octo) { this.octo.load(this); this.octo.enter(this); } this.map = map; this.cut = true; this.track.g.visible = door; this.drum.g.visible = roll; this.cake.g.visible = cake; this.yard.g.visible = yard; if (this.yard.moon) this.yard.moon.visible = yard; this.pads.g.visible = map === 'floor'; } const ans = rd.phase === 'reveal' && map === 'floor' ? layoutOf(rd).centers[rd.answer] : null, won = ans && now > rd.revealAt + 1500;
+    if (this.play !== view) { this.play = view; this.resize(); } this.t += dt; U.time.value = this.t; const t = this.t, P = this.pos, K = this.look, nr = this.narrow; let px, py, pz, lx, ly, lz, k = 4, hero = null; const map = view === 'party' || view === 'home' ? 'floor' : rd.map || 'floor', door = map === 'door', roll = map === 'roll', cake = map === 'last', yard = map === 'tail', kart = map === 'kart', woods = map === 'woods', snow = map === 'snow', octo = map === 'octo', hide = map === 'hide'; if (map !== this.map) { this.kart.g.visible = kart; this.woods.g.visible = woods; this.snow.g.visible = snow; this.octo.g.visible = octo; this.hide.g.visible = hide; if (!woods) this.woods.leave(this); if (!snow) this.snow.leave(this); if (!octo) this.octo.leave(this); if (!hide) this.hide.leave(this); if (kart) { this.kart.load(this); this.kart.enter(this); } else this.kart.leave(this); if (woods) { this.woods.load(this); this.woods.enter(this); } if (snow) { this.snow.load(this); this.snow.enter(this); } if (octo) { this.octo.load(this); this.octo.enter(this); } if (hide) { this.hide.load(this); this.hide.enter(this); } this.map = map; this.cut = true; this.track.g.visible = door; this.drum.g.visible = roll; this.cake.g.visible = cake; this.yard.g.visible = yard; if (this.yard.moon) this.yard.moon.visible = yard; this.pads.g.visible = map === 'floor'; } const ans = rd.phase === 'reveal' && map === 'floor' ? layoutOf(rd).centers[rd.answer] : null, won = ans && now > rd.revealAt + 1500;
     if (woods) return this.grove(dt, now, { rd, view, me, cb, tune });
     if (snow) return this.duel(dt, now, { rd, view, me, leader, cb, war, tune });
     if (octo) return this.raid(dt, now, { rd, view, me, leader, cb, tune });
+    if (hide) return this.manor(dt, now, { rd, view, me, leader, cb, tune });
     if (kart) ;      // 섬의 카메라는 따로 움직인다 (view/kart.js)
     else if (view === 'home') { px = Math.sin(t * .13) * 5; py = 4.6; pz = 17 + (nr ? 6 : 0); lx = nr ? 0 : -4.2; ly = nr ? -7 : 1.6; lz = 0; k = 1.6; }
     else if (view === 'party') { px = Math.sin(t * .25) * 4; py = 5; pz = nr ? 21 : 15; lx = nr ? 0 : 3.4; ly = nr ? 4 : 2; lz = 0; k = 1.8; }
@@ -107,6 +109,13 @@ export class Stage {
     const [px, py, pz, lx, ly, lz, k] = O.view(my, view, this.t, rd, this.narrow, dt, now); this.av.interp(now - 190, dt); const c = this.cut; if (c) { P.set(px, py, pz); K.set(lx, ly, lz); } for (const [v, a] of [[P, [px, py, pz]], [K, [lx, ly, lz]]]) { v.x = damp(v.x, a[0], k, dt); v.y = damp(v.y, a[1], k, dt); v.z = damp(v.z, a[2], k, dt); }
     this.shake = damp(this.shake, 0, 3.2, dt); const s = this.shake * .3; this.cam.position.set(P.x + Math.sin(this.t * 53) * s, P.y + Math.sin(this.t * 61) * s, P.z + Math.sin(this.t * 47) * s * .6); this.cam.lookAt(K); this.cam.updateMatrixWorld(); U.night.value = damp(U.night.value, 0, 3, dt); U.yard.value = 0; this.woods.cut(my, this);
     O.update(dt, now, rd, l, this.fx, cb, my, this); this.cut = false; this.av.update(dt, now, { leader, near: my, far: 9, hide: a => O.behind(a, this.cam.position) }); O.dress(now, l); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
+  }
+  // 유령 저택 숨바꼭질
+  manor(dt, now, { rd, view, me, leader, cb, tune }) {
+    const O = this.hide, my = view === 'me' ? me : null, P = this.pos, K = this.look; if (!O.ready) { this.r.clear(); this.cut = true; return; } O.fit(rd.size ?? 2); const l = [...this.av.map.values()]; this.av.interp(now - 190, dt);
+    const [px, py, pz, lx, ly, lz, k] = O.view(my, view, this.t, rd, this.narrow); if (this.cut) { P.set(px, py, pz); K.set(lx, ly, lz); this.cut = false; } for (const [v, a] of [[P, [px, py, pz]], [K, [lx, ly, lz]]]) { v.x = damp(v.x, a[0], k, dt); v.y = damp(v.y, a[1], k, dt); v.z = damp(v.z, a[2], k, dt); }
+    this.shake = damp(this.shake, 0, 3.2, dt); const s = this.shake * .25; this.cam.position.set(P.x + Math.sin(this.t * 53) * s, P.y + Math.sin(this.t * 61) * s, P.z); this.cam.lookAt(K); this.cam.updateMatrixWorld(); U.night.value = damp(U.night.value, 0, 3, dt); U.yard.value = 0;
+    O.update(dt, now, rd, l, this.fx, cb, my, this); this.av.update(dt, now, { leader: rd.phase === 'run' ? null : leader, near: my, far: 10, bare: a => a.role, hide: a => O.hush(a, rd) }); this.fx.update(dt, now, [], 0, 0); this.r.render(this.scene, this.cam); if (tune) this.tune(dt);
   }
   race(dt, now, { rd, view, me, leader, cb, race, tune }) {
     const l = [...this.av.map.values()], my = view === 'me' ? me : null, K = this.kart; if (!this.kart.ready) { this.r.clear(); this.cut = true; return; }

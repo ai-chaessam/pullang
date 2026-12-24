@@ -93,7 +93,7 @@ export class Malangs {
   }
   bump(id, k = 6) { const a = this.map.get(id); if (a) a.vsq -= k; }
 
-  update(dt, now, { leader, party, names = true, near = null, solo = false, floor = null, flow = null, hide = null, eye = null, far = 7.5 }) {
+  update(dt, now, { leader, party, names = true, near = null, solo = false, floor = null, flow = null, hide = null, eye = null, far = 7.5, bare = null }) {       // bare: 0 그대로, 1 몸은 다른 데서 그린다(이름과 그림자만), 2 아예 안 그린다
     const t = U.time.value, { M, R, c } = this; dt = Math.max(dt, .001); let i = 0, ic = 0, sh = 0, cr = 0; const L = this.L;
     this.labels.begin(); this.bub.begin(); this.ring.visible = false;
     for (const a of this.map.values()) { if (i >= MAX) break;
@@ -107,7 +107,7 @@ export class Malangs {
         // 머리가 늦게 따라오는 흔들림
         const ax = clamp((vx - a.pvx) / dt, -90, 90), az = clamp((vz - a.pvz) / dt, -90, 90); a.vwx += (-a.wx * 150 - a.vwx * 8 - ax * 1.15) * h; a.vwz += (-a.wz * 150 - a.vwz * 8 - az * 1.15) * h; a.wx = clamp(a.wx + a.vwx * h, -.42, .42); a.wz = clamp(a.wz + a.vwz * h, -.42, .42); }
       a.pvx = damp(a.pvx, vx, 18, dt); a.pvz = damp(a.pvz, vz, 18, dt);
-      a.walk += a.sp * dt * 2.1; a.spl = damp(a.spl || 0, splat ? 1 : 0, splat ? 30 : 9, dt); if (seat === 'off') { a.emoteT -= dt; continue; } a.big = damp(a.big, af & F.GIANT ? 1.9 : 1, 7, dt); a.gh = damp(a.gh, a.ghost ? 1 : 0, 4, dt); a.froz = damp(a.froz, froz ? 1 : 0, 14, dt); a.lean = damp(a.lean, dash ? 1.25 : a.sp * .03, 14, dt);
+      a.walk += a.sp * dt * 2.1; a.spl = damp(a.spl || 0, splat ? 1 : 0, splat ? 30 : 9, dt); const skin = bare ? bare(a) : 0; if (seat === 'off' || skin === 2) { a.emoteT -= dt; continue; } a.big = damp(a.big, af & F.GIANT ? 1.9 : 1, 7, dt); a.gh = damp(a.gh, a.ghost ? 1 : 0, 4, dt); a.froz = damp(a.froz, froz ? 1 : 0, 14, dt); a.lean = damp(a.lean, dash ? 1.25 : a.sp * .03, 14, dt);
       const w = Math.min(1, a.sp / 4), bob = air || swim ? 0 : Math.abs(Math.sin(a.walk)) * .16 * w, idle = Math.sin(t * 2.4 + a.seed) * .025 * (1 - w), hop = dance ? Math.abs(Math.sin(t * 6 + a.seed)) * .6 : 0;
       const B = a.big, sy = 1 + a.sq + idle + (air || swim ? 0 : Math.sin(a.walk * 2) * .05 * w), sx = 1 / Math.sqrt(Math.max(.4, sy));
       let y = a.y + bob + hop; if (swim) y = SEA_Y - .15 + Math.sin(t * 2.4 + a.seed) * .12;
@@ -115,14 +115,14 @@ export class Malangs {
       M.copy(mat(a.x, y + .045, a.z, 1, 1, 1, 0, a.r)).multiply(mat(0, dash ? .2 : 0, 0, sx * B * (1 + a.spl * .38), sy * B * (1 + a.spl * .2), sx * B * (1 - a.spl * .68), splat ? 0 : a.lean, 0, splat ? Math.sin(a.seed * 9) * .3 : roll)); if (seat) M.copy(seat).multiply(mat(0, hop * .4, 0, sx, sy, sx)); (a.Mx ??= new T.Matrix4()).copy(M); a.toss = Math.max(0, (a.toss || 0) - dt);      // 카트에 탄 말랑이는 자리에 붙어 다닌다
       const cs = Math.cos(a.r), sn = Math.sin(a.r), jx = a.wx * cs - a.wz * sn, jz = a.wx * sn + a.wz * cs, [op, mode] = LOOK[a.kind] || LOOK.star, k = LOOK[a.kind] ? a.kind : 'star', al = lerp(op, .3, a.gh);
       c.copy(a.col); if (away) c.lerp(GREY, .7); if (a.gh > .01) c.lerp(PALE, a.gh * .6);
-      if (GEL[k] && a.gh < .5) L.shell.put(M, c, jx, jz); (k === 'cheese' ? L.cheese : L.body).put(M, c, jx, jz, al, mode); this.in[k]?.put(M, c, jx, jz); this.out[k].put(M, c, jx, jz);
+      if (!skin) { if (GEL[k] && a.gh < .5) L.shell.put(M, c, jx, jz); (k === 'cheese' ? L.cheese : L.body).put(M, c, jx, jz, al, mode); this.in[k]?.put(M, c, jx, jz); this.out[k].put(M, c, jx, jz);
       const see = GEL[k] ? 9 : 0; for (const s of [-1, 1]) { if (seat) { const up = air || dance ? 2.3 + Math.sin(t * 20 + s) * .3 : 1.0; L.arm.put(R.multiplyMatrices(M, mat(s * .76 + jx * .2, .60, .20 + jz * .2, 1, 1, 1, air || dance ? 0 : -1.25, 0, s * up)), c); continue; } const ph = a.walk + (s > 0 ? Math.PI : 0); const fz = lerp(.45, .2, Math.max(w, air ? 1 : 0)) + Math.cos(ph) * .3 * w; L.foot.put(R.multiplyMatrices(M, mat(s * .3, .1 + (air ? -.07 : Math.max(0, Math.sin(ph)) * .17 * w), fz, 1, 1, 1, air ? .5 : 0)), c, 0, 0, fz, s * see);
-        const up = air || dance || swim ? 2.35 + Math.sin(t * 20 + s) * .3 : dash ? 2.8 : .42 + Math.sin(t * 2 + a.seed) * .07; L.arm.put(R.multiplyMatrices(M, mat(s * .81 + jx * .2, .53, .04 + jz * .2, 1, 1, 1, a.toss > 0 && s > 0 ? -2.4 + (1 - a.toss / .26) * 3 : Math.sin(ph) * .8 * w * (air ? 0 : 1), 0, a.toss > 0 && s > 0 ? .5 : s * up)), c); }
+        const up = air || dance || swim ? 2.35 + Math.sin(t * 20 + s) * .3 : dash ? 2.8 : .42 + Math.sin(t * 2 + a.seed) * .07; L.arm.put(R.multiplyMatrices(M, mat(s * .81 + jx * .2, .53, .04 + jz * .2, 1, 1, 1, a.toss > 0 && s > 0 ? -2.4 + (1 - a.toss / .26) * 3 : Math.sin(ph) * .8 * w * (air ? 0 : 1), 0, a.toss > 0 && s > 0 ? .5 : s * up)), c); } }
       if (a.froz > .03) this.ice.setMatrixAt(ic++, mat(a.x, y + .55 * B, a.z, 1.08 * B * a.froz, .95 * B * a.froz, 1.08 * B * a.froz, a.seed, a.seed));
       if (a.id === leader) this.crown.setMatrixAt(cr++, R.multiplyMatrices(M, mat(jx, (a.team === undefined ? 1.48 : 1.78) + Math.sin(t * 3) * .05, jz, 1, 1, 1, 0, t * 2)));
       const over = !seat && !swim && y > fy - .4; if (over) { const k = B * .86 * clamp(1 - (y - fy) * .09, .3, 1); this.shade.setMatrixAt(sh++, mat(a.x, fy + .035, a.z, k, 1, k, ft)); }
       if (a.me && over && !party) { this.ring.visible = true; this.ring.position.set(a.x, fy + .06, a.z); this.ring.rotation.x = ft; const s = B * (1 + Math.sin(t * 5) * .05); this.ring.scale.set(s, 1, s); }
-      const hx = seat ? M.elements[12] : a.x, hz = seat ? M.elements[14] : a.z, cd = seat && eye ? clamp(Math.hypot(hx - eye.x, hz - eye.z) / 13, .3, 1) : 1, head = (seat ? M.elements[13] : y) + 1.36 * B * sy + (a.team === undefined ? 0 : .3) + (a.id === leader ? .45 : 0); const close = !near || a.me ? 1 : solo ? 0 : clamp(((seat ? 30 : far) - Math.hypot(a.x - near.x, a.z - near.z, (a.y - near.y) * 2)) / 1.5); if (names && close > .02 && (a.me || !hide?.(a))) this.labels.add(hx + a.wx * .4, head, hz, (a.me ? 2.6 : 2) * cd, (a.me ? .65 : .5) * cd, a.cell, (a.me ? 1 : .8) * close);
+      const hx = seat ? M.elements[12] : a.x, hz = seat ? M.elements[14] : a.z, cd = seat && eye ? clamp(Math.hypot(hx - eye.x, hz - eye.z) / 13, .3, 1) : 1, head = (seat ? M.elements[13] : y) + 1.36 * B * sy + (a.team === undefined ? 0 : .3) + (a.id === leader ? .45 : 0) + (a.up || 0); const close = !near || a.me ? 1 : solo ? 0 : clamp(((seat ? 30 : far) - Math.hypot(a.x - near.x, a.z - near.z, (a.y - near.y) * 2)) / 1.5); if (names && close > .02 && (a.me || !hide?.(a))) this.labels.add(hx + a.wx * .4, head, hz, (a.me ? 2.6 : 2) * cd, (a.me ? .65 : .5) * cd, a.cell, (a.me ? 1 : .8) * close);
       a.emoteT -= dt; if (a.emoteT > 0) { const q = clamp((1.9 - a.emoteT) * 6); this.bub.add(hx, head + (names ? .6 : .1), hz, 2.3 * cd, 1.15 * cd, a.emote, clamp(a.emoteT * 4), q < 1 ? q * 1.15 : 1); }
       i++;
     }
