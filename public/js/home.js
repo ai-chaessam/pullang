@@ -2,7 +2,7 @@
 import { partOf } from './core/bank.js';
 import { soloSettings } from './core/solo.js';
 import { $, $$, store, esc } from './util.js';
-const POSTERS = ['hide', 'octo', 'snow', 'kart', 'tail', 'last', 'roll', 'door', 'floor'];
+const POSTERS = ['gulp', 'hide', 'octo', 'snow', 'kart', 'tail', 'last', 'roll', 'door', 'floor'];
 
 export function home({ go, play, st, half }) {
   // 방 코드
@@ -24,7 +24,7 @@ export function home({ go, play, st, half }) {
   step.forEach((b, i) => b.onclick = () => { held = true; show(i); }); setInterval(() => held || !seen() || show((n + 1) % 3), 4000);
 
   // 맵 포스터
-  const art = $$('#p-home .acc article'); art.forEach(a => a.onpointerenter = a.onclick = () => art.forEach(b => b.classList.toggle('on', a === b)));
+  const art = $$('#p-home .acc article'); art.forEach(a => a.onpointerenter = a.onclick = () => art.forEach(b => b.parentNode === a.parentNode && b.classList.toggle('on', a === b)));
 
   // 혼자 해 보기: 학년과 맵만 고르면 컴퓨터 친구들과 바로 논다
   const d = $('#soloD'), names = Object.fromEntries(art.map(a => [a.querySelector('[data-solo]').dataset.solo, a.querySelector('h3').textContent])); let grade = st.grade || partOf(st.sem).grade, map = 'kart';

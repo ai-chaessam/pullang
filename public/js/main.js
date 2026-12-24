@@ -16,6 +16,7 @@ const MAPS = [
   { id: 'snow', name: '눈싸움 대작전', say: '맞을랑 말랑', tip: '겨울 눈 마을에서 두 편으로 나뉘어 눈덩이를 던져요. 맞으면 눈사람이 되고, 우리 편이 다가오면 풀려나요. 문제를 맞히면 눈덩이를 더 많이 들어요.', img: ['img/snow.webp', 1664, 936, '빨강 모자와 파랑 모자를 쓴 말랑이들이 눈 마을에서 눈덩이를 던지며 노는 모습'] },
   { id: 'octo', name: '대왕 문어 대소동', say: '붙잡힐랑 말랑', tip: '반 전체가 한 편이 되어 바닷속 대왕 문어에게 진주를 되찾아요. 내려친 다리에 박치기하고, 붙잡힌 친구를 구해요. 문제를 맞히면 박치기 힘이 두 배가 돼요.', img: ['img/octo.webp', 1664, 936, '바닷속 옛 왕국에서 말랑이들이 왕관을 쓴 대왕 문어에게 박치기하는 모습'] },
   { id: 'hide', name: '유령 저택 숨바꼭질', say: '들킬랑 말랑', tip: '한밤의 저택에서 호박, 꽃병, 의자로 변신해 꼭꼭 숨어요. 유령은 등불을 비추며 찾고, 들키면 꼬마 유령이 되어 같이 찾아요. 문제를 맞히면 변신을 두 번 더 해요.', img: ['img/hide.webp', 1664, 936, '달빛이 드는 유령 저택에서 모자 쓴 유령이 등불로 말랑이를 비추고, 호박과 꽃병으로 변신한 말랑이들이 숨어 있는 모습'] },
+  { id: 'gulp', name: '꿀꺽 말랑이', say: '터질랑 말랑', tip: '장난감 도시를 굴러다니며 무엇이든 꿀꺽! 사과부터 자동차, 집, 대관람차까지 삼키며 점점 커져요. 나보다 큰 친구는 피하고, 작은 친구는 꿀꺽해요. 문제를 맞히면 더 큰 몸으로 시작해요.', img: ['img/gulp.webp', 1664, 936, '햇살 가득한 장난감 도시에서 집채만큼 커진 투명한 말랑이가 입을 크게 벌리고 자동차를 삼키는 모습'] },
 ];
 const st = { sem: '5-k', grade: 0, units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, listen: 'tv', map: 'floor', ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; st.units = st.units.filter(u => UNIT_BY_ID[u]);
 const look = { kind: 'star', hue: 4, name: '', ...store.get('malang.look', {}) }; const save = () => { const { ...s } = st; store.set('malang.pick', s); store.set('malang.look', look); };

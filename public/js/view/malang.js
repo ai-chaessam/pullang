@@ -7,7 +7,7 @@ export const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#
 // 겉면: [불투명도, 무늬]  무늬 0 맑은 젤리, 1 반짝이, 2 소용돌이, 3 가루 묻은 떡, 4 속이 안 비침
 const LOOK = { star: [.16, 0], flower: [.14, 0], fish: [.14, 0], mochi: [1, 3], glitter: [.72, 1], cheese: [1, 4], pudding: [1, 4], slime: [1, 2] };
 const GEL = { star: 1, flower: 1, fish: 1, glitter: 1 };   // 속이 비쳐서 안쪽 면도 그리는 말랑이
-const FLAT = [0, 0], MAX = 60, GREY = new T.Color('#9fb2b6'), PALE = new T.Color('#eafcff');
+const MAW = .27, FLAT = [0, 0], MAX = 60, GREY = new T.Color('#9fb2b6'), PALE = new T.Color('#eafcff');
 export const EMOTE_TEXT = ['하하!', '좋아!', '도와줘~', '메롱~', '미안!', '최고야!', '안녕!', '이리 와!', '같이 놀자!'];
 
 // 말랑이 재질. aJel = (옆 흔들림, 앞뒤 흔들림, 불투명도, 무늬)
@@ -72,6 +72,11 @@ export class Malangs {
     const ec = canvas(768, 384); this.eg = ec.getContext('2d'); this.bub = new Billboards(ec, 3, 3, 24, 12); scene.add(this.bub.mesh); this.redraw();
     this.M = new T.Matrix4(); this.R = new T.Matrix4(); this.c = new T.Color();
   }
+  // 꿀꺽 말랑이의 크게 벌린 입: 몸 앞면의 굴곡에 맞춰 붙인다
+  mouth(g) {
+    if (this.L.maw) return; const b = this.L.body.m.geometry, P = b.attributes.position, ix = b.index?.array, n = ix ? ix.length : P.count, at = i => ix ? ix[i] : i, face = (x, y) => { let z = 0; for (let i = 0; i < n; i += 3) { const a = at(i), c = at(i + 1), d = at(i + 2), ax = P.getX(a), ay = P.getY(a), bx = P.getX(c) - ax, by = P.getY(c) - ay, cx = P.getX(d) - ax, cy = P.getY(d) - ay, k = bx * cy - cx * by; if (Math.abs(k) < 1e-9) continue; const u = ((x - ax) * cy - cx * (y - ay)) / k, v = (bx * (y - ay) - (x - ax) * by) / k; if (u < -.001 || v < -.001 || u + v > 1.001) continue; z = Math.max(z, P.getZ(a) * (1 - u - v) + P.getZ(c) * u + P.getZ(d) * v); } return z; };
+    g = g.clone(); const q = g.attributes.position; for (let i = 0; i < q.count; i++) { const x = q.getX(i) * .27, y = MAW + q.getY(i) * .20; q.setXYZ(i, x, y - MAW, face(x, y) + .022 + q.getZ(i) * .3); } g.setAttribute('uv', new T.BufferAttribute(new Float32Array(q.count * 2).fill(1), 2)); g.computeVertexNormals(); this.L.maw = new Layer(this.labels.mesh.parent, g, this.L.foot.m.material, MAX);
+  }
   redraw() {
     const g = this.eg; g.clearRect(0, 0, 768, 384); EMOTE_TEXT.forEach((s, i) => { const x = i % 3 * 256, y = (i / 3 | 0) * 128; g.fillStyle = '#fff'; g.beginPath(); g.roundRect(x + 14, y + 10, 228, 82, 40); g.fill(); g.beginPath(); g.moveTo(x + 108, y + 88); g.lineTo(x + 128, y + 122); g.lineTo(x + 146, y + 88); g.fill(); g.fillStyle = '#17434b'; g.font = "50px Jalnan, Pretendard, sans-serif"; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(s, x + 128, y + 54, 206); }); this.bub.tex.needsUpdate = true;
     for (const a of this.map.values()) this.label(a);
@@ -96,7 +101,8 @@ export class Malangs {
   update(dt, now, { leader, party, names = true, near = null, solo = false, floor = null, flow = null, hide = null, eye = null, far = 7.5, bare = null }) {       // bare: 0 그대로, 1 몸은 다른 데서 그린다(이름과 그림자만), 2 아예 안 그린다
     const t = U.time.value, { M, R, c } = this; dt = Math.max(dt, .001); let i = 0, ic = 0, sh = 0, cr = 0; const L = this.L;
     this.labels.begin(); this.bub.begin(); this.ring.visible = false;
-    for (const a of this.map.values()) { if (i >= MAX) break;
+    let all = this.map.values(); if (this.L.maw) { all = [...all]; if (all.some(a => a.inn)) all.sort((a, b) => (b.inn ? 1 : 0) - (a.inn ? 1 : 0)); }      // 배 속에 든 말랑이를 먼저 그려야 비쳐 보인다
+    for (const a of all) { if (i >= MAX) break;
       let vx = (a.x - (a.lx ?? a.x)) / dt, vz = (a.z - (a.lz ?? a.z)) / dt, vy = (a.y - (a.ly ?? a.y)) / dt; a.lx = a.x; a.ly = a.y; a.lz = a.z; const tele = Math.hypot(vx, vz) > 45 || Math.abs(vy) > 60; if (tele) vx = vz = vy = 0;
       const seat = a.seat, af = seat ? a.f & (F.AIR | F.GHOST | F.AWAY) : a.f, sp = seat ? 0 : Math.hypot(vx, vz), swim = af & F.SWIM, splat = af & F.SPLAT, air = af & (F.AIR | F.SPLAT), dash = af & F.DASH, froz = af & F.FROZEN, away = af & F.AWAY, dance = party && !swim;
       a.sp = damp(a.sp, flow && !air && !swim ? Math.min(13, Math.hypot(vx, vz - flow(a))) : sp, 12, dt); const [fy, ft] = floor ? floor(a.x, a.z, a.y) : FLAT;
@@ -107,19 +113,19 @@ export class Malangs {
         // 머리가 늦게 따라오는 흔들림
         const ax = clamp((vx - a.pvx) / dt, -90, 90), az = clamp((vz - a.pvz) / dt, -90, 90); a.vwx += (-a.wx * 150 - a.vwx * 8 - ax * 1.15) * h; a.vwz += (-a.wz * 150 - a.vwz * 8 - az * 1.15) * h; a.wx = clamp(a.wx + a.vwx * h, -.42, .42); a.wz = clamp(a.wz + a.vwz * h, -.42, .42); }
       a.pvx = damp(a.pvx, vx, 18, dt); a.pvz = damp(a.pvz, vz, 18, dt);
-      a.walk += a.sp * dt * 2.1; a.spl = damp(a.spl || 0, splat ? 1 : 0, splat ? 30 : 9, dt); const skin = bare ? bare(a) : 0; if (seat === 'off' || skin === 2) { a.emoteT -= dt; continue; } a.big = damp(a.big, af & F.GIANT ? 1.9 : 1, 7, dt); a.gh = damp(a.gh, a.ghost ? 1 : 0, 4, dt); a.froz = damp(a.froz, froz ? 1 : 0, 14, dt); a.lean = damp(a.lean, dash ? 1.25 : a.sp * .03, 14, dt);
-      const w = Math.min(1, a.sp / 4), bob = air || swim ? 0 : Math.abs(Math.sin(a.walk)) * .16 * w, idle = Math.sin(t * 2.4 + a.seed) * .025 * (1 - w), hop = dance ? Math.abs(Math.sin(t * 6 + a.seed)) * .6 : 0;
+      a.walk += a.sp * dt * 2.1 / Math.max(1, a.big * .8); a.spl = damp(a.spl || 0, splat ? 1 : 0, splat ? 30 : 9, dt); const skin = bare ? bare(a) : 0; if (seat === 'off' || skin === 2) { a.emoteT -= dt; continue; } a.big = damp(a.big, (af & F.GIANT ? 1.9 : 1) * (a.size || 1), 7, dt); a.clear = damp(a.clear || 0, a.size > 1.35 ? 1 : 0, 5, dt); a.gh = damp(a.gh, a.ghost ? 1 : 0, 4, dt); a.froz = damp(a.froz, froz ? 1 : 0, 14, dt); a.lean = damp(a.lean, dash ? 1.25 : a.sp * .03, 14, dt);
+      const w = Math.min(1, a.sp / 4), bob = air || swim ? 0 : Math.abs(Math.sin(a.walk)) * .16 * w * a.big, idle = Math.sin(t * 2.4 + a.seed) * .025 * (1 - w), hop = dance ? Math.abs(Math.sin(t * 6 + a.seed)) * .6 : 0;
       const B = a.big, sy = 1 + a.sq + idle + (air || swim ? 0 : Math.sin(a.walk * 2) * .05 * w), sx = 1 / Math.sqrt(Math.max(.4, sy));
       let y = a.y + bob + hop; if (swim) y = SEA_Y - .15 + Math.sin(t * 2.4 + a.seed) * .12;
       const roll = (air || swim ? Math.sin(t * 5 + a.seed) * .16 : Math.sin(a.walk) * .16 * w) + (dance ? Math.sin(t * 6 + a.seed) * .16 : 0);
       M.copy(mat(a.x, y + .045, a.z, 1, 1, 1, 0, a.r)).multiply(mat(0, dash ? .2 : 0, 0, sx * B * (1 + a.spl * .38), sy * B * (1 + a.spl * .2), sx * B * (1 - a.spl * .68), splat ? 0 : a.lean, 0, splat ? Math.sin(a.seed * 9) * .3 : roll)); if (seat) M.copy(seat).multiply(mat(0, hop * .4, 0, sx, sy, sx)); (a.Mx ??= new T.Matrix4()).copy(M); a.toss = Math.max(0, (a.toss || 0) - dt);      // 카트에 탄 말랑이는 자리에 붙어 다닌다
-      const cs = Math.cos(a.r), sn = Math.sin(a.r), jx = a.wx * cs - a.wz * sn, jz = a.wx * sn + a.wz * cs, [op, mode] = LOOK[a.kind] || LOOK.star, k = LOOK[a.kind] ? a.kind : 'star', al = lerp(op, .3, a.gh);
+      const cs = Math.cos(a.r), sn = Math.sin(a.r), jx = a.wx * cs - a.wz * sn, jz = a.wx * sn + a.wz * cs, [op, mode] = LOOK[a.kind] || LOOK.star, k = LOOK[a.kind] ? a.kind : 'star', al = lerp(lerp(op, .3, a.gh), .13, a.clear);
       c.copy(a.col); if (away) c.lerp(GREY, .7); if (a.gh > .01) c.lerp(PALE, a.gh * .6);
-      if (!skin) { if (GEL[k] && a.gh < .5) L.shell.put(M, c, jx, jz); (k === 'cheese' ? L.cheese : L.body).put(M, c, jx, jz, al, mode); this.in[k]?.put(M, c, jx, jz); this.out[k].put(M, c, jx, jz);
+      if (!skin) { if ((GEL[k] || a.clear > .05) && a.gh < .5) L.shell.put(M, c, jx, jz); (k === 'cheese' ? L.cheese : L.body).put(M, c, jx, jz, al, mode); if (a.clear < .5) this.in[k]?.put(M, c, jx, jz); if (a.gape > .05 && L.maw) { const g = .55 + .5 * Math.sin(Math.min(1, a.gape * 1.25) * Math.PI * .5); L.maw.put(R.multiplyMatrices(M, mat(0, MAW, 0, g, g, 1)), c, jx, jz); } this.out[k].put(M, c, jx, jz);
       const see = GEL[k] ? 9 : 0; for (const s of [-1, 1]) { if (seat) { const up = air || dance ? 2.3 + Math.sin(t * 20 + s) * .3 : 1.0; L.arm.put(R.multiplyMatrices(M, mat(s * .76 + jx * .2, .60, .20 + jz * .2, 1, 1, 1, air || dance ? 0 : -1.25, 0, s * up)), c); continue; } const ph = a.walk + (s > 0 ? Math.PI : 0); const fz = lerp(.45, .2, Math.max(w, air ? 1 : 0)) + Math.cos(ph) * .3 * w; L.foot.put(R.multiplyMatrices(M, mat(s * .3, .1 + (air ? -.07 : Math.max(0, Math.sin(ph)) * .17 * w), fz, 1, 1, 1, air ? .5 : 0)), c, 0, 0, fz, s * see);
         const up = air || dance || swim ? 2.35 + Math.sin(t * 20 + s) * .3 : dash ? 2.8 : .42 + Math.sin(t * 2 + a.seed) * .07; L.arm.put(R.multiplyMatrices(M, mat(s * .81 + jx * .2, .53, .04 + jz * .2, 1, 1, 1, a.toss > 0 && s > 0 ? -2.4 + (1 - a.toss / .26) * 3 : Math.sin(ph) * .8 * w * (air ? 0 : 1), 0, a.toss > 0 && s > 0 ? .5 : s * up)), c); } }
       if (a.froz > .03) this.ice.setMatrixAt(ic++, mat(a.x, y + .55 * B, a.z, 1.08 * B * a.froz, .95 * B * a.froz, 1.08 * B * a.froz, a.seed, a.seed));
-      if (a.id === leader) this.crown.setMatrixAt(cr++, R.multiplyMatrices(M, mat(jx, (a.team === undefined ? 1.48 : 1.78) + Math.sin(t * 3) * .05, jz, 1, 1, 1, 0, t * 2)));
+      if (a.id === leader) this.crown.setMatrixAt(cr++, R.multiplyMatrices(M, mat(jx, (a.team === undefined ? 1.48 : 1.78) + Math.sin(t * 3) * .05, jz, 1 / Math.sqrt(Math.max(1, B)), undefined, undefined, 0, t * 2)));
       const over = !seat && !swim && y > fy - .4; if (over) { const k = B * .86 * clamp(1 - (y - fy) * .09, .3, 1); this.shade.setMatrixAt(sh++, mat(a.x, fy + .035, a.z, k, 1, k, ft)); }
       if (a.me && over && !party) { this.ring.visible = true; this.ring.position.set(a.x, fy + .06, a.z); this.ring.rotation.x = ft; const s = B * (1 + Math.sin(t * 5) * .05); this.ring.scale.set(s, 1, s); }
       const hx = seat ? M.elements[12] : a.x, hz = seat ? M.elements[14] : a.z, cd = seat && eye ? clamp(Math.hypot(hx - eye.x, hz - eye.z) / 13, .3, 1) : 1, head = (seat ? M.elements[13] : y) + 1.36 * B * sy + (a.team === undefined ? 0 : .3) + (a.id === leader ? .45 : 0) + (a.up || 0); const close = !near || a.me ? 1 : solo ? 0 : clamp(((seat ? 30 : far) - Math.hypot(a.x - near.x, a.z - near.z, (a.y - near.y) * 2)) / 1.5); if (names && close > .02 && (a.me || !hide?.(a))) this.labels.add(hx + a.wx * .4, head, hz, (a.me ? 2.6 : 2) * cd, (a.me ? .65 : .5) * cd, a.cell, (a.me ? 1 : .8) * close);
