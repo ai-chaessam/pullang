@@ -88,7 +88,7 @@ const ui = {
 
 async function boot() {
   if (stage) return; stage = await Stage.create($('#gl')); input = new Input(body); play = new Play(stage, input, Sound, ui); hud = new Hud(play, big);
-  $('#snd').onclick = () => { Sound.unlock(); $('#snd').textContent = Sound.toggle() ? '소리 끄기' : '소리 켜기'; }; $('#snd').textContent = Sound.on ? '소리 끄기' : '소리 켜기';
+  $('#snd').onclick = () => { Sound.unlock(); Sound.toggle(); $('#snd').textContent = Sound.label(); }; Sound.fetch('sfx.json').catch(() => {}); Sound.fetch('sfx').catch(() => {});
   $('#exit').onclick = () => player() || play.rd.phase === 'lobby' ? shut() : play.net.send({ t: 'lobby' }); $('#toHome').onclick = shut; $('#choices').onclick = e => { const b = e.target.closest('button'); if (b) ui.pick(+b.dataset.i); };
   $('#qText').onclick = e => { if (e.target.id === 'hear') read(play.rd); }; for (const e of ['click', 'touchend']) addEventListener(e, () => Sound.prime(), { once: true });
   $('#other').onclick = () => location.hash = 'quiz'; $('#toReport').onclick = () => location.hash = 'our-' + info.cls.id; $('#retry').onclick = () => { const l = hardOnes(play.end.hist, 20), types = typesOf(l); go({ types, count: types.length > 5 ? 10 : 5 }); };
@@ -97,15 +97,15 @@ async function boot() {
   await document.fonts.load('40px Jalnan', '정답 12').catch(() => {}); stage.av.redraw();
   let last = performance.now(); const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000); last = t; if (!running) return; const v = body.dataset.room; if (v === 'end') stage.frame(dt, Date.now(), { rd: party, view: 'party', leader: play.leader }); else play.frame(dt, player() ? 'me' : v === 'lobby' ? 'lobby' : 'tv'); }; requestAnimationFrame(loop); window.__t = { stage, play, ui };
 }
-function begin(r, back) { Sound.unlock(); play.close(); party = null; info = null; body.classList.remove('live'); role = r; leave = back; running = true; body.dataset.role = r; body.dataset.phase = 'lobby'; stage.cut = true; input.on = r === 'student' || r === 'solo'; $('#score').textContent = r === 'student' || r === 'solo' ? '0점' : ''; ui.item(null, 0); $('#qText').innerHTML = ''; view('lobby'); }
-export function exit() { if (!leave) return; running = false; Sound.hush(); info = null; body.classList.remove('live'); input.on = false; play.close(); const f = leave; leave = null; f?.(); }
+function begin(r, back) { Sound.as(r); Sound.unlock(); $('#snd').textContent = Sound.label(); play.close(); party = null; info = null; body.classList.remove('live'); role = r; leave = back; running = true; body.dataset.role = r; body.dataset.phase = 'lobby'; stage.cut = true; input.on = r === 'student' || r === 'solo'; $('#score').textContent = r === 'student' || r === 'solo' ? '0점' : ''; ui.item(null, 0); $('#qText').innerHTML = ''; view('lobby'); }
+export function exit() { if (!leave) return; running = false; Sound.hush(); Sound.scene(null); info = null; body.classList.remove('live'); input.on = false; play.close(); const f = leave; leave = null; f?.(); }
 const shut = () => { if (role === 'host') { play.net.send({ t: 'close' }); sessionStorage.removeItem('malang.room'); setTimeout(exit, 120); } else exit(); };      // 선생님이 나가면 방도 닫는다
 // 아무도 없는 방에서 시작하기를 눌렀을 때
 function empty() { sheet('<h2>아직 아무도 들어오지 않았어요</h2><p>큰 화면에는 학생들의 말랑이만 나와요. 학생이 QR이나 코드로 들어온 뒤에 시작해 주세요.</p><p>직접 뛰어 보고 싶으시면 이 방을 닫고 혼자 해 볼 수 있어요.</p><div class="row"><button class="btn s" data-x>학생 기다리기</button><button class="btn w s" id="goSolo">혼자 해 보기</button></div>'); $('#goSolo').onclick = () => { $('#dlg').close(); shut(); setTimeout(() => $('#try').click(), 250); }; }
 // 선생님이 방을 열어 둔 채 다른 화면(퀴즈 고르기, 리포트)을 본다
 export const open = () => role === 'host' && !!leave;
-export function pause() { if (!open()) return exit(); running = false; Sound.hush(); Sound.setMood('off'); body.classList.add('live'); }
-export function resume() { running = true; stage.cut = true; body.classList.remove('live'); Sound.setMood(play.rd.phase === 'decide' ? 'run' : play.kart && play.rd.phase === 'run' ? 'race' : 'calm'); body.dataset.page = 'room'; }
+export function pause() { if (!open()) return exit(); running = false; Sound.hush(); Sound.scene(null); body.classList.add('live'); }
+export function resume() { running = true; stage.cut = true; body.classList.remove('live'); Sound.scene(play.rd); Sound.go(); body.dataset.page = 'room'; }
 export function go(s) { const r = play.net, now = play.rd.phase; if (now !== 'lobby' && now !== 'end') r.send({ t: 'lobby' }); r.send({ t: 'settings', s: { ...info.settings, types: undefined, ...s } }); info.settings = { ...info.settings, types: undefined, ...s }; r.send({ t: 'start' }); }
 const state = s => { if (s === 'closed') { toast('선생님이 방을 닫았어요'); exit(); } if (s === 'idle') { toast('오래 쉬어서 방을 닫았어요'); exit(); } if (s !== 'open' && s !== 'retry') sessionStorage.removeItem('malang.room'); if (s === 'none') { toast('방을 찾지 못했어요. 코드를 다시 봐 주세요'); exit(); } if (s === 'lost') { toast('연결이 끊어졌어요'); exit(); } if (s === 'retry') toast('다시 연결하고 있어요'); };
 

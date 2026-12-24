@@ -1,64 +1,72 @@
-// 소리는 모두 브라우저가 그 자리에서 만든다 (음원 파일 없음)
-let ac, master, music, sfx, verb, timer, on = true; try { on = localStorage.getItem('malang.sound') !== '0'; } catch {}
-const hz = n => 440 * 2 ** ((n - 69) / 12);
+// 소리. 효과음은 한 줄로 이어 붙인 파일(audio/sfx.mp3, kart.mp3, loops.mp3)에서 잘라 쓰고, 배경음악은 맵마다 한 곡이다.
+// 만드는 법과 출처는 tools/sound/README.md
+const PRE = .15;                       // 곡 앞에 덧붙인 길이. 여기부터 한 바퀴를 돈다
+const TUNES = { lobby: 61.4458, floor: 29.53846, door: 116.36365, roll: 39.61168, last: 64, tail: 100.17392, kart: 102.85714, kartfast: 92.90322 };      // 한 바퀴(초)
+const BARS = 13.71429;                // 카트 곡의 여덟 마디
+const PITCHED = 'tick go card pick good bad drum fanfare gong count start item up down horn finish charge1 charge2 warn'.split(' ');      // 높이를 바꾸면 안 되는 소리
+const GAPS = { pass: 900, up: 600, down: 2200, drop: 80, pit: 90, toss: 250, bump: 180 };      // 너무 자주 울리지 않게(밀리초)
+const get = f => fetch('audio/' + f).then(r => r.ok ? r : Promise.reject(new Error(f)));
+let ac, master, music, tone, sfx, map, role = 'big', mode = 'all'; const sheets = {}, tunes = new Map(), file = {};
+const KEY = () => 'malang.sound.' + role;
 export const Sound = {
-  get on() { return on; },
-  toggle() { on = !on; try { localStorage.setItem('malang.sound', on ? '1' : '0'); } catch {} if (master) master.gain.setTargetAtTime(on ? .8 : 0, ac.currentTime, .05); if (!on) this.hush(); return on; },
+  get on() { return mode !== 'off'; }, get mode() { return mode; },
+  // 학생 기기는 효과음만으로 시작한다. 스무 대가 저마다 음악을 틀면 교실이 시끄러워서, 음악은 큰 화면이 맡는다
+  as(r) { role = r === 'student' ? 'me' : 'big'; mode = role === 'me' ? 'sfx' : 'all'; try { if (localStorage.getItem('malang.sound') === '0') mode = 'off'; mode = localStorage.getItem(KEY()) || mode; } catch {} this.apply(); },
+  label() { return { all: '음악 끄기', sfx: '소리 끄기', off: '소리 켜기' }[mode]; },
+  toggle() { mode = { all: 'sfx', sfx: 'off', off: 'all' }[mode]; try { localStorage.removeItem('malang.sound'); localStorage.setItem(KEY(), mode); } catch {} this.apply(); if (mode === 'off') this.hush(); },
+  apply() { if (!ac) return; master.gain.setTargetAtTime(mode === 'off' ? 0 : 1.05, ac.currentTime, .05); this.tune(); },
+  // 파일은 미리 받아 두고, 화면을 한 번 누른 뒤에 풀어 쓴다
+  fetch(n) { return file[n] ??= get(n + (n === 'sfx.json' ? '' : '.mp3')).then(r => n === 'sfx.json' ? r.json() : r.arrayBuffer()).catch(e => { delete file[n]; throw e; }); },
   unlock() {
-    if (ac) { if (ac.state === 'suspended') ac.resume(); return; }
-    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A(); master = ac.createGain(); master.gain.value = on ? .8 : 0; const c = ac.createDynamicsCompressor(); master.connect(c).connect(ac.destination);
-    music = ac.createGain(); music.gain.value = .3; music.connect(master); sfx = ac.createGain(); sfx.gain.value = .7; sfx.connect(master);
-    verb = ac.createConvolver(); const b = ac.createBuffer(2, ac.sampleRate * 1.1, ac.sampleRate); for (let ch = 0; ch < 2; ch++) { const d = b.getChannelData(ch); for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / d.length) ** 3; } verb.buffer = b; const g = ac.createGain(); g.gain.value = .22; verb.connect(g).connect(master); music.connect(verb);
-    this.loop();
+    if (ac) { if (ac.state !== 'running') ac.resume(); return; }
+    const A = window.AudioContext || window.webkitAudioContext; if (!A) return; ac = new A({ latencyHint: 'interactive' }); if (ac.state !== 'running') ac.resume(); const c = ac.createDynamicsCompressor(); c.threshold.value = -10; c.ratio.value = 14; c.attack.value = .003; c.release.value = .18; master = ac.createGain(); master.gain.value = mode === 'off' ? 0 : 1.05; master.connect(c).connect(ac.destination);
+    sfx = ac.createGain(); sfx.connect(master); music = ac.createGain(); music.gain.value = 0; tone = ac.createBiquadFilter(); tone.type = 'lowpass'; tone.frequency.value = 18000; tone.Q.value = .4; music.connect(tone).connect(master);
+    document.addEventListener('visibilitychange', () => document.hidden ? ac.suspend() : ac.resume()); for (const e of ['pointerdown', 'touchend', 'keydown']) addEventListener(e, () => ac.state !== 'running' && !document.hidden && ac.resume(), { passive: true });
+    this.load('sfx'); this.tune();
   },
-  tone(f, t, d, { type = 'triangle', v = .3, to, out = sfx, a = .005 } = {}) { const o = ac.createOscillator(), g = ac.createGain(); o.type = type; o.frequency.setValueAtTime(f, t); if (to) o.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + a); g.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(g).connect(out); o.start(t); o.stop(t + d + .02); },
-  noise(t, d, { f = 1200, q = .8, v = .4, to, type = 'bandpass', out = sfx } = {}) { if (!this.nb) { this.nb = ac.createBuffer(1, ac.sampleRate, ac.sampleRate); const x = this.nb.getChannelData(0); for (let i = 0; i < x.length; i++) x[i] = Math.random() * 2 - 1; } const s = ac.createBufferSource(), b = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = this.nb; s.loop = true; b.type = type; b.Q.value = q; b.frequency.setValueAtTime(f, t); if (to) b.frequency.exponentialRampToValueAtTime(to, t + d); g.gain.setValueAtTime(v, t); g.gain.exponentialRampToValueAtTime(.0008, t + d); s.connect(b).connect(g).connect(out); s.start(t, Math.random()); s.stop(t + d + .02); },
-  play(n, k = 1) {
-    if (!ac || !on || ac.state !== 'running') return; const t = ac.currentTime, T = this.tone.bind(this), N = this.noise.bind(this), now = performance.now(); this.last ??= {}; if (now - (this.last[n] || 0) < 45) return; this.last[n] = now;
-    ({
-      jump: () => { T(240, t, .2, { to: 640, v: .4 * k, type: 'sine' }); T(480, t + .03, .12, { to: 980, v: .12 * k, type: 'sine' }); }, dash: () => N(t, .22, { f: 700, to: 2600, v: .35 * k }), land: () => T(260, t, .13, { to: 95, v: .4 * k, type: 'sine' }), plop: () => T(180, t, .16, { to: 520, v: .3, type: 'sine' }), drop: () => T(420 - Math.random() * 160, t, .2, { to: 110, v: .16, type: 'sine' }), pit: () => { for (let i = 0; i < 7; i++) T(300 + Math.random() * 500, t + i * .035, .09, { to: 180, v: .22 * k, type: 'triangle' }); N(t, .18, { f: 900, v: .25 * k }); },
-      zoom: () => { N(t, .55, { f: 380, to: 3200, v: .5 * k, q: .7 }); T(150, t, .45, { to: 620, v: .26 * k, type: 'sawtooth' }); }, hit: () => { T(420, t, .2, { to: 120, v: .55 * k, type: 'sine' }); N(t, .09, { f: 1800, v: .3 * k }); }, bonk: () => { T(520, t, .2, { to: 130, v: .4, type: 'square' }); T(780, t + .02, .16, { to: 200, v: .2 }); },
-      splash: () => { N(t, .5, { f: 900, to: 260, v: .6 * k, q: .5 }); N(t + .06, .5, { f: 3200, to: 1200, v: .22 * k }); }, freeze: () => [1800, 2400, 3100].forEach((f, i) => T(f, t + i * .05, .3, { v: .13, type: 'sine' })),
-      throw: () => N(t, .2, { f: 1400, to: 500, v: .3 * k }), tick: () => T(880, t, .07, { v: .25, type: 'square' }), tock: () => { T(1320, t, .1, { v: .32, type: 'square' }); T(660, t, .1, { v: .2 }); }, pick: () => [72, 76, 79, 84].forEach((m, i) => T(hz(m), t + i * .06, .2, { v: .24, type: 'square' })),
-      drum: () => { for (let i = 0; i < 30; i++) { const s = t + i * .075; N(s, .07, { f: 240, q: 1.2, v: .22 + i * .016 }); } T(98, t, 2.3, { to: 196, v: .16, type: 'sawtooth', a: 1.5 }); },
-      crumble: () => { N(t, 1.7, { f: 420, to: 70, v: .95, q: .4 }); for (let i = 0; i < 12; i++) T(170 - i * 8, t + i * .085 + Math.random() * .04, .13, { to: 45, v: .32, type: 'square' }); },
-      pluck: () => { T(300, t, .1, { to: 1150, v: .42 * k, type: 'sine' }); T(1500, t + .1, .1, { to: 900, v: .22 * k, type: 'sine' }); [79, 84, 91].forEach((m, i) => T(hz(m), t + .12 + i * .05, .2, { v: .12 * k })); },
-      boing: () => { T(170, t, .3, { to: 520, v: .42 * k, type: 'sine' }); T(340, t + .05, .22, { to: 760, v: .16 * k }); }, splat: () => { N(t, .16, { f: 700, to: 180, v: .8 * k, q: .5 }); T(210, t, .2, { to: 60, v: .5 * k, type: 'sine' }); T(620, t + .5, 1.3, { to: 150, v: .14 * k, type: 'sine', a: .1 }); },
-      slip: () => { N(t, 1.1, { f: 300, to: 900, v: .5, q: .6 }); for (let i = 0; i < 9; i++) T(260 + Math.random() * 200, t + i * .11, .1, { to: 420, v: .16, type: 'sine' }); T(1500, t + 1, 1.5, { to: 240, v: .22, type: 'sine', a: .06 }); T(1100, t + 1.35, 1.4, { to: 190, v: .14, type: 'sine', a: .06 }); },
-      burst: () => { N(t, .35, { f: 1500, to: 200, v: .95, q: .4 }); T(130, t, .35, { to: 48, v: .7, type: 'sine' }); [72, 79, 84].forEach((m, i) => T(hz(m), t + .1 + i * .06, .25, { v: .16 })); },
-      good: () => [[67, 0], [72, .1], [76, .2], [79, .3], [84, .42], [76, .42], [88, .6]].forEach(([m, d]) => T(hz(m), t + d, .42, { v: .24, type: 'square' })), bad: () => [[64, 0], [60, .17], [57, .34], [51, .54]].forEach(([m, d]) => T(hz(m), t + d, .32, { to: hz(m - 1.5), v: .26, type: 'sawtooth' })),
-      go: () => { T(hz(72), t, .12, { v: .3, type: 'square' }); T(hz(79), t + .12, .35, { v: .32, type: 'square' }); }, card: () => { N(t, .25, { f: 500, to: 2400, v: .25 }); T(hz(76), t + .12, .2, { v: .18 }); }, tap: () => T(620, t, .07, { to: 860, v: .18 }),
-      fanfare: () => [[67, 0, .16], [67, .16, .16], [67, .32, .16], [72, .48, .5], [70, .98, .3], [72, 1.28, .9], [76, 1.28, .9], [79, 1.28, .9], [84, 1.6, 1]].forEach(([m, d, l]) => { T(hz(m), t + d, l, { v: .24, type: 'square' }); T(hz(m - 12), t + d, l, { v: .16, type: 'sawtooth' }); }), gong: () => { T(196, t, 1.4, { v: .4, type: 'sine' }); T(294, t, 1, { v: .2, type: 'sine' }); N(t, .3, { f: 3000, v: .15 }); },
-    })[n]?.();
+  // 효과음 한 줄을 푼다. 맨 앞 0.1초에 넣어 둔 '딱'의 자리로, 기기마다 조금씩 밀리는 만큼을 잰다
+  async load(n) {
+    if (!ac || sheets[n]) return; sheets[n] = {}; try { const [m, b] = await Promise.all([this.fetch('sfx.json'), this.fetch(n)]); const buf = await ac.decodeAudioData(b.slice(0)), d = buf.getChannelData(0); let k = 0; for (let i = 0; i < buf.sampleRate * .21; i++) if (Math.abs(d[i]) > Math.abs(d[k])) k = i; sheets[n] = { buf, at: m[n], off: Math.abs(d[k]) > .2 ? k / buf.sampleRate - .1 : 0 }; delete file[n]; } catch (e) { console.warn('소리를 받지 못했어요', e); delete sheets[n]; }
   },
-  // 카트 엔진: k 빠르기(0 이면 끈다), d 드리프트, b 부스터
+  // n 이름, k 세기(0~1), pan 왼쪽 -1 ~ 오른쪽 1
+  play(n, k = 1, pan = 0) {
+    if (!ac || mode === 'off' || ac.state !== 'running' || k <= 0) return; const now = performance.now(), sh = sheets.kart?.at?.[n] ? sheets.kart : sheets.sfx, l = sh?.at?.[n]; if (!l) return; this.last ??= {}; if (now - (this.last[n] || -9999) < (GAPS[n] || 45)) return; this.last[n] = now;
+    const t = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain(), [a, d] = l[Math.floor(Math.random() * l.length)]; s.buffer = sh.buf; if (!PITCHED.includes(n)) s.playbackRate.value = .95 + Math.random() * .1; g.gain.value = Math.min(1.2, k); s.connect(g); if (pan && ac.createStereoPanner) { const p = ac.createStereoPanner(); p.pan.value = Math.max(-1, Math.min(1, pan)); g.connect(p).connect(sfx); } else g.connect(sfx); s.start(t, a + sh.off, d + .02);
+    if (['good', 'bad', 'fanfare', 'finish', 'start', 'horn'].includes(n)) this.dip(n === 'fanfare' ? 3 : 1.1);
+  },
+  // 이어지는 카트 소리: k 빠르기(0 이면 끈다), d 미끄러지기(0 아니면 찬 만큼 1~3), b 분사. 기어를 바꾸며 음이 오르내린다
   engine(k = 0, d = 0, b = 0) {
-    if (!ac || ac.state !== 'running') return; let e = this.eng; if (!e) { if (!k) return; e = this.eng = { o: ac.createOscillator(), p: ac.createOscillator(), f: ac.createBiquadFilter(), g: ac.createGain(), sg: ac.createGain(), sf: ac.createBiquadFilter(), s: ac.createBufferSource() }; e.o.type = 'triangle'; e.p.type = 'square'; e.f.type = 'lowpass'; e.g.gain.value = e.sg.gain.value = 0; const pg = ac.createGain(); pg.gain.value = .22; e.o.connect(e.f); e.p.connect(pg).connect(e.f); e.f.connect(e.g).connect(sfx); this.noise(ac.currentTime, .01, { v: .001 }); e.s.buffer = this.nb; e.s.loop = true; e.sf.type = 'bandpass'; e.sf.frequency.value = 1500; e.sf.Q.value = 2.5; e.s.connect(e.sf).connect(e.sg).connect(sfx); e.o.start(); e.p.start(); e.s.start(); }
-    const t = ac.currentTime, f = 52 + k * 92 + b * 26; e.o.frequency.setTargetAtTime(f, t, .06); e.p.frequency.setTargetAtTime(f * 1.5, t, .06); e.f.frequency.setTargetAtTime(260 + k * 620 + b * 500, t, .08); e.g.gain.setTargetAtTime(k ? .13 + k * .05 : 0, t, .08); e.sg.gain.setTargetAtTime(k && d ? .09 : 0, t, .05);
+    if (!ac) return; if (!k && !this.eng) return; if (!sheets.kart) this.load('kart'); if (!sheets.loops) this.load('loops'); const sh = sheets.loops, t = ac.currentTime; if (!sh?.buf) return;
+    const e = this.eng ??= Object.fromEntries(Object.entries(sh.at).map(([n, [a, len]]) => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = sh.buf; s.loop = true; s.loopStart = a + sh.off; s.loopEnd = a + sh.off + len; g.gain.value = 0; s.connect(g).connect(sfx); s.start(t, a + sh.off + Math.random() * len); return [n, { s, g }]; }));
+    const v = Math.max(0, (k - .18) / .81), gear = v < .34 ? 0 : v < .67 ? 1 : 2, x = Math.min(1.15, (v - [0, .34, .67][gear]) / [.34, .33, .33][gear]), f = (v < .02 ? 36 : [48, 62, 76][gear] + x * [38, 42, 46][gear]) * (b ? 1.1 : 1), F = { e1: 31.6, e2: 50.6, e3: 80.4, e4: 131 }, names = Object.keys(F), vol = k ? .34 + v * .2 : 0;
+    names.forEach((n, i) => { const lo = F[names[i - 1]] || 1, hi = F[names[i + 1]] || 999, c = F[n], w = f < c ? Math.max(0, i ? Math.log(f / lo) / Math.log(c / lo) : 1) : Math.max(0, i < 3 ? Math.log(hi / f) / Math.log(hi / c) : 1); e[n].s.playbackRate.setTargetAtTime(f / c * 1.12, t, .07); e[n].g.gain.setTargetAtTime(vol * Math.sqrt(w), t, .06); });
+    e.skid.g.gain.setTargetAtTime(k && d ? .5 : 0, t, .05); e.skid.s.playbackRate.setTargetAtTime(.86 + d * .1, t, .08); e.wind.g.gain.setTargetAtTime(k ? Math.max(0, v - .45) * .8 : 0, t, .15); e.wind.s.playbackRate.setTargetAtTime(.8 + v * .5, t, .2); e.jet.g.gain.setTargetAtTime(k && b ? .5 : 0, t, b ? .04 : .18);
   },
-  // 배경 음악: 'calm' 은 대기실, 'run' 은 문제 푸는 시간, 'off' 는 쉼
-  mood: 'calm', setMood(m) { this.mood = m; },
-  loop() {
-    let step = 0, next = ac.currentTime + .1; const CH = [[60, 64, 67], [57, 60, 64], [65, 69, 72], [67, 71, 74]], ME = [[76, 0, 79, 0, 84, 0, 79, 76, 0, 77, 76, 0, 74, 0, 72, 0], [72, 0, 76, 0, 81, 0, 76, 72, 0, 74, 76, 0, 72, 0, 69, 0], [77, 0, 81, 0, 84, 0, 81, 77, 0, 79, 81, 0, 79, 0, 77, 0], [79, 0, 83, 0, 86, 0, 83, 79, 0, 81, 79, 0, 77, 0, 74, 0]];
-    const RC = [[57, 60, 64], [53, 57, 60], [60, 64, 67], [55, 59, 62]], RM = [[69, 0, 69, 72, 0, 76, 0, 74, 72, 0, 71, 0, 69, 0, 64, 0], [69, 0, 69, 72, 0, 77, 0, 76, 74, 0, 72, 0, 69, 0, 65, 0], [67, 0, 67, 72, 0, 76, 0, 79, 76, 0, 74, 0, 72, 0, 67, 0], [67, 0, 67, 71, 0, 74, 0, 79, 77, 0, 74, 0, 71, 0, 67, 0]];
-    const KC = [[62, 66, 69], [59, 62, 66], [67, 71, 74], [69, 73, 76]], KM = [[81, 0, 78, 81, 0, 86, 0, 85, 83, 81, 0, 78, 0, 81, 0, 0], [83, 0, 78, 83, 0, 86, 0, 85, 83, 81, 0, 78, 0, 74, 76, 78], [79, 0, 83, 86, 0, 91, 0, 90, 88, 86, 0, 83, 0, 86, 0, 83], [81, 0, 85, 88, 0, 93, 0, 91, 90, 88, 0, 85, 88, 85, 81, 0]];      // 신나는 경주 음악
-    const tick = () => { if (ac.state !== 'running') { next = ac.currentTime + .1; return; } while (next < ac.currentTime + .22) { const m = this.mood; const race = m === 'race', run = m === 'run' || race, sp = race ? .101 : run ? .118 : .152, bar = (step >> 4) % 4, s = step % 16;
-      if (m !== 'off' && on) { const C = race ? KC[bar] : run ? RC[bar] : CH[bar], n = (race ? KM : run ? RM : ME)[bar][s], o = music;
-        if (s % 4 === 0) this.tone(hz(C[0] - (s % 8 ? 17 : 24)), next, .24, { type: 'triangle', v: .6, out: o }); if (s % 4 === 2) C.forEach(c => this.tone(hz(c), next, .13, { type: 'triangle', v: .2, out: o }));
-        if (n && ((step >> 6) % 2 || run)) this.tone(hz(n), next, sp * 1.9, { type: 'square', v: .13, out: o }); else if (n && s % 4 === 0) this.tone(hz(n + 12), next, .5, { type: 'sine', v: .2, out: o });
-        if (s % 2 === 0) this.noise(next, .04, { f: 8000, v: run ? .16 : .08, type: 'highpass', out: o }); if (run && s % 8 === 0) this.tone(130, next, .13, { type: 'sine', to: 42, v: .8, out: o }); if (s % 8 === 4) this.noise(next, .1, { f: 1900, v: .24, out: o }); }
-      next += sp; step++; } };
-    timer = setInterval(tick, 60);
+  // 배경음악. 문제를 풀 때는 벽 너머처럼 작고 먹먹하게, 뛰기 시작하면 또렷하게 들린다
+  scene(rd) {
+    if (!rd) { map = null; return this.tune(); } const p = rd.phase, home = p === 'lobby' || p === 'end', kart = rd.map === 'kart', cue = kart && p === 'run';
+    map = { tune: home ? 'lobby' : kart && rd.n === rd.total && (p === 'run' || p === 'rest') ? 'kartfast' : rd.map || 'floor', hot: p === 'decide' || p === 'run', vol: p === 'lock' ? .12 : p === 'think' ? .3 : home ? .5 : p === 'intro' || p === 'reveal' ? .42 : p === 'rest' ? .4 : .62, late: p === 'end' ? 3.4 : 0, cue: !cue ? -1 : rd.n === rd.total ? 0 : ((rd.n - 1) * 3 % 7) * BARS, wait: cue }; if (kart) { this.load('kart'); this.load('loops'); } this.tune();
   },
+  go() { if (map?.wait) { map.wait = false; this.tune(); } },      // 카트는 '출발!'에 맞춰 음악을 터뜨린다
+  async tune() {
+    if (!ac) return; const want = map && mode === 'all' ? map : null, t = ac.currentTime; const cur = this.cur, stop = c => { c.g.gain.cancelScheduledValues(t); c.g.gain.setTargetAtTime(0, t, .14); try { c.s.stop(t + .9); } catch {} };
+    if (!want || want.wait) { if (cur) { stop(cur); this.cur = null; } this.want = null; return; }
+    this.level(); const id = want.tune + want.cue; if ((cur?.tune === want.tune && (want.cue < 0 || cur.cue === want.cue)) || this.want === id) return; this.want = id; let b = tunes.get(want.tune);
+    if (!b) { try { b = await ac.decodeAudioData((await this.fetch('m-' + want.tune)).slice(0)); delete file['m-' + want.tune]; tunes.set(want.tune, b); if (tunes.size > 3) tunes.delete(tunes.keys().next().value); } catch (e) { console.warn('음악을 받지 못했어요', e); if (this.want === id) this.want = null; return; } }
+    if (this.want !== id) return; this.want = null; const n = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain(), len = TUNES[want.tune], at = n + (want.late || 0) + .02; if (this.cur) stop(this.cur);
+    s.buffer = b; s.loop = true; s.loopStart = PRE; s.loopEnd = PRE + len; g.gain.value = 1; s.connect(g).connect(music); s.start(at, PRE + Math.max(0, want.cue) % len); this.cur = { s, g, tune: want.tune, cue: want.cue };
+  },
+  level() { if (!ac) return; const t = ac.currentTime, low = this.low || t < (this.dipT || 0); music.gain.setTargetAtTime((map?.vol ?? 0) * (this.low ? .12 : low ? .45 : 1), t, low ? .06 : .2); tone.frequency.setTargetAtTime(!map || map.hot || map.tune === 'lobby' ? 18000 : 1100, t, map?.hot ? .05 : .25); },
+  dip(s) { if (!ac) return; this.dipT = ac.currentTime + s; this.level(); clearTimeout(this.dipI); this.dipI = setTimeout(() => { this.dipT = 0; this.level(); }, s * 1000); },
   // 영어 문장을 기기에 들어 있는 목소리로 두 번 읽어 준다. 두 사람의 말(' - ')은 높낮이를 바꾼다. 못 읽으면 fail 을 부른다
   english(text, fail, times = 2) {
-    const S = window.speechSynthesis; this.hush(); const all = S?.getVoices() || [], en = all.filter(v => /^en/i.test(v.lang)); if (!on || !S || (all.length && !en.length)) return fail?.();
+    const S = window.speechSynthesis; this.hush(); const all = S?.getVoices() || [], en = all.filter(v => /^en/i.test(v.lang)); if (mode === 'off' || !S || (all.length && !en.length)) return fail?.();
     const rank = v => (/^en[-_]US/i.test(v.lang) ? 4 : 0) + (v.localService ? 2 : 0) + (/Samantha|Google|Aria|Jenny|Zira/i.test(v.name) ? 1 : 0), v = en.sort((a, b) => rank(b) - rank(a))[0], me = this.talk = {}; let ok = false, n = 0;
     const lost = () => { if (this.talk === me && !ok) { this.hush(); fail?.(); } }, parts = text.split(' - '); me.t = setTimeout(lost, 3000); this.duck(true);
     const once = () => { n++; parts.forEach((p, i) => { const u = new SpeechSynthesisUtterance(p); u.lang = 'en-US'; if (v) u.voice = v; u.rate = .85; u.pitch = parts.length > 1 ? [.85, 1.3][i % 2] : 1; u.onstart = () => { ok = true; clearTimeout(me.t); }; u.onerror = lost; if (i === parts.length - 1) u.onend = () => { if (this.talk !== me) return; if (n < times) me.t = setTimeout(once, 900); else this.hush(); }; (me.us ??= []).push(u); S.speak(u); }); }; once();
   },
   hush() { clearTimeout(this.talk?.t); if (this.talk) { this.talk = null; speechSynthesis.cancel(); } this.duck(false); },
-  duck(q) { if (music) music.gain.setTargetAtTime(q ? .05 : .3, ac.currentTime, .12); },
+  duck(q) { this.low = q; this.level(); },
   // 아이폰은 화면을 한 번 누른 뒤에만 목소리를 낼 수 있어서, 소리 없는 말을 미리 한 번 한다
   prime() { if (this.primed || !window.speechSynthesis) return; this.primed = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; if (!this.talk) speechSynthesis.speak(u); },
 };

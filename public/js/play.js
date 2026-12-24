@@ -45,14 +45,14 @@ export class Play {
   swap(k) { this.kart = k; this.me = null; this.stage.cut = true; for (const p of this.people.values()) { const a = this.stage.av.map.get(p.id); if (!a) continue; a.buf.length = 0; const c = { ...p, x: k ? 890 - Math.random() * 34 : (Math.random() - .5) * 6, y: 0, z: (Math.random() - .5) * 6, r: 0 }; if (k) { Drive.seat(this, c); continue; } Drive.unseat(this, a); Object.assign(a, { x: c.x, y: 0, z: c.z, lx: c.x, ly: 0, lz: c.z, f: 0 }); if (a.local) this.me = newBody(c.x, c.z); } this.sound.engine?.(0); }
   setRd(rd) {
     const prev = this.rd; this.rd = rd; if ((rd.map === 'kart') !== this.kart && rd.phase !== 'end') this.swap(rd.map === 'kart'); const same = prev.n === rd.n; rd.melt = same && prev.melt || {}; rd.fix = same && prev.fix || {}; const isNew = prev.phase !== rd.phase || prev.n !== rd.n; if (!isNew) return this.ui.rd?.(rd, false); if (rd.map === 'tail') this.setTails(rd); if (this.kart) Drive.phase(this, rd);
-    this.fired = {}; if (rd.phase === 'intro') { this.ammo = 0; this.balls = []; if (this.me) this.me.giant = this.me.fast = 0; this.sound.play('card'); }
-    if (rd.phase === 'decide') { this.stage.setChoices(rd.c); this.sound.play('go'); this.sound.setMood('run'); }
-    if (rd.phase === 'run') { const r = rd.res?.[this.id], good = !!r && r[0] === rd.answer; if (this.me && !this.kart) Object.assign(this.me, { good, cush: good ? 1 : 0, steps: [], patch: null }); if (this.kart) this.sound.setMood('race'); else { this.sound.play('go'); this.sound.setMood('run'); } }
-    if (rd.phase === 'rest') { this.sound.setMood('calm'); for (const [id, r] of Object.entries(rd.live || {})) this.score.set(+id, r[1]); this.sound.play(!this.id || (this.kart ? rd.live?.[this.id]?.[2] <= 3 : rd.win?.includes(this.id)) ? 'good' : 'gong'); const w = rd.win?.map(id => this.stage.av.map.get(id)).filter(Boolean) || []; for (const a of w.slice(0, 5)) { this.stage.fx.confetti(a.x, a.y + 1.5, a.z, 60); a.emote = 5; a.emoteT = 1.9; } }
-    if (rd.phase === 'lock') { this.gifts = []; this.sound.setMood('off'); this.sound.play('drum'); }
+    this.fired = {}; if (rd.phase === 'intro') { this.ammo = 0; this.balls = []; if (this.me) this.me.giant = this.me.fast = 0; this.sound.play(this.kart && rd.n === rd.total && rd.n > 1 ? 'horn' : 'card'); }
+    if (rd.phase === 'decide') { this.stage.setChoices(rd.c); this.sound.play('go'); }
+    if (rd.phase === 'run') { const r = rd.res?.[this.id], good = !!r && r[0] === rd.answer; if (this.me && !this.kart) Object.assign(this.me, { good, cush: good ? 1 : 0, steps: [], patch: null }); if (!this.kart) this.sound.play('go'); }
+    if (rd.phase === 'rest') { for (const [id, r] of Object.entries(rd.live || {})) this.score.set(+id, r[1]); this.sound.play(!this.id || (this.kart ? rd.live?.[this.id]?.[2] <= 3 : rd.win?.includes(this.id)) ? (this.kart ? 'finish' : 'good') : 'gong'); const w = rd.win?.map(id => this.stage.av.map.get(id)).filter(Boolean) || []; for (const a of w.slice(0, 5)) { this.stage.fx.confetti(a.x, a.y + 1.5, a.z, 60); a.emote = 5; a.emoteT = 1.9; } }
+    if (rd.phase === 'lock') { this.gifts = []; this.sound.play('drum'); }
     if (rd.phase === 'reveal') { const r = rd.res?.[this.id]; if ((rd.map === 'door' || rd.map === 'roll') && this.me && r) this.me.side = r[0];      // 어느 문이었는지는 서버 판정을 따른다
       for (const [id, r] of Object.entries(rd.res || {})) { this.score.set(+id, r[2]); const a = this.stage.av.map.get(+id); if (a) a.ghost = !!r[4]; } let b = 0; this.leader = null; for (const [id, s] of this.score) if (s > b && this.stage.av.map.has(id)) { b = s; this.leader = id; } }
-    if (rd.phase === 'lobby' || rd.phase === 'end') this.sound.setMood('calm'); if (rd.phase === 'end') { this.sound.engine?.(0); this.sound.play('fanfare'); }
+    this.sound.scene?.(rd); if (rd.phase === 'end') { this.sound.engine?.(0); this.sound.play('fanfare'); }
     this.ui.rd?.(rd, true);
   }
   once(k, f) { if (!this.fired[k]) { this.fired[k] = 1; f(); } }
