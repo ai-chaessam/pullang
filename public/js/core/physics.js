@@ -25,6 +25,7 @@ export const newBody = (x = 0, z = 0) => ({
 export function step(b, input, rd, now, dt) {
   const L = layoutOf(rd), M = COURSE[rd.map];
   b.dashT -= dt; b.dashCd -= dt; b.frozen -= dt; b.giant -= dt; b.fast -= dt; b.barCd -= dt;
+  if (b.swim && M?.swim?.(b, input, rd, now, dt)) return;             // 볼풀에서도 할 일이 있는 맵
   if (b.swim) {                                    // 바다에 둥둥
     b.vx *= .96; b.vz *= .96; b.x += b.vx * dt; b.z += b.vz * dt;
     b.y += (SEA_Y - .25 - b.y) * Math.min(1, dt * 5);

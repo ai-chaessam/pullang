@@ -16,6 +16,7 @@ import * as Gulp from './gulp.js';
 import * as Feast from './feast.js';
 import * as Cook from './cook.js';
 import * as Diner from './diner.js';
+import * as Dodge from './dodge.js';
 import { KART_GIMMICKS } from './kart.js';
 import { titleOf } from './report.js';
 import { cleanWear, randomWear, jellyOf } from './wear.js';
@@ -77,17 +78,17 @@ export class GameRoom {
   spawnPoint() { if (this.rd.map === 'kart') return Race.spot(this); const M = COURSE[this.rd.map]; if (M) return M.startSpot(this.rd); const L = layoutOf(this.rd), c = L.centers[Math.floor(Math.random() * L.n)], a = Math.random() * 6.28, d = Math.random() * L.R * .7; return [c.x + Math.cos(a) * d, c.z + Math.sin(a) * d]; }
   makePlayer(o) {
     const [x, z] = this.spawnPoint();
-    const last = this.rd.map === 'last', late = last && this.rd.phase === 'run';      // 버티는 도중에 들어오면 다음 문제부터
+    const last = this.rd.map === 'last', late = last && this.rd.phase === 'run';      // 버티는 도중에 들어오면 볼풀에서 시작한다
     const p = { id: this.nextId++, x, y: late ? SEA_Y : last ? Cake.TOP : 0, z, r: 0, f: late ? F.SWIM : 0, out: late ? 1 : 0, score: 0, combo: 0, best: 0, correct: 0, ghost: false, streak: 0, side: -1, sideAt: 0, ans: -1, ms: 0, log: [], ammo: 0, tails: [], chain: [], safe: 0, dmg: 0, saves: 0, held: 0, dirty: true, bot: false, wheels: this.rd.map === 'kart', s0: x, ...o }; if (this.rd.map === 'tail' && this.rd.phase === 'run') p.tails = [p.hue];
     this.players.set(p.id, p); this.enroll(p); return p;
   }
   // 하던 도중에 온 친구를 이번 문제에 끼워 준다
-  enroll(p) { if (this.rd.map === 'snow' && this.playing) { Battle.seat(this, p); if (this.rd.phase === 'run') [p.x, p.z] = Snow.homeSpot(this.rd, p.team); } if (this.rd.map === 'hide' && this.playing) Spook.late(this, p); if (this.rd.map === 'gulp' && this.playing) Feast.late(this, p); if (this.rd.map === 'cook' && this.playing) Diner.late(this, p); }
+  enroll(p) { if (this.rd.map === 'snow' && this.playing) { Battle.seat(this, p); if (this.rd.phase === 'run') [p.x, p.z] = Snow.homeSpot(this.rd, p.team); } if (this.rd.map === 'hide' && this.playing) Spook.late(this, p); if (this.rd.map === 'gulp' && this.playing) Feast.late(this, p); if (this.rd.map === 'cook' && this.playing) Diner.late(this, p); if (this.rd.map === 'last' && this.rd.phase === 'run') Dodge.late(this, p); }
   // 튕겼다가 돌아온 친구: 없는 동안 문제나 놀이가 새로 시작했으면 처음 온 친구처럼 끼워 주고, 아니면 하던 그대로 둔다
   comeBack(p, left) {
     if (!this.playing) return; const rd = this.rd, arena = isArena(rd.map), since = arena && (rd.phase === 'run' || rd.phase === 'rest') ? rd.runAt : rd.at, spot = () => { [p.x, p.z] = this.spawnPoint(); p.y = 0; p.f = 0; };
     if (left < since) {
-      if (rd.map === 'last') { const late = rd.phase === 'run'; spot(); p.y = late ? SEA_Y : Cake.TOP; p.f = late ? F.SWIM : 0; p.out = late ? 1 : 0; } else if (rd.map === 'tail') { spot(); p.chain = []; p.tails = rd.phase === 'run' ? [p.hue] : []; } else if (rd.map === 'octo') { spot(); Object.assign(p, { dmg: 0, saves: 0, held: 0 }); } else if (rd.map === 'kart') { p.gone = left; spot(); p.gone = 0; p.s0 = p.x; p.item = null; } else if (!arena || rd.map === 'hide' || rd.map === 'gulp') spot();
+      if (rd.map === 'last') { const late = rd.phase === 'run'; spot(); p.y = late ? SEA_Y : Cake.TOP; p.f = late ? F.SWIM : 0; p.out = 0; p.stay = p.hits = p.backs = 0; p.upAt = 0; } else if (rd.map === 'tail') { spot(); p.chain = []; p.tails = rd.phase === 'run' ? [p.hue] : []; } else if (rd.map === 'octo') { spot(); Object.assign(p, { dmg: 0, saves: 0, held: 0 }); } else if (rd.map === 'kart') { p.gone = left; spot(); p.gone = 0; p.s0 = p.x; p.item = null; } else if (!arena || rd.map === 'hide' || rd.map === 'gulp') spot();
       this.enroll(p);
     } else if (rd.map === 'cook') Diner.back(this, p);
     p.dirty = true; this.sendRd();
@@ -135,7 +136,7 @@ export class GameRoom {
       case 'm': {
         if (!p || !Array.isArray(m.p)) return;
         const [x, y, z, r, f] = m.p; if (![x, y, z, r].every(Number.isFinite)) return; if (rd.map === 'kart') return Race.moved(this, p, m.p);
-        p.x = Math.max(-40, Math.min(40, x / 100)); p.y = Math.max(-9, Math.min(20, y / 100)); p.z = Math.max(rd.map === 'door' ? -1000 : -40, Math.min(40, z / 100)); p.r = r / 100; p.f = f & SENT; p.dirty = true; if (rd.phase === 'run' && rd.map === 'last') { if (Array.isArray(m.s)) this.stepOn(p, m.s); if (f & F.SWIM) this.fell(p); } if (m.s && rd.map === 'gulp') Feast.ate(this, p, m.s);
+        p.x = Math.max(-40, Math.min(40, x / 100)); p.y = Math.max(-9, Math.min(20, y / 100)); p.z = Math.max(rd.map === 'door' ? -1000 : -40, Math.min(40, z / 100)); p.r = r / 100; p.f = f & SENT; p.dirty = true; if (rd.phase === 'run' && rd.map === 'last') { if (Array.isArray(m.s)) Dodge.stepOn(this, p, m.s); if (f & F.SWIM) Dodge.fell(this, p); } if (m.s && rd.map === 'gulp') Feast.ate(this, p, m.s);
         const M = COURSE[rd.map]; if (M) { if (rd.phase === 'decide' || (rd.phase === 'lock' && !rd.judged)) { const s = M.sideAt(rd, p.x, p.y, p.z); if (rd.map === 'door' || s >= 0) this.setSide(p, s); if (f & F.SWIM) p.dip = true; } return; }
         if (p.y > -.3 && p.y < .3 && (rd.phase === 'decide' || rd.phase === 'lobby' || (rd.phase === 'lock' && !rd.judged))) {
           const L = layoutOf(rd), g = tileAt(L, p.x, p.z); if (g >= 0) p.side = L.tiles[g].zone;
@@ -147,14 +148,15 @@ export class GameRoom {
         p.ans = m.i; p.ms = now - rd.thinkAt; const l = [...this.players.values()].filter(p => !p.bot && !p.gone), n = l.filter(p => p.ans >= 0).length;
         this.send(null, { t: 'ans', n, of: l.length }); if (n === l.length && rd.thinkEnd > now + 1200) { rd.thinkEnd = now + 1200; this.sendRd(); } return;
       }
-      case 'fix': return p && this.patch(p, m.l);
+      case 'fix': return p && Dodge.patch(this, p, m.l);
+      case 'toss': return p && rd.map === 'last' && Dodge.toss(this, p, m);
       case 'pull': return p && this.pull(p, m.id);
       case 'fly': return p && this.fly(p, m.i);
       case 'bub': return p && rd.map === 'kart' && Race.bubble(this, p);
       case 'use': return p && rd.map === 'kart' && Race.use(this, p);
       case 'ungoo': return p && rd.map === 'kart' && Race.wipe(this, p, m.i);
       case 'thr': return p && Battle.toss(this, p, m);
-      case 'ouch': return p && Battle.ouch(this, p, m);
+      case 'ouch': return p && (rd.map === 'last' ? Dodge : Battle).ouch(this, p, m);
       case 'king': return p && Battle.shoveKing(this, p, m);
       case 'bop': return p && Raid.bop(this, p, m);
       case 'held': return p && Raid.held(this, p, m);
@@ -336,12 +338,10 @@ export class GameRoom {
       const { a, c } = this.qs[this.qi]; for (const p of this.players.values()) p.side = !p.bot ? p.ans : Math.random() < p.ai.skill ? a : (a + 1 + Math.floor(Math.random() * (c.length - 1))) % c.length;
       this.judge(); rd.phase = 'reveal'; rd.revealAt = now; rd.nextAt = now + SHOW; rd.answer = a; this.sendRd();
     } else if (rd.phase === 'reveal' && !rd.hold && now >= rd.nextAt) {
-      if (rd.map === 'kart') return Race.go(this, now, rd); if (rd.map === 'snow') return Battle.go(this, now, rd); if (rd.map === 'octo') return Raid.go(this, now, rd); if (rd.map === 'hide') return Spook.go(this, now, rd); if (rd.map === 'gulp') return Feast.go(this, now, rd); if (rd.map === 'cook') return Diner.go(this, now, rd); if (rd.map === 'tail') return this.handOut(now, rd); rd.phase = 'run'; rd.runAt = now; rd.runEnd = now + Cake.RUN; this.mel = []; const l = this.alive(); rd.from = rd.left = l.length;
-      for (const p of l) { p.cush = p.side === rd.answer; if (p.bot) Object.assign(p.body, { good: p.cush, cush: p.cush ? 1 : 0, steps: [], patch: null }); } this.sendRd();
+      if (rd.map === 'kart') return Race.go(this, now, rd); if (rd.map === 'snow') return Battle.go(this, now, rd); if (rd.map === 'octo') return Raid.go(this, now, rd); if (rd.map === 'hide') return Spook.go(this, now, rd); if (rd.map === 'gulp') return Feast.go(this, now, rd); if (rd.map === 'cook') return Diner.go(this, now, rd); if (rd.map === 'tail') return this.handOut(now, rd); return Dodge.go(this, now, rd);
     } else if (rd.phase === 'run') {
       if (rd.map === 'kart') return Race.tick(this, now, rd); if (rd.map === 'snow') return Battle.tick(this, now, rd, dt); if (rd.map === 'octo') return Raid.tick(this, now, rd); if (rd.map === 'hide') return Spook.tick(this, now, rd); if (rd.map === 'gulp') return Feast.tick(this, now, rd); if (rd.map === 'cook') return Diner.tick(this, now, rd, dt); if (rd.map === 'tail') { for (const p of this.players.values()) Yard.drag(p.chain, p.tails.length, rd, p, dt); if (now >= rd.runEnd) this.tally(now, rd); return; }
-      if (this.mel.length) { this.send(null, { t: 'melt', l: this.mel }); this.mel = []; }
-      const n = this.alive().length; if (n <= (rd.from > 1 ? 1 : 0)) rd.runEnd = Math.min(rd.runEnd, now + 600); if (now >= rd.runEnd) this.settle(now, rd);
+      return Dodge.tick(this, now, rd);
     } else if (rd.phase === 'rest' && now >= rd.nextAt) this.nextQ();
   }
   // ---- 꼬리 뺏기
@@ -364,22 +364,6 @@ export class GameRoom {
     const ps = [...this.players.values()].filter(p => !p.gone), top = Math.max(0, ...ps.map(p => Yard.worth(p.tails))); rd.live = {};
     for (const p of ps) { const n = Yard.worth(p.tails), d = Math.min(100, n * 10); p.score += d; rd.live[p.id] = [d, p.score, n]; }
     rd.win = top ? ps.filter(p => Yard.worth(p.tails) === top).map(p => p.id) : []; rd.top = top; rd.phase = 'rest'; rd.endAt = now; rd.nextAt = now + REST; this.sendRd();
-  }
-  alive() { return [...this.players.values()].filter(p => !p.out && !p.gone); }
-  stepOn(p, l) {                             // [조각, 사라질 시각, ...]
-    const now = this.now(), rd = this.rd, T = Cake.cakeOf(rd).tiles; if (p.out || l.length > 40) return;
-    for (let i = 0; i + 1 < l.length; i += 2) { const k = l[i], t = T[k]; if (!Number.isInteger(k) || !t || !Number.isFinite(l[i + 1]) || Math.hypot(t.x - p.x, t.z - p.z) > 6) continue; const at = Math.round(Math.max(now - 300, Math.min(now + 1300, l[i + 1]))); if (!(rd.melt[k] <= at)) { rd.melt[k] = at; this.mel.push(k, at); } }
-  }
-  patch(p, l) {                              // 문제를 맞힌 말랑이의 발밑에 한 번, 새 젤리를 깐다
-    const rd = this.rd, T = Cake.cakeOf(rd).tiles; if (rd.phase !== 'run' || !p.cush || p.out || !Array.isArray(l)) return; l = l.filter(k => Number.isInteger(k) && T[k] && Math.hypot(T[k].x - p.x, T[k].z - p.z) < 5).slice(0, 8); if (!l.length) return;
-    p.cush = false; const at = Math.round(this.now() + 2400); for (const k of l) rd.fix[k] = at; this.send(null, { t: 'fix', id: p.id, l, at });
-  }
-  fell(p) { if (p.out) return; p.out = this.now(); this.rd.left = this.alive().length; this.send(null, { t: 'out', id: p.id, left: this.rd.left }); }
-  settle(now, rd) {                          // 오래 버틸수록 최고 50점, 혼자 남으면 30점 더
-    const ps = [...this.players.values()].filter(p => !p.gone && p.out !== 1), up = ps.filter(p => !p.out), end = Math.max(0, ...ps.map(p => p.out)), win = up.length ? up : ps.filter(p => p.out === end);
-    rd.live = {}; for (const p of ps) { const d = (p.out ? Math.min(9, Math.floor((p.out - rd.runAt) / Cake.RUN * 10)) * 5 : 50) + (rd.from > 1 && win.length === 1 && win[0] === p ? 30 : 0); p.score += d; rd.live[p.id] = [d, p.score, p.out ? Math.round((p.out - rd.runAt) / 1000) : -1]; }
-    for (const p of up) { const l = Cake.podium(rd, p.x, p.y, p.z), at = now + 9e4; for (const k of l) rd.fix[k] = at; this.send(null, { t: 'fix', id: p.id, l, at }); }
-    rd.win = win.map(p => p.id); rd.left = up.length; rd.phase = 'rest'; rd.endAt = now; rd.nextAt = now + REST; this.sendRd();
   }
   dropGifts() {
     const L = layoutOf(this.rd), n = Math.max(L.n, Math.min(8, Math.round(this.players.size / 5)));
@@ -405,7 +389,7 @@ export class GameRoom {
         } else if (rd.phase === 'lobby' || rd.phase === 'intro' || rd.phase === 'think') { ai.sure = false; spot(any()); ai.think = now + 1800 + Math.random() * 4000; if (Math.random() < .1) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); }
         else if (rd.phase === 'reveal') { ai.think = now + 700 + Math.random() * 900; if (b.ground) { inp.jump = true; b.r = Math.random() * 6.28; if (Math.random() < .03) this.send(null, { t: 'emote', id: p.id, e: Math.floor(Math.random() * EMOTES) }); } }
       }
-      b.tn = p.tails.length; if (rd.map === 'snow') b.team = p.team; if (M) M.drive(b, ai, { ...rd, answer: this.qs[this.qi]?.a, who: all, me: p, balls: this.sb }, now, inp); else {
+      b.tn = p.tails.length; if (rd.map === 'snow') b.team = p.team; if (M) M.drive(b, ai, { ...rd, answer: this.qs[this.qi]?.a, who: all, me: p, balls: this.sb, toss: this.toss }, now, inp); else {
       let tx = ai.tx, tz = ai.tz;
       if (rd.phase === 'lock' || rd.phase === 'reveal') { tx = b.x; tz = b.z; }
       // 다른 섬으로 갈 때는 가운데를 거친다
@@ -438,7 +422,7 @@ export class GameRoom {
         if (od < min && od > .001 && Math.abs(b.y - o.y) < 1.2) { const push = (min - od) * .5; if (b.giant <= 0) { b.x += ox / od * push; b.z += oz / od * push; } if (b.dashT > 0) this.shove(p, o.id, -ox, -oz); } }
       if (rd.phase === 'decide') for (const g of this.gifts) if (Math.hypot(g.x - b.x, g.z - b.z) < 1.2 && b.y < 1) { this.pick(p, g.i); break; }
       if (rd.phase === 'decide' && (p.ammo > 0 || p.ghost) && Math.random() < .03) this.throwBall(p, { r: b.r });
-      p.x = b.x; p.y = b.y; p.z = b.z; p.r = b.r; p.f = flagsOf(b, p.ghost); if (isArena(rd.map)) { if (rd.map === 'last' && rd.phase === 'run' && b.swim) this.fell(p); } else if (rd.phase !== 'lock' || !rd.judged) this.setSide(p, b.side); p.dirty = true;
+      p.x = b.x; p.y = b.y; p.z = b.z; p.r = b.r; p.f = flagsOf(b, p.ghost); if (isArena(rd.map)) { if (rd.map === 'last' && rd.phase === 'run' && b.swim) Dodge.fell(this, p); } else if (rd.phase !== 'lock' || !rd.judged) this.setSide(p, b.side); p.dirty = true;
     }
   }
 }

@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { L, GAP, WALL, RUN, READY, THROW, KF, KSENT, KART_GIMMICKS, ITEMS, SLOT, rowsOf, ahead, lap, road, ground, place, newKart, rolling, rubber, hurt, kflags, ride, crash, grid, START, points, roll, pilot, rock, CELLS } from '../public/js/core/kart.js';
-import { wait } from '../public/js/core/race.js'; import { GOAL, LINE, TAIL, MAXFUEL, FILL, ranked } from '../public/js/core/kart.js';
+import { wait } from '../public/js/core/race.js'; import { draft, WIND } from '../public/js/core/kart.js'; import { GOAL, LINE, TAIL, MAXFUEL, FILL, ranked } from '../public/js/core/kart.js';
 import { GameRoom, cleanSettings, gimmickOf } from '../public/js/core/game.js';
 const mk = s => { let now = 1e6; const out = [], g = new GameRoom({ send: (c, m) => out.push([c, m]), now: () => now, settings: { map: 'kart', first: false, ...s } }); return { g, out, now: () => now, run(ms) { for (let i = 0; i < ms; i += 100) { now += 100; g.tick(); } } }; };
 const until = (r, ph) => { let n = 0; while (r.g.rd.phase !== ph) { r.run(100); assert.ok(++n < 9000, ph + ' 단계가 오지 않음'); } };
@@ -78,4 +78,9 @@ test('한 바퀴를 돌아 결승선을 먼저 지난 차례로 등수를 정하
     assert.deepEqual([B, A, D, C].map(p => g.rd.live[p.id][2]), [1, 2, 3, 4], '못 들어온 카트는 앞선 차례대로'); assert.ok(g.rd.live[B.id][3] > 20000 && g.rd.live[D.id][3] === 0); until(r, 'think'); assert.ok([A, B, C, D].every(p => p.x <= START() && p.x > START() - 10), '다음 문제도 출발선에서'); assert.deepEqual(g.rd.fin, {}); assert.ok(B.x >= Math.max(A.x, C.x, D.x)); }
   { const { r, g, at } = go(2); for (const c of 'ab') at(c, GOAL + 2); r.run(200); assert.ok(g.rd.runEnd <= r.now() + 2400, '모두 들어오면 금방 끝난다'); r.run(2600); assert.equal(g.rd.phase, 'rest'); }
   { const { r, g, P, at } = go(2); at('a', GOAL + 2); g.detach?.('b'); r.run(500); g.attach('c'); g.onMsg('c', { t: 'join', play: true, token: 'c', hue: 3 }); const C = [...g.players.values()].find(p => p.id !== P[0].id && p.id !== P[1].id); assert.ok(C.x < GOAL - 50, '늦게 온 카트도 결승선 앞에서 시작한다'); until(r, 'rest'); assert.ok(g.rd.live[C.id]); }
+});
+test('앞 카트 바로 뒤에 붙으면 바람을 타고 튀어 나간다', () => {
+  const tow = (ds, du, sec, o = {}, me = {}) => { const b = Object.assign(newKart(300, 0), { v: 20 }, me); let n = 0, first = 0; for (let i = 0; i < sec * 60; i++) { draft(b, 1, [{ id: 2, s: 300 + ds, u: du, y: b.y, ...o }], 1 / 60); b.calm = Math.max(0, b.calm - 1 / 60); b.boost = 0; for (const e of b.ev.splice(0)) if (e === 'wind') { n++; first ||= i / 60; } } return { b, n, first }; };
+  const a = tow(7, 0, WIND.time + 1); assert.equal(a.n, 1); assert.ok(a.first > WIND.time * .8 && a.first < WIND.time * 2.2, a.first); assert.equal(tow(7, WIND.wide + 1.5, 4).n, 0, '옆으로 벗어나면 안 찬다'); assert.equal(tow(WIND.far + 4, 0, 4).n, 0); assert.equal(tow(-7, 0, 4).n, 0, '앞에 있으면 안 찬다'); assert.equal(tow(7, 0, 4, { id: 1 }).n, 0); assert.ok(tow(7, 0, 9).n <= Math.ceil(9 / (WIND.time * .8 + WIND.rest)), '잇달아 타지는 못한다');
+  const v = w => { const b = Object.assign(newKart(300, 0), { v: 20 }); drive(b, b => { b.wind = w; return { x: 0 }; }, 3); return b.v; }; assert.ok(v(1) > v(0) * 1.03, '바람을 타면 더 빠르다');
 });

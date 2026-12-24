@@ -1,5 +1,5 @@
 // 말랑 카트: 내 카트를 몰고, 부딪치고, 아이템을 쓰고, 소식을 주고받는다. play.js 가 부른다 (P)
-import { FULL, MAXFUEL, GOAL, byFin, pilot, newKart, ride, crash, hurt, kflags, rolling, rowsOf, SLOT, ahead, place, level, startSpot, READY, RUN, THROW, SHIELD, KF, ITEMS } from './core/kart.js';
+import { FULL, MAXFUEL, GOAL, byFin, draft, pilot, newKart, ride, crash, hurt, kflags, rolling, rowsOf, SLOT, ahead, place, level, startSpot, READY, RUN, THROW, SHIELD, KF, ITEMS } from './core/kart.js';
 const SEND = 180;
 
 export function seat(P, p) {              // 말랑이를 카트에 태운다
@@ -45,7 +45,7 @@ export function frame(P, dt, now, a) {
   if (run && !me.done && me.s >= GOAL) { me.done = now; me.drift = me.dc = 0; P.item = null; stage.shake = .8; } if (run && me.done) { pilot(me, P.auto ||= { skill: .5 }, rd, now, K, [], 'x'); K.dash = false; me.mul = .74; me.boost = Math.min(me.boost, .3); }      // 골인한 뒤에는 저절로 천천히 달린다
   let left = Math.min(dt, .1); while (left > 1e-4) { const h = Math.min(1 / 60, left); ride(me, K, rd, now - (left - h) * 1000, h); K.dash = false; left -= h; }
   if (live) {
-    const hit = crash(me, P.id, all.map(o => ({ id: o.id, s: o.k.s, u: o.k.u, y: o.k.y, f: o.f, done: past(o) })), now); if (hit) { av.bump(hit.id, 4); av.bump(P.id, 4); sound.play('bump', me.done ? .2 : 1, side(P, av.map.get(hit.id))); }
+    const near = all.map(o => ({ id: o.id, s: o.k.s, u: o.k.u, y: o.k.y, f: o.f, done: past(o) })), w0 = me.wind, hit = crash(me, P.id, near, now); draft(me, P.id, near, dt); if (w0 < .25 && me.wind >= .25) sound.play('pass', .7); if (hit) { av.bump(hit.id, 4); av.bump(P.id, 4); sound.play('bump', me.done ? .2 : 1, side(P, av.map.get(hit.id))); }
     for (const o of all) { if (!o.k || o.id === P.id) continue; const d = o.k.s - me.s, was = o.gap; o.gap = d; if (was !== undefined && was * d < 0 && Math.abs(was) < 6 && Math.abs(d) < 6 && Math.abs(was - d) / Math.max(.004, dt) > 3) sound.play('pass', .9, side(P, o)); }      // 스쳐 지나갈 때
     if (run && !me.done && GOAL - me.s < 170 && P.sight !== rd.n) { P.sight = rd.n; P.ui.race?.('near'); }
     if (run && me.lost <= 0 && !me.done) {
@@ -57,7 +57,7 @@ export function frame(P, dt, now, a) {
   for (const o of race.shots) if (!o.done && now >= o.at) { o.done = true; const q = av.map.get(o.id); if (!q?.x) continue; stage.fx.drip(q.x, q.y + 1.2, q.z, '#5cc8ff', 22); stage.fx.ring(q.x, q.y + .3, q.z, 3.6, .45, '#8fe0ff'); sound.play('splash', o.id === P.id || o.by === P.id ? .8 : .2); if (o.id === P.id && !pop(P, me, a)) hurt(me); if (o.by === P.id) P.ui.race?.('hit', name(P, o.id)); }
   for (const e of me.ev.splice(0)) {
     if (e === 'boost' || e === 'pad' || e === 'mini' || e === 'mini2') { sound.play(e === 'mini' ? 'mini' : 'boost'); if (e !== 'mini') stage.shake = .5; if (e === 'mini2') stage.fx.confetti(a.x, a.y + .4, a.z, 14, 5); }
-    else if (e === 'hop') sound.play('hop'); else if (e === 'trick') { sound.play('trick'); stage.fx.confetti(a.x, a.y + .8, a.z, 18, 6); } else if (e === 'wall') { sound.play('wall'); stage.shake = .7; stage.fx.puff(a.x, a.y + .5, a.z, 6); } else if (e === 'land') { sound.play('kland'); stage.shake = .5; av.bump(P.id, 7); } else if (e === 'tank') { sound.play('charge2'); sound.play('pick', .5); stage.fx.ring(a.x, a.y + .3, a.z, 2.6, .4, '#ffb31f'); } else if (e === 'fall') sound.play('fall'); else if (e === 'back') sound.play('back'); else if (e === 'spin') { sound.play('spin'); stage.shake = 1; av.bump(P.id, 8); P.ui.race?.('spin'); } 
+    else if (e === 'wind') { sound.play('boost'); sound.play('charge1', .6); stage.shake = .6; stage.fx.ring(a.x, a.y + .7, a.z, 3.4, .45, '#d8fbff'); P.ui.race?.('wind'); } else if (e === 'hop') sound.play('hop'); else if (e === 'trick') { sound.play('trick'); stage.fx.confetti(a.x, a.y + .8, a.z, 18, 6); } else if (e === 'wall') { sound.play('wall'); stage.shake = .7; stage.fx.puff(a.x, a.y + .5, a.z, 6); } else if (e === 'land') { sound.play('kland'); stage.shake = .5; av.bump(P.id, 7); } else if (e === 'tank') { sound.play('charge2'); sound.play('pick', .5); stage.fx.ring(a.x, a.y + .3, a.z, 2.6, .4, '#ffb31f'); } else if (e === 'fall') sound.play('fall'); else if (e === 'back') sound.play('back'); else if (e === 'spin') { sound.play('spin'); stage.shake = 1; av.bump(P.id, 8); P.ui.race?.('spin'); } 
   }
   const full = !me.drift ? 0 : me.dc > FULL[1] ? 3 : me.dc > FULL[0] ? 2 : 1; if (full > (P.full || 0) && full > 1) sound.play(full > 2 ? 'charge2' : 'charge1'); P.full = full;      // 드리프트가 한 칸씩 찰 때
   me.f = a.f = kflags(me) | (a.f & 128); sound.engine?.(live || run || me.v > 1 ? .18 + me.v / 42 : 0, me.ground ? full : 0, me.boost > 0 || me.rocket > 0 ? 1 : 0);

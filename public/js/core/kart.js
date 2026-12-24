@@ -27,7 +27,7 @@ export const rowsOf = rd => rd?.gimmick === 'feast' && rd.phase === 'run' ? [...
 export const CAVE = [244, 338];
 
 export const KART_GIMMICKS = {
-  none:  { name: '몸풀기',        tip: '드리프트로 돌면 부스터가 차올라요. 곧은 길에서 써요!' },
+  none:  { name: '몸풀기',        tip: '앞 카트 바로 뒤에 붙으면 바람을 타고 튀어 나가요!' },
   ash:   { name: '화산재 구름',    tip: '앞이 뿌예요. 길가의 불빛을 따라가요!' },
   rock:  { name: '콜록콜록 화산',  tip: '용암 방울이 떨어져요. 바닥의 동그라미를 피해요!' },
   pads:  { name: '부스터 길',      tip: '빠른 발판이 두 배로 늘었어요. 콕콕 밟고 가요!' },
@@ -63,7 +63,7 @@ export function rock(rd, i, now) {
   const r = rngFrom((rd.seed || 0) * 31 + i * 977 + n * 7919), s = (i + r()) * L / CELLS, u = (r() - .5) * 12; if (s > GAP[0] - 26 && s < GAP[1] + 16) return null; return { s, u, t: e < FALL ? e / FALL - 1 : (e - FALL) / HOT };
 }
 
-export const newKart = (s = L, u = 0) => ({ s, u, q: 0, v: 0, y: ground(s, u), vy: 0, ground: true, st: 0, boost: 0, fuel: 0, spin: 0, safe: 0, rocket: 0, drift: 0, dc: 0, held: false, goo: 0, big: false, trick: 0, air: 0, lost: 0, shield: 0, lag: 0, mul: 1, bump: 0, gas: 0, keen: false, done: 0, ev: [] });
+export const newKart = (s = L, u = 0) => ({ s, u, q: 0, v: 0, y: ground(s, u), vy: 0, ground: true, st: 0, boost: 0, fuel: 0, spin: 0, safe: 0, rocket: 0, drift: 0, dc: 0, held: false, goo: 0, big: false, trick: 0, air: 0, lost: 0, shield: 0, lag: 0, mul: 1, bump: 0, gas: 0, keen: false, done: 0, wind: 0, calm: 0, tow: 0, ev: [] });
 export const rolling = (rd, now) => rd.phase === 'lobby' || (rd.phase === 'run' && now >= rd.runAt + READY && now < rd.runEnd);
 export const rubber = lag => 1 + .13 * (1 - Math.exp(-Math.max(0, lag) / 110));         // 뒤처질수록 조금 빨라진다
 export function hurt(b, t = 1.15) { if (b.done || b.safe > 0 || b.rocket > 0 || b.shield > 0 || b.lost > 0) return false; b.spin = t; b.safe = t + 1.6; b.drift = b.dc = b.boost = 0; b.ev.push('spin'); return true; }
@@ -71,7 +71,7 @@ export const kflags = b => (b.boost > 0 ? KF.BOOST : 0) | (b.spin > 0 ? KF.SPIN 
 
 // 카트를 dt 초만큼 움직인다. inp: { x 좌우, hold 드리프트를 누르고 있음, dash 부스터 }
 export function ride(b, inp, rd, now, dt) {
-  for (const k of ['boost', 'spin', 'safe', 'goo', 'shield', 'bump', 'trick']) if (b[k] > 0) b[k] -= dt;
+  for (const k of ['boost', 'spin', 'safe', 'goo', 'shield', 'bump', 'trick', 'calm']) if (b[k] > 0) b[k] -= dt;
   if (b.lost > 0) { b.lost -= dt; if (b.lost <= 0) { b.s = Math.floor(b.s / L) * L + GAP[1] + 7; b.u = 0; b.q = 0; b.v = 14; b.y = ground(b.s, 0, rd) + 5; b.vy = 0; b.safe = 2; b.ev.push('back'); } return; }
   const go = rolling(rd, now), press = inp.hold && !b.held; b.held = !!inp.hold; road(b.s, T); const k = T.k;
   let x = go && b.spin <= 0 ? Math.max(-1, Math.min(1, inp.x || 0)) : 0;
@@ -86,7 +86,7 @@ export function ride(b, inp, rd, now, dt) {
   }
   b.st += (x - b.st) * Math.min(1, dt * 11);
   // 빠르기
-  let top = BASE * b.mul * (go ? rubber(b.lag) : 1); if (b.drift) top *= .97; if (Math.abs(b.u) > LANE) top *= .8; if (b.boost > 0) top = Math.max(top, FAST * (b.mul > 1 ? 1 : .5 + b.mul / 2)); if (b.goo > 0) top *= .5; if (b.spin > 0) top = 4; if (b.rocket > 0) { b.rocket -= dt; top = ROCKET; if (b.rocket <= 0) b.boost = .6; } if (!go) top = 0;
+  let top = BASE * b.mul * (go ? rubber(b.lag) : 1); if (b.wind > 0) top *= 1 + .08 * b.wind; if (b.drift) top *= .97; if (Math.abs(b.u) > LANE) top *= .8; if (b.boost > 0) top = Math.max(top, FAST * (b.mul > 1 ? 1 : .5 + b.mul / 2)); if (b.goo > 0) top *= .5; if (b.spin > 0) top = 4; if (b.rocket > 0) { b.rocket -= dt; top = ROCKET; if (b.rocket <= 0) b.boost = .6; } if (!go) top = 0;
   b.v += (top - b.v) * Math.min(1, dt * (b.v > top ? (b.spin > 0 ? 3.4 : b.goo > 0 ? 5 : go ? 1.5 : 2.4) : b.boost > 0 || b.rocket > 0 ? 4.5 : 1.7)); if (!go && b.v < .15) b.v = 0;
   // 방향: 길이 굽은 만큼 절반쯤은 저절로 따라 돈다
   const ds0 = b.v * Math.cos(b.q) / Math.max(.45, 1 - k * b.u), quick = Math.min(1, b.v / 12); let w = b.st * 1.2 * quick + k * ds0 * .58; if (b.drift) w = k * ds0 + b.drift * (.65 * b.st * b.drift - .18) - b.q * 1.5;      // 드리프트하면 길에 착 붙어 돈다: 안쪽을 누르면 파고들고, 놓으면 바깥으로 흐른다
@@ -113,6 +113,14 @@ export function crash(b, id, l, now) {
   for (const o of l) { if (o.id === id || !o.done !== !b.done || o.f & 128) continue;      // 골인한 카트와 아직 달리는 카트는 서로 지나간다
     const ds = ahead(b.s, o.s), du = b.u - o.u; if (Math.abs(ds) > 2.5 || Math.abs(du) > 1.9 || Math.abs(b.y - o.y) > 1.4) continue; if (o.f & KF.ROCKET) { if (hurt(b, .9)) hit = o; continue; } const e = du || (id > o.id ? .1 : -.1), push = (1.9 - Math.abs(du)) * .5; b.u = Math.max(-WALL, Math.min(WALL, b.u + Math.sign(e) * push * .6)); b.q += Math.sign(e) * .05; if (ds < 0) b.v *= .99; if (b.bump <= 0) { b.bump = .4; b.ev.push('bonk'); hit = o; } }
   return hit;
+}
+
+// 바람 타기: 바로 앞 카트의 뒤에 붙어 달리면 바람이 모이고(b.wind 0 → 1), 다 모이면 튀어 나간다. l 은 crash 와 같은 목록, b.tow 는 끌어 주는 카트의 번호
+export const WIND = { near: 2.6, far: 16, wide: 2, time: 1.1, boost: 1.3, rest: 1.8 };
+export function draft(b, id, l, dt) {
+  let o = null, best = WIND.far; if (b.v > 14 && b.spin <= 0 && b.goo <= 0 && b.rocket <= 0 && b.lost <= 0 && b.boost <= 0 && !(b.calm > 0) && !b.done) for (const q of l) { const d = ahead(q.s, b.s); if (q.id !== id && !q.done && !(q.f & 128) && d > WIND.near && d < best && Math.abs(q.u - b.u) < WIND.wide && Math.abs(q.y - b.y) < 3) { best = d; o = q; } }
+  b.tow = o ? o.id : 0; if (!o) { b.wind = Math.max(0, b.wind - dt * 1.4); return; }
+  b.wind += dt / WIND.time; if (b.wind >= 1) { b.wind = 0; b.tow = 0; b.calm = WIND.rest; b.boost = Math.max(b.boost, WIND.boost); b.ev.push('wind'); }
 }
 
 // ---- 순위와 줄 세우기
