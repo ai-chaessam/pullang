@@ -2,12 +2,14 @@ import { DurableObject } from 'cloudflare:workers';
 import { GameRoom, cleanSettings } from '../public/js/core/game.js';
 import { db, saveLesson, sweep, LIFE } from './db.js';
 import { ban, json, readBody, classFor, setRoom, studentBy } from './ban.js';
+import { part } from './video.js';
 
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
 export default {
   async fetch(req, env) {
     const url = new URL(req.url), p = url.pathname, from = req.headers.get('origin');
+    if (p.startsWith('/video/')) return part(req, await env.ASSETS.fetch(new Request(url, { method: 'GET' })));
     if (!p.startsWith('/api/')) return env.ASSETS.fetch(req);
     if (from && from !== url.origin) return json({ error: 'origin' }, 403);        // 다른 사이트가 몰래 부르지 못하게
     const room = code => env.ROOM.get(env.ROOM.idFromName(code));

@@ -26,7 +26,7 @@ async function install() {
   const [t, l] = HOW(); sheet(`<h2>${t}</h2><ol class="how">${l.map(x => `<li>${x}</li>`).join('')}</ol><div class="row">${kakao ? '<button class="btn s" id="cpA">주소 복사하기</button>' : ''}<button class="btn w s" data-x>닫기</button></div>`); if (kakao) $('#cpA').onclick = () => copy(HOME, '주소를 복사했어요');
 }
 
-$('#tell').onclick = () => share('말랑이가 되어 문제를 푸는 3D 퀴즈예요. 틀리면 와르르 떨어져요!', HOME);
+$('#tell').onclick = () => share('말랑이가 되어 다 같이 푸는 3D 퀴즈 게임이에요. 로그인 없이 바로 해 볼 수 있어요!', HOME);
 $('#homeQr').onclick = () => { sheet(`<h2>카메라로 찍어서 열어요</h2><div class="solo">${qrSvg(HOME, '풀랑말랑 주소 QR 코드')}<p>${HOME.replace(/^https?:\/\/|\/$/g, '')}</p></div><div class="row"><button class="btn s" id="cpH">주소 복사하기</button><button class="btn w s" data-x>닫기</button></div>`); $('#cpH').onclick = () => copy(HOME, '주소를 복사했어요'); };
 $('#install').onclick = install; on.addEventListener?.('change', draw); draw();
 try { navigator.serviceWorker?.register('sw.js').catch(() => {}); } catch {}      // 막힌 곳(미리 보기 틀 안)에서는 그냥 넘어간다

@@ -3,6 +3,7 @@ import { UNITS, UNIT_BY_ID, SUBS, partOf, build } from './core/bank.js';
 import { KINDS, KIND_NAMES, BEST_HUE as BEST, isArena } from './core/game.js';
 import { $, $$, store, math, api, toast } from './util.js';
 import { visit } from './first.js';
+import { home } from './home.js';
 import { pickName, semName, KIND } from './core/report.js';
 const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
 const MAPS = [
@@ -51,9 +52,6 @@ $('#all').onclick = () => { retry = null; const l = UNITS.filter(u => u.id.start
 // 손으로 쓴 문제는 모두, 숫자가 바뀌는 문제는 유형마다 하나씩 보여 준다
 function see(id) { const u = UNIT_BY_ID[id], auto = u.t.some(f => !f.rows), l = u.t.flatMap((f, i) => f.rows ? f.rows.map(r => { const c = r.w.length ? [r.a, ...r.w] : ['O', 'X']; return { q: r.q, c, a: c.indexOf(r.a), why: r.why, code: f.code }; }) : [build(u, i, Math.random)]); $('#seeT').textContent = u.name; $('#seeN').textContent = auto ? '숫자나 낱말이 바뀌는 문제는 볼 때마다 달라져요.' : `문제 ${l.length}개가 모두 나와 있어요. 게임에서는 섞여서 나와요.`; $('#seeR').hidden = !auto; $('#seeL').innerHTML = l.map(q => { return `<li><p>${math(q.q)}</p><div>${q.c.map((c, k) => `<span class="${k === q.a ? 'ok' : ''}">${math(c)}</span>`).join('')}</div><small>${math(q.why)} (${q.code})</small></li>`; }).join(''); $('#seeR').onclick = () => see(id); if (!$('#see').open) $('#see').showModal(); $('#seeL').scrollTop = 0; }
 $('#toMaps').onclick = () => location.hash = 'maps';
-$('#byGrade').innerHTML = G6.map(g => `<button data-go="${g}-${half}"><b>${g}학년</b>${Object.values(SUBS).map(s => [s, UNITS.filter(u => u.sub === s && (u.grade === g || s === '창체' && u.grade === g - 1)).length]).filter(x => x[1]).map(([s, n]) => `<span>${s} ${n}</span>`).join('')}</button>`).join('');
-$('#byKind').innerHTML = KIND.map((k, i) => `<button data-kind="${i + 1}"><b>${k}</b><span>${UNITS.filter(u => u.sub === '창체' && u.grade === 1 && u.sem === i + 1).map(u => u.name).join(', ')}</span></button>`).join('');
-$$('[data-go],[data-kind]').forEach(b => b.onclick = () => { st.sem = b.dataset.go || semOf(partOf(st.sem).grade, 'a', b.dataset.kind); save(); units(); location.hash = 'quiz'; });
 
 // ---- 맵 고르기
 const seg = (id, key, l, after) => { const e = $(id); const d = () => e.innerHTML = l.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(st[key]) === String(v)}">${t}</button>`).join(''); e.onclick = x => { const v = x.target.dataset.v; if (v === undefined) return; st[key] = key === 'mode' ? v : +v; save(); d(); after?.(); }; d(); };
@@ -77,6 +75,8 @@ $('#open').onclick = e => R?.open() ? (R.resume(), R.go(settings())) : busy(e.ta
   let r = null; try { r = await api('room', 'POST', { settings: settings(), cls: st.cls || undefined }); } catch (x) { if (x.message === 'login') { toast('다시 로그인한 뒤에 우리 반 방을 열 수 있어요'); return go('our'); } if (x.message !== 'off' && x.message !== 'not found') { toast('방을 열지 못했어요. 잠시 뒤에 다시 눌러 주세요'); return; } }
   R = await room(); enter(); await R.host(r, settings(), back); });
 $('#try').onclick = e => busy(e.target, async () => { R = await room(); enter(); await R.solo(settings(), { ...look, name: look.name || '나' }, back); });
+
+home({ go, st, half: () => half, play: (b, set, done) => busy(b, async () => { R = await room(); done(); enter(); await R.solo(set, { ...look, name: look.name || '나' }, back); }) });
 
 // ---- 코드로 들어가기
 function looks() { $('#kinds').innerHTML = KINDS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k === look.kind}"><img src="img/${k}.webp" alt="" width="300" height="213">${KIND_NAMES[k]}</button>`).join(''); $('#hues').innerHTML = COLORS.map((c, i) => `<button type="button" data-h="${i}" style="--c:${c}" aria-label="색 ${i + 1}" aria-pressed="${i === look.hue}"></button>`).join(''); }

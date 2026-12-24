@@ -9,7 +9,7 @@
 - 글꼴: 제목과 버튼은 여기어때 잘난체, 본문은 Pretendard. 색은 `public/css/style.css` 맨 위에 있다.
 
 ## 코드
-- `public/js/main.js` 홈페이지, `public/js/room.js` 3D 방(필요할 때만 불러온다)
+- `public/js/main.js` 홈페이지, `public/js/home.js`·`css/home.css` 처음 화면(소개 영상, 맵 포스터, 혼자 해 보기 창), `public/js/room.js` 3D 방(필요할 때만 불러온다)
 - `public/js/core/` 게임 규칙과 문제. 서버(`src/worker.js`)와 브라우저가 함께 쓴다.
 - `public/js/view/` 3D 화면
 - 문제: `core/bank.js`(5~6학년과 뽑기), `core/low.js`(1~2학년), `core/mid.js`(3~4학년), 도구는 `core/kit.js`. 국어는 단원이 아니라 주제로 나누고 번호는 `6-k-1` 처럼 쓴다. `core/kor-low.js`(1~2학년), `core/kor-mid.js`(3~4학년), `core/kor-high.js`(5~6학년)에 한 줄에 한 문제씩 직접 쓴다(적는 방법은 `kit.js` 의 `rows`). 교과서와 다른 사이트의 지문이나 문제는 옮기지 않는다. 사회와 과학은 3학년부터 학기와 단원으로 나누고 번호는 `5-s2-3`(5학년 사회 2학기 3단원), `5-c2-3`(과학)처럼 쓴다. `core/soc-mid.js`·`soc-high.js`, `core/sci-mid.js`·`sci-high.js`(3~4, 5~6학년)에 국어처럼 쓴다. 창체는 두 학년씩 묶고 번호는 `3-a1-5`(3~4학년 안전교육 5번 주제), `3-a2-3`(계기교육)처럼 쓴다. `core/safe-low.js`·`safe-mid.js`·`safe-high.js`(안전교육), `core/day-low.js`·`day-mid.js`·`day-high.js`(계기교육)에 국어처럼 쓴다. 성취기준이 없어서 `안전-재난` 같은 주제 이름을 쓴다. 안전 문제는 공공기관 행동요령과 맞춰 보고, 기관마다 다른 숫자는 묻지 않는다. 과목은 `bank.js` 의 `SUBS`, `partOf` 가 가른다. 성취기준 이름은 `core/standards.js`. 단원을 더하면 `npm test` 가 유형마다 200번씩 검사한다.
@@ -21,4 +21,6 @@
 - 새로고침식 폴링은 쓰지 않는다. 방은 웹소켓 하나로 움직인다.
 - 주소는 pullang.chaessam.com, 저장소와 워커 이름은 `pullang`. main 에 올리면 Workers Builds 가 저절로 배포한다.
 - 처음 화면 기본 기능은 `public/js/first.js`. 파일을 바꿔 올릴 때는 `public/sw.js` 의 `CACHE` 숫자를 올린다.
+- 소개 영상: `public/video/`. 만드는 법은 `tools/trailer/README.md`. 아이폰이 재생할 수 있게 `src/video.js` 가 조각으로 잘라 준다. 새 맵을 더하면 처음 화면 포스터(`img/p-맵.webp`)도 더한다.
+- 처음 화면에는 학년별, 과목별 개수를 늘어놓지 않고 "4만 문제 넘게"처럼 크게 보여 준다. 숫자가 사실인지 `test/home.test.mjs` 가 확인한다.
 - 확인: `npm test`, `npx wrangler dev`
