@@ -12,7 +12,8 @@
   // 한 곳(IP)에서 1분 동안 문제 보기와 혼자 하기를 부를 수 있는 횟수. 문제를 통째로 긁어 가지 못하게 한다. 한 학교는 IP 하나를 같이 쓰니 혼자 하기는 넉넉히 둔다
   "ratelimits": [{ "name": "LOOKS", "namespace_id": "7001", "simple": { "limit": 40, "period": 60 } }, { "name": "PACKS", "namespace_id": "7002", "simple": { "limit": 150, "period": 60 } }],
   // 구글 로그인 번호(비밀이 아님). 구글 클라우드에서 만든 뒤 여기에 적는다
-  "vars": { "GOOGLE_CLIENT_ID": "934886283047-8g9vpa2mqnc5q5osne223q82fpq0b8ck.apps.googleusercontent.com" },
+  // ADMIN: 라이브러리의 신고를 살펴볼 선생님 번호(teachers 표의 id). 가장 먼저 로그인한 사람이 1이다
+  "vars": { "GOOGLE_CLIENT_ID": "934886283047-8g9vpa2mqnc5q5osne223q82fpq0b8ck.apps.googleusercontent.com", "ADMIN": "1" },
   // 하루 한 번 1년 지난 수업 기록을 지운다
   "triggers": { "crons": ["23 18 * * *"] },
   "observability": { "enabled": true }

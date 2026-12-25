@@ -2,6 +2,7 @@
 // 로그인하면 서버에(번호는 my-12), 안 하면 이 기기에만(번호는 my-L1a2b) 둔다
 import { $, $$, api, store, esc, math, toast, hold } from './util.js';
 import { teacher, google, sheet, sure } from './our.js';
+import { give } from './lib.js';
 import { blank, draft, ready, lack, isOX, fromTable, LIM, MAX_Q, MAX_SUM } from './core/own.js';
 
 const box = $('#p-make'), day = t => new Date(t).toLocaleDateString('ko-KR', { month: 'long', day: 'numeric' }), num = id => id.slice(3), here = id => id.startsWith('my-L');
@@ -20,6 +21,8 @@ async function write(o) {
   const x = { ...d, id: id || 'my-L' + Math.random().toString(36).slice(2, 8), at: Date.now() }; keep([x, ...shelf().filter(o => o.id !== x.id)]); return x;
 }
 const drop = async id => { if (here(id)) keep(shelf().filter(o => o.id !== id)); else await api('quizzes/' + num(id), 'DELETE'); ctx.own.drop(id); };
+// 라이브러리에서 가져온 퀴즈를 내 것으로 둔다
+export async function adopt(o) { try { me = await teacher(); } catch { me = { in: false }; } return (await write({ name: o.name, qs: o.qs })).id; }
 // 로그인하기 전에 이 기기에 만들어 둔 것을 계정으로 옮긴다
 async function move() { for (const o of shelf()) { const { id } = await api('quizzes', 'POST', draft(o)), on = ctx.own.on(o.id); keep(shelf().filter(x => x.id !== o.id)); if (on) { ctx.own.drop(o.id); ctx.own.put({ ...o, id: 'my-' + id }); } } }
 
@@ -35,12 +38,13 @@ export async function show(c, id) {
 // ---- 내가 만든 퀴즈
 async function shelves(my) {
   const l = await list(); if (my !== turn) return;
-  box.innerHTML = `<a class="back" href="#quiz">← 퀴즈 고르기로 돌아가기</a><div class="qhead"><h1>내가 만든 퀴즈</h1>${l.length ? '<a class="btn s" href="#make-new">새 퀴즈 만들기</a>' : ''}</div>
-    ${l.length ? `<div class="mylist">${l.map(o => `<article data-id="${o.id}"><h2>${esc(o.name)}</h2><p class="ex">${math(o.q || '아직 문제가 없어요')}</p><small>${o.n}문제, ${day(o.at)}</small><div><button class="btn s"></button><a class="txt" href="#make-${o.id}">고치기</a></div></article>`).join('')}</div>` : `<section class="none first"><div><h2>우리 반 이야기로 퀴즈를 만들어요</h2><p>문제와 정답, 오답만 적으면 돼요. 만든 퀴즈는 모든 맵에서 풀 수 있고, 우리 반 수업이면 리포트도 똑같이 남아요.</p><a class="btn" href="#make-new">첫 퀴즈 만들기</a></div><img src="img/friends.webp" alt="" width="1672" height="690"></section>`}
+  box.innerHTML = `<a class="back" href="#quiz">← 퀴즈 고르기로 돌아가기</a><div class="qhead"><h1>내가 만든 퀴즈</h1><div class="row"><a class="btn w s" href="#lib">라이브러리 구경하기</a>${l.length ? '<a class="btn s" href="#make-new">새 퀴즈 만들기</a>' : ''}</div></div>
+    ${l.length ? `<div class="mylist">${l.map(o => `<article data-id="${o.id}"><h2>${esc(o.name)}</h2><p class="ex">${math(o.q || '아직 문제가 없어요')}</p><small>${o.n}문제, ${day(o.at)}</small>${o.live ? `<p class="by">${o.hidden ? '신고가 모여 잠깐 숨겼어요. 살펴본 뒤에 다시 보여 드려요.' : `나누고 있어요. ${o.uses ? `${o.uses}번 쓰였어요.` : ''}`}${o.wrongs ? ` 틀린 문제가 있다는 알림이 ${o.wrongs}개 왔어요.` : ''}</p>` : ''}<div><button class="btn s"></button><a class="txt" href="#make-${o.id}">고치기</a><button class="txt" data-give>${o.live ? '나누기 바꾸기' : '나누기'}</button></div></article>`).join('')}</div>` : `<section class="none first"><div><h2>우리 반 이야기로 퀴즈를 만들어요</h2><p>문제와 정답, 오답만 적으면 돼요. 만든 퀴즈는 모든 맵에서 풀 수 있고, 우리 반 수업이면 리포트도 똑같이 남아요.</p><a class="btn" href="#make-new">첫 퀴즈 만들기</a></div><img src="img/friends.webp" alt="" width="1672" height="690"></section>`}
     ${me.in ? '' : `<section class="none sign"><div><h2>로그인하면 어디서든 열려요</h2><p>${l.length ? '지금은 이 기기에만 저장돼 있어요. 로그인하면 만든 퀴즈가 계정으로 옮겨져요.' : '학교 컴퓨터에서 만들고 집에서 고칠 수 있어요. 로그인하지 않으면 이 기기에만 저장돼요.'}</p></div>${me.gid ? '<div id="gbtn"></div>' : ''}</section>`}
     <div class="dock"><p></p><button class="btn" id="goMaps">맵 고르기</button></div>`;
   const draw = () => { $$('.mylist article').forEach(a => { const o = l.find(o => o.id === a.dataset.id), on = ctx.own.on(o.id), b = a.querySelector('button'); a.classList.toggle('on', on); b.textContent = on ? '골랐어요' : '고르기'; b.classList.toggle('y', on); b.ariaPressed = on; b.disabled = !o.n; }); const t = ctx.own.title(); $('#p-make .dock p').textContent = t || '퀴즈를 하나 이상 골라 주세요'; $('#goMaps').disabled = !t; };
-  $$('.mylist button').forEach(b => b.onclick = () => hold(b, async () => { const { id, n } = l.find(o => o.id === b.closest('article').dataset.id); if (ctx.own.on(id)) ctx.own.drop(id); else if (ctx.own.sum() + n > MAX_SUM && ctx.own.sum()) return toast(`한 번에 ${MAX_SUM}문제까지 고를 수 있어요`); else ctx.own.put(await read(id)); }).catch(oops).then(draw));
+  $$('.mylist [data-give]').forEach(b => b.onclick = () => { const o = l.find(o => o.id === b.closest('article').dataset.id); if (here(o.id)) return toast('로그인하면 나눌 수 있어요'); if (o.n < 5) return toast('다 쓴 문제가 5개는 있어야 나눌 수 있어요'); give(o, () => location.hash === '#make' && show(ctx, '')); });
+  $$('.mylist .btn').forEach(b => b.onclick = () => hold(b, async () => { const { id, n } = l.find(o => o.id === b.closest('article').dataset.id); if (ctx.own.on(id)) ctx.own.drop(id); else if (ctx.own.sum() + n > MAX_SUM && ctx.own.sum()) return toast(`한 번에 ${MAX_SUM}문제까지 고를 수 있어요`); else ctx.own.put(await read(id)); }).catch(oops).then(draw));
   $('#goMaps').onclick = () => ctx.go('maps'); draw(); if (!me.in && me.gid) google(() => location.hash === '#make' && show(ctx, ''), t => { const e = $('#p-make #gbtn'); if (e) e.textContent = t; });
 }
 

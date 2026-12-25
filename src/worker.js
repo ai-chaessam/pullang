@@ -23,6 +23,7 @@ export default {
         const ip = req.headers.get('cf-connecting-ip') || '-', lim = lk ? env.LOOKS : env.PACKS; if (lim && !(await lim.limit({ key: ip })).success) return json({ error: 'slow' }, 429);
         if (lk) { const r = look(lk[1]); return r ? json(r) : json({ error: 'none' }, 404); } return json({ qs: pack((await readBody(req, 40000)).settings) });
       }
+      if (/^\/api\/shelf(\/\w+(\/use)?)?$/.test(p) && env.PACKS && !(await env.PACKS.limit({ key: 's' + (req.headers.get('cf-connecting-ip') || '-') })).success) return json({ error: 'slow' }, 429);
       if (p === '/api/room' && req.method === 'POST') {
         const body = await readBody(req, 40000); let cls = null;       // 직접 만든 퀴즈는 문제까지 담겨 온다
         if (body.cls) { cls = await classFor(env, req, body.cls); if (!cls) return json({ error: 'login' }, 401); const { room: old, ...c } = cls; cls = c; if (old) await room(old).replace(c.id); }      // 한 반에 방은 하나

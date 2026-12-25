@@ -24,27 +24,27 @@ const MAPS = [
 ];
 const st = { sem: '5-k', grade: 0, units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, listen: 'tv', map: 'floor', own: [], ownN: 0, ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; if (!Array.isArray(st.own)) st.own = []; st.units = st.units.filter(u => UNIT_BY_ID[u] || st.own.some(o => o.id === u)); st.seat = 0;      // 선생님은 늘 관전으로 시작한다
 const look = { kind: 'star', hue: 4, name: '', ...store.get('malang.look', {}) }; const save = () => { const { ...s } = st; store.set('malang.pick', s); store.set('malang.look', look); };
-const room = () => import('./room.js'), our = () => import('./our.js'), ban = () => import('./ban.js'), make = () => import('./make.js');
+const room = () => import('./room.js'), our = () => import('./our.js'), ban = () => import('./ban.js'), make = () => import('./make.js'), lib = () => import('./lib.js');
 let R = null, retry = null;            // R: 불러온 3D 방, retry: 틀린 유형만 다시 풀기
 
 // ---- 화면 옮기기 (주소의 # 뒤를 본다)
 const PAGES = ['home', 'quiz', 'maps', 'join'];
 const go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
-function page(p) { document.body.dataset.page = p; $$('header a[data-p]').forEach(a => a.toggleAttribute('aria-current', a.dataset.p === (p === 'make' ? 'quiz' : p))); }
+function page(p) { document.body.dataset.page = p; $$('header a[data-p]').forEach(a => a.toggleAttribute('aria-current', a.dataset.p === (p === 'make' || p === 'lib' ? 'quiz' : p))); }
 function route() {
-  const h = location.hash.slice(1), m = h.match(/^join-(\d{5})$/), b = h.match(/^ban-(\d{6})$/), k = h.match(/^me-([\w-]{8,40})$/), o = h.match(/^our(-.*)?$/), mk = h.match(/^make(-(new|my-\w{1,16}))?$/); const p = m ? 'join' : b || k ? 'ban' : o ? 'our' : mk ? 'make' : PAGES.includes(h) ? h : 'home';
+  const h = location.hash.slice(1), m = h.match(/^join-(\d{5})$/), b = h.match(/^ban-(\d{6})$/), k = h.match(/^me-([\w-]{8,40})$/), o = h.match(/^our(-.*)?$/), mk = h.match(/^make(-(new|my-\w{1,16}))?$/), lb = h.match(/^lib(-(\w{1,12}))?$/); const p = m ? 'join' : b || k ? 'ban' : o ? 'our' : mk ? 'make' : lb ? 'lib' : PAGES.includes(h) ? h : 'home';
   if (document.body.dataset.page === 'room') { if (R?.open()) R.pause(); else if (R) { R.exit(); return; } }
   $('#dlg').close(); if (m) $('#codeIn').value = m[1]; page(p); if (p === 'home') { visit(); homeBans(); } scrollTo(0, 0); if (p === 'maps') { counts(); bar(); classes(); } if (p === 'quiz') bar(); if (p === 'join') { $('#joinF .look').append($('#looks')); $('#looks').hidden = false; (m ? $('#nameIn') : $('#codeIn')).focus({ preventScroll: true }); }
   if (p === 'ban') { $('#p-ban .look').append($('#looks')); $('#looks').hidden = true; $('#banGo').hidden = true; ban().then(x => b ? x.show(ctx, b[1]) : x.byKey(ctx, k[1])); }
-  if (o) our().then(x => x.show(ctx, o[1] || '')); if (mk) make().then(x => x.show(ctx, mk[2] || ''));
+  if (o) our().then(x => x.show(ctx, o[1] || '')); if (mk) make().then(x => x.show(ctx, mk[2] || '')); if (lb) lib().then(x => x.show(ctx, lb[2] || ''));
 }
 const enter = () => { document.body.dataset.page = 'room'; scrollTo(0, 0); }, back = () => { document.body.dataset.page = ''; route(); };
 const ctx = { look, go, looks: () => looks(), chosen(id) { st.cls = id; save(); }, retry(types, title, wrong = []) { const r = revive(wrong); retry = { types: [...types.filter(t => !isOwn(t[0])), ...r.types], own: r.own, title }; st.count = types.length > 5 ? 10 : 5; save(); counts(); }, enter: async (code, who, again) => { R = await room(); enter(); await R.student(code, who, back, again); },
   // 직접 만든 퀴즈: 고른 것은 문제까지 들고 있다가 방을 열 때 함께 보낸다
   own: { on: id => st.units.includes(id), title: () => st.units.length ? pickName(st.units, st.own) : '',
     put(o, only) { retry = null; const x = { id: o.id, name: o.name, qs: o.qs.filter(ready) }; st.own = [...st.own.filter(y => y.id !== o.id && !only), x]; st.units = only || !st.units.some(isOwn) ? [o.id] : [...new Set([...st.units, o.id])]; if (only) st.ownN = 0; save(); units(); },
-    sync(o) { const i = st.own.findIndex(y => y.id === o.id); if (i < 0) return; const qs = o.qs.filter(ready); if (!qs.length) return this.drop(o.id); st.own[i] = { id: o.id, name: o.name, qs }; save(); bar(); }, drop(id) { if (!st.own.some(o => o.id === id)) return; st.own = st.own.filter(o => o.id !== id); st.units = st.units.filter(u => u !== id); save(); units(); }, sum: () => st.own.reduce((n, o) => n + o.qs.length, 0) },
-  woods: async (code, key) => { R = await room(); enter(); await R.woods(code, key, back, c => ctx.enter(c, { skey: key })); }, closet: async key => { R = await room(); enter(); await R.closet(key, back); }, watch: async (cls, play) => { R = await room(); enter(); await R.woodsTv(cls, back, play); } };
+    sync(o) { const i = st.own.findIndex(y => y.id === o.id); if (i < 0) return; const qs = o.qs.filter(ready); if (!qs.length) return this.drop(o.id); st.own[i] = { id: o.id, name: o.name, qs }; save(); bar(); }, drop(id) { if (!st.own.some(o => o.id === id)) return; st.own = st.own.filter(o => o.id !== id); st.units = st.units.filter(u => u !== id); save(); units(); }, sum: () => st.own.reduce((n, o) => n + o.qs.length, 0), keep: async o => (await make()).adopt(o) },
+  woods: async (code, key) => { R = await room(); enter(); await R.woods(code, key, back, c => ctx.enter(c, { skey: key })); }, maps: MAPS, redo: async (m, set) => { const [x, w] = await Promise.all([import('./redo.js'), api('closet', 'POST', { key: m.key }).catch(() => ({}))]); R = await room(); enter(); await R.solo(set, { name: m.nick, kind: w.kind || m.kind, hue: w.hue ?? m.hue, wear: w.wear }, back, x.deal(m.key)); }, closet: async key => { R = await room(); enter(); await R.closet(key, back); }, watch: async (cls, play) => { R = await room(); enter(); await R.woodsTv(cls, back, play); } };
 async function busy(b, f) { const t = b.textContent; b.disabled = true; b.textContent = '말랑이를 부르고 있어요'; try { await f(); } catch (e) { console.error(e); $('#toast').textContent = '3D 화면을 열지 못했어요. 다른 브라우저로 열어 주세요.'; $('#toast').classList.add('on'); setTimeout(() => $('#toast').classList.remove('on'), 4000); back(); } b.disabled = false; b.textContent = t; }
 
 // ---- 퀴즈 고르기

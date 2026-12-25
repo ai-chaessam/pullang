@@ -17,12 +17,18 @@ const TABLES = [
   // 선생님이 직접 만든 퀴즈. qs 는 [{ q, c, a, why }] (core/own.js)
   'CREATE TABLE IF NOT EXISTS quizzes (id INTEGER PRIMARY KEY, teacher INTEGER NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, qs TEXT NOT NULL, at INTEGER NOT NULL)',
   'CREATE INDEX IF NOT EXISTS quizzes_teacher ON quizzes (teacher, at)',
+  // 라이브러리에 나눈 퀴즈. 내용은 quizzes 에 있고 여기에는 별명과 학년, 과목만 둔다. live 0 은 그만 나눈 것, hidden 1 은 신고가 모여 숨긴 것
+  'CREATE TABLE IF NOT EXISTS shelf (quiz INTEGER PRIMARY KEY, teacher INTEGER NOT NULL, nick TEXT NOT NULL, grade INTEGER NOT NULL, sub TEXT NOT NULL, uses INTEGER NOT NULL DEFAULT 0, live INTEGER NOT NULL DEFAULT 1, hidden INTEGER NOT NULL DEFAULT 0, at INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS shelf_uses ON shelf (live, hidden, uses, at)',
+  'CREATE TABLE IF NOT EXISTS flags (quiz INTEGER NOT NULL, teacher INTEGER NOT NULL, why INTEGER NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (quiz, teacher)) WITHOUT ROWID',
   // 숲속 마을이 열려 있는 반과 닫는 때
   'CREATE TABLE IF NOT EXISTS woods (class INTEGER PRIMARY KEY, until INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS lessons (id TEXT PRIMARY KEY, class INTEGER NOT NULL, at INTEGER NOT NULL, title TEXT NOT NULL, total INTEGER NOT NULL, qs TEXT NOT NULL, n INTEGER NOT NULL, ok INTEGER NOT NULL) WITHOUT ROWID',
   'CREATE INDEX IF NOT EXISTS lessons_class ON lessons (class, at)',
   // 한 학생의 한 수업이 한 줄. ans 는 [[고른 답, 걸린 밀리초], ...]
   'CREATE TABLE IF NOT EXISTS results (lesson TEXT NOT NULL, student INTEGER NOT NULL, ans TEXT NOT NULL, ok INTEGER NOT NULL, score INTEGER NOT NULL, PRIMARY KEY (lesson, student)) WITHOUT ROWID',
+  // 수업이 끝난 뒤 학생이 혼자 다시 맞힌 문제 번호('0,3'). 0 이 첫 문제다 (src/redo.js)
+  'CREATE TABLE IF NOT EXISTS reviews (lesson TEXT NOT NULL, student INTEGER NOT NULL, done TEXT NOT NULL, at INTEGER NOT NULL, PRIMARY KEY (lesson, student)) WITHOUT ROWID',
 ];
 const GOT = `INSERT INTO closets (student, jelly) SELECT id, ${GIFT} + ?3 FROM students WHERE id = ?2 AND class = ?4 AND NOT EXISTS (SELECT 1 FROM results WHERE lesson = ?1 AND student = ?2) ON CONFLICT (student) DO UPDATE SET jelly = jelly + ?3`;
 let ready;
@@ -32,7 +38,7 @@ export async function db(env) {
 }
 export const KEEP = 365 * 86400e3;           // 수업 기록은 1년 뒤에 지운다
 export const LIFE = 6 * 3600e3;              // 방은 6시간 뒤에 사라진다
-const dropLessons = (d, where, ...v) => [d.prepare(`DELETE FROM results WHERE lesson IN (SELECT id FROM lessons WHERE ${where})`).bind(...v), d.prepare(`DELETE FROM lessons WHERE ${where}`).bind(...v)];
+const dropLessons = (d, where, ...v) => [...['results', 'reviews'].map(t => d.prepare(`DELETE FROM ${t} WHERE lesson IN (SELECT id FROM lessons WHERE ${where})`).bind(...v)), d.prepare(`DELETE FROM lessons WHERE ${where}`).bind(...v)];
 export const dropClasses = (d, where, ...v) => [...dropLessons(d, `class IN (SELECT id FROM classes WHERE ${where})`, ...v), d.prepare(`DELETE FROM closets WHERE student IN (SELECT id FROM students WHERE class IN (SELECT id FROM classes WHERE ${where}))`).bind(...v), ...['students', 'woods', 'rolls'].map(t => d.prepare(`DELETE FROM ${t} WHERE class IN (SELECT id FROM classes WHERE ${where})`).bind(...v)), d.prepare(`DELETE FROM classes WHERE ${where}`).bind(...v)];
 export async function sweep(env) { const d = await db(env), now = Date.now(); await d.batch([...dropLessons(d, 'at < ?1', now - KEEP), d.prepare('DELETE FROM sessions WHERE exp < ?1').bind(now)]); }
 

@@ -4,6 +4,8 @@ import { verifyGoogle, login, logout, teacherOf, secret, hash } from './auth.js'
 import { KINDS, HUES, BEST_HUE, cleanName } from '../public/js/core/game.js';
 import { ITEM, GIFT, cleanWear, listOf } from '../public/js/core/wear.js';
 import { draft, ready } from '../public/js/core/own.js';
+import { shelf, unfit } from './shelf.js';
+import { redo, doneOf } from './redo.js';
 
 const MAX_CLASS = 20, MAX_NO = 60, MAX_QUIZ = 100;
 export const json = (o, s = 200, h = {}) => Response.json(o, { status: s, headers: { 'cache-control': 'no-store', ...h } });
@@ -16,7 +18,7 @@ const lookOf = b => { const kind = KINDS.includes(b.kind) ? b.kind : KINDS[0]; r
 // 모르는 주소면 undefined
 export async function ban(req, env, p, live, woods) {
   const M = req.method, seg = p.split('/').slice(2), [a, id, sub] = seg;
-  if (!['login', 'logout', 'teacher', 'classes', 'students', 'lessons', 'class', 'me', 'closet', 'quizzes'].includes(a)) return;
+  if (!['login', 'logout', 'teacher', 'classes', 'students', 'lessons', 'class', 'me', 'closet', 'quizzes', 'shelf', 'redo'].includes(a)) return;
   const body = M === 'POST' || M === 'PATCH' ? await readBody(req, a === 'quizzes' ? 40000 : 8000) : {}, d = await db(env), now = Date.now();
 
   // ---- 학생
@@ -43,6 +45,8 @@ export async function ban(req, env, p, live, woods) {
     delete s.id; return json(s);
   }
 
+  if (a === 'redo' && M === 'POST') { const r = await redo(d, body, now); return r ? json(r) : no(404, 'none'); }      // 틀린 문제 다시 풀기
+
   // 내 옷장: 젤리와 가진 것을 돌려준다. buy 는 젤리로 얻기, wear 는 입기, kind 와 hue 는 말랑이 바꾸기
   if (a === 'closet' && M === 'POST') {
     const s = await d.prepare('SELECT s.id, s.kind, s.hue, c.jelly, c.got, c.wear FROM students s LEFT JOIN closets c ON c.student = s.id WHERE s.key = ?1').bind(String(body.key || '')).first(); if (!s) return no(404, 'none');
@@ -59,10 +63,11 @@ export async function ban(req, env, p, live, woods) {
   // ---- 선생님
   if (a === 'login' && M === 'POST') { const g = await verifyGoogle(body.credential, env.GOOGLE_CLIENT_ID); return g ? json({ ok: true }, 200, await login(env, g)) : no(401, 'login'); }
   if (a === 'logout' && M === 'POST') return json({ ok: true }, 200, await logout(env, req));
-  const me = await teacherOf(env, req);
-  if (a === 'teacher' && M === 'GET') return json({ in: !!me, gid: env.GOOGLE_CLIENT_ID || '', vault: me ? await vaultOf(d, me) : null, classes: me ? (await d.prepare('SELECT c.id, c.name, c.code, (SELECT COUNT(*) FROM students s WHERE s.class = c.id) AS n FROM classes c WHERE teacher = ?1 ORDER BY id').bind(me).all()).results : [] });
+  const me = await teacherOf(env, req), admin = !!me && String(me) === String(env.ADMIN || '');
+  if (a === 'shelf') return shelf(req, { d, M, id, sub, me, body, now, admin });
+  if (a === 'teacher' && M === 'GET') return json({ in: !!me, ...(admin && { admin }), gid: env.GOOGLE_CLIENT_ID || '', vault: me ? await vaultOf(d, me) : null, classes: me ? (await d.prepare('SELECT c.id, c.name, c.code, (SELECT COUNT(*) FROM students s WHERE s.class = c.id) AS n FROM classes c WHERE teacher = ?1 ORDER BY id').bind(me).all()).results : [] });
   if (!me) return no(401, 'login');
-  if (a === 'teacher' && !id && M === 'DELETE') { for (const w of (await d.prepare('SELECT w.class FROM woods w JOIN classes c ON c.id = w.class WHERE c.teacher = ?1').bind(me).all()).results) await woods(w.class).open(w.class, '', 0); await d.batch([...dropClasses(d, 'teacher = ?1', me), d.prepare('DELETE FROM sessions WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM vaults WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM quizzes WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM teachers WHERE id = ?1').bind(me)]); return json({ ok: true }, 200, await logout(env, req)); }
+  if (a === 'teacher' && !id && M === 'DELETE') { for (const w of (await d.prepare('SELECT w.class FROM woods w JOIN classes c ON c.id = w.class WHERE c.teacher = ?1').bind(me).all()).results) await woods(w.class).open(w.class, '', 0); await d.batch([...dropClasses(d, 'teacher = ?1', me), d.prepare('DELETE FROM sessions WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM vaults WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM flags WHERE teacher = ?1 OR quiz IN (SELECT id FROM quizzes WHERE teacher = ?1)').bind(me), d.prepare('DELETE FROM shelf WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM quizzes WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM teachers WHERE id = ?1').bind(me)]); return json({ ok: true }, 200, await logout(env, req)); }
 
   // 이름 비밀번호: 잠긴 열쇠만 맡는다. 처음 정하기, 비밀번호만 바꾸기(was 는 예전 salt), 이름을 지우고 새로 정하기(reset)
   if (a === 'teacher' && id === 'vault') {
@@ -111,23 +116,26 @@ export async function ban(req, env, p, live, woods) {
   }
   // 직접 만든 퀴즈. n 은 게임에 낼 수 있게 다 쓴 문제 수
   if (a === 'quizzes') {
-    if (!id && M === 'GET') return json((await d.prepare("SELECT id, name, n, at, json_extract(qs, '$[0].q') AS q FROM quizzes WHERE teacher = ?1 ORDER BY at DESC").bind(me).all()).results);
+    if (!id && M === 'GET') return json((await d.prepare("SELECT q.id, q.name, q.n, q.at, json_extract(q.qs, '$[0].q') AS q, s.live, s.hidden, s.uses, s.grade, s.sub, s.nick, (SELECT COUNT(*) FROM flags f WHERE f.quiz = q.id AND f.why = 0) AS wrongs FROM quizzes q LEFT JOIN shelf s ON s.quiz = q.id WHERE q.teacher = ?1 ORDER BY q.at DESC").bind(me).all()).results);
     if (id && !n) return no(404, 'none'); const o = M === 'POST' || M === 'PATCH' ? draft(body) : null, v = o && [o.name, o.qs.filter(ready).length, JSON.stringify(o.qs), now]; if (o && !o.name && !o.qs.length) return no(400, 'empty');
     if (!id && M === 'POST') { const r = await d.prepare('INSERT INTO quizzes (teacher, name, n, qs, at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE (SELECT COUNT(*) FROM quizzes WHERE teacher = ?1) < ?6 RETURNING id').bind(me, ...v, MAX_QUIZ).first(); return r ? json(r) : no(409, 'many'); }
-    if (M === 'PATCH') return await d.prepare('UPDATE quizzes SET name = ?3, n = ?4, qs = ?5, at = ?6 WHERE id = ?2 AND teacher = ?1 RETURNING id').bind(me, n, ...v).first() ? json({ id: n }) : no(404, 'none');
+    if (M === 'PATCH') {
+      if (!await d.prepare('UPDATE quizzes SET name = ?3, n = ?4, qs = ?5, at = ?6 WHERE id = ?2 AND teacher = ?1 RETURNING id').bind(me, n, ...v).first()) return no(404, 'none');
+      if (unfit(v[0] + v[2])) await d.prepare('UPDATE shelf SET live = 0 WHERE quiz = ?1').bind(n).run(); return json({ id: n });      // 나눈 뒤에 고친 글도 살펴보고, 안 되는 말이 있으면 내린다
+    }
     if (M === 'GET') { const r = await d.prepare('SELECT id, name, qs, at FROM quizzes WHERE id = ?2 AND teacher = ?1').bind(me, n).first(); return r ? json({ ...r, qs: JSON.parse(r.qs) }) : no(404, 'none'); }
-    if (M === 'DELETE') { await d.prepare('DELETE FROM quizzes WHERE id = ?2 AND teacher = ?1').bind(me, n).run(); return json({ ok: true }); }
+    if (M === 'DELETE') { if (await d.prepare('DELETE FROM quizzes WHERE id = ?2 AND teacher = ?1 RETURNING id').bind(me, n).first()) await d.batch(['shelf', 'flags'].map(t => d.prepare(`DELETE FROM ${t} WHERE quiz = ?1`).bind(n))); return json({ ok: true }); }
   }
   if (a === 'students' && n) {
     const s = await d.prepare('SELECT s.id, s.class, s.no, s.nick FROM students s JOIN classes c ON c.id = s.class WHERE s.id = ?1 AND c.teacher = ?2').bind(n, me).first(); if (!s) return no(404, 'none');
-    if (M === 'GET') return json({ rows: (await d.prepare('SELECT l.id, l.at, l.title, l.total, l.qs, r.ans, r.ok, r.score FROM (SELECT * FROM lessons WHERE class = ?1 ORDER BY at DESC LIMIT 40) l JOIN results r ON r.lesson = l.id AND r.student = ?2 ORDER BY l.at DESC').bind(s.class, n).all()).results.map(r => ({ ...r, qs: JSON.parse(r.qs), ans: JSON.parse(r.ans) })) });
+    if (M === 'GET') return json({ rows: (await d.prepare('SELECT l.id, l.at, l.title, l.total, l.qs, r.ans, r.ok, r.score, v.done FROM (SELECT * FROM lessons WHERE class = ?1 ORDER BY at DESC LIMIT 40) l JOIN results r ON r.lesson = l.id AND r.student = ?2 LEFT JOIN reviews v ON v.lesson = l.id AND v.student = ?2 ORDER BY l.at DESC').bind(s.class, n).all()).results.map(r => ({ ...r, qs: JSON.parse(r.qs), ans: JSON.parse(r.ans), done: doneOf(r.done) })) });
     if (M === 'PATCH') { const nick = body.nick === undefined ? s.nick : body.nick === '' ? '' : cleanName(body.nick, 'star'), r = await d.prepare('UPDATE students SET nick = ?2, key = COALESCE(?3, key) WHERE id = ?1 RETURNING nick, key').bind(n, nick, body.rekey ? secret(12) : null).first(); return json(r); }
-    if (M === 'DELETE') { await d.batch([d.prepare('DELETE FROM results WHERE student = ?1 AND lesson IN (SELECT id FROM lessons WHERE class = ?2)').bind(n, s.class), d.prepare('DELETE FROM closets WHERE student = ?1').bind(n), d.prepare('DELETE FROM students WHERE id = ?1').bind(n)]); return json({ ok: true }); }
+    if (M === 'DELETE') { await d.batch([...['results', 'reviews'].map(t => d.prepare(`DELETE FROM ${t} WHERE student = ?1 AND lesson IN (SELECT id FROM lessons WHERE class = ?2)`).bind(n, s.class)), d.prepare('DELETE FROM closets WHERE student = ?1').bind(n), d.prepare('DELETE FROM students WHERE id = ?1').bind(n)]); return json({ ok: true }); }
   }
   if (a === 'lessons' && /^[\w-]{10,40}$/.test(id || '')) {
     const l = await d.prepare('SELECT l.* FROM lessons l JOIN classes c ON c.id = l.class WHERE l.id = ?1 AND c.teacher = ?2').bind(id, me).first(); if (!l) return no(404, 'none');
-    if (M === 'GET') return json({ ...l, qs: JSON.parse(l.qs), rows: (await d.prepare('SELECT r.student, r.ans, r.ok, r.score, s.no, s.nick FROM results r JOIN students s ON s.id = r.student WHERE r.lesson = ?1 ORDER BY s.no').bind(id).all()).results.map(r => ({ ...r, ans: JSON.parse(r.ans) })) });
-    if (M === 'DELETE') { await d.batch([d.prepare('DELETE FROM results WHERE lesson = ?1').bind(id), d.prepare('DELETE FROM lessons WHERE id = ?1').bind(id)]); return json({ ok: true }); }
+    if (M === 'GET') return json({ ...l, qs: JSON.parse(l.qs), rows: (await d.prepare('SELECT r.student, r.ans, r.ok, r.score, s.no, s.nick, v.done FROM results r JOIN students s ON s.id = r.student LEFT JOIN reviews v ON v.lesson = r.lesson AND v.student = r.student WHERE r.lesson = ?1 ORDER BY s.no').bind(id).all()).results.map(r => ({ ...r, ans: JSON.parse(r.ans), done: doneOf(r.done) })) });
+    if (M === 'DELETE') { await d.batch([d.prepare('DELETE FROM results WHERE lesson = ?1').bind(id), d.prepare('DELETE FROM reviews WHERE lesson = ?1').bind(id), d.prepare('DELETE FROM lessons WHERE id = ?1').bind(id)]); return json({ ok: true }); }
   }
   return no(404, 'none');
 }

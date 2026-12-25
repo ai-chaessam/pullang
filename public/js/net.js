@@ -1,11 +1,20 @@
-import { GameRoom } from './core/game.js'; import { api } from './util.js';
+import { GameRoom } from './core/game.js'; import { api } from './util.js'; import { PER } from './core/wear.js';
 // 온라인 방과 혼자 하기가 같은 모양으로 움직인다: send(), onmsg, now(), close()
+// 혼자 하기. redo 를 주면 틀린 문제 다시 풀기다: get 은 낼 문제를 받아 오고, done 은 다시 맞힌 문제의 번호(rid)를 받는다
 export class SoloNet {
-  constructor(settings, onmsg) { this.onmsg = onmsg; this.qs = []; this.g = new GameRoom({ solo: true, settings, deal: () => this.qs, send: (c, m) => { const s = JSON.parse(JSON.stringify(m)); queueMicrotask(() => !this.dead && this.onmsg(s)); } }); this.g.attach('me'); this.iv = setInterval(() => this.g.tick(), 100); }
+  constructor(settings, onmsg, redo) {
+    this.onmsg = onmsg; this.redo = redo; this.qs = []; this.g = new GameRoom({ solo: true, settings, deal: () => this.qs, send: (c, m) => { const s = JSON.parse(JSON.stringify(m)); if (m.t === 'rd' && m.rd?.phase === 'end') this.tell(); queueMicrotask(() => !this.dead && this.onmsg(s)); } }); this.g.attach('me'); this.iv = setInterval(() => this.g.tick(), 100);
+    if (redo) this.g.jelly = p => p.log.filter((x, k) => x && this.g.hist[k] && x[0] === this.g.hist[k].a).length * PER;      // 다시 맞힌 문제마다 받는 젤리. 진짜로 주는 것은 서버다
+  }
   // 문제는 서버가 한 판 치만 골라 준다. 게임은 이 기기에서 돈다
-  async send(m) { if (m.t !== 'start') return this.g.onMsg('me', m); if (this.busy) return; this.busy = true; try { const { qs } = await api('solo', 'POST', { settings: this.g.settings }); this.qs = qs; if (!this.dead) this.g.onMsg('me', m); } catch (e) { if (!this.dead) this.onmsg({ t: 'nopack', slow: e.message === 'slow' }); } this.busy = false; }
+  async send(m) {
+    if (m.t !== 'start') return this.g.onMsg('me', m); if (this.busy) return; this.busy = true;
+    try { await this.tell(); const { qs } = this.redo ? await this.redo.get() : await api('solo', 'POST', { settings: this.g.settings }); this.qs = qs; if (!this.dead) if (qs.length) { this.told = false; this.g.onMsg('me', m); } else this.onmsg({ t: 'nopack', none: true }); } catch (e) { if (!this.dead) this.onmsg({ t: 'nopack', slow: e.message === 'slow' }); } this.busy = false;
+  }
+  // 한 판이 끝나거나 도중에 나갈 때 한 번만 알린다
+  async tell() { if (!this.redo || this.told || !this.g.hist?.length) return; this.told = true; const me = [...this.g.players.values()].find(p => !p.bot), ok = this.qs.filter((q, k) => this.g.hist[k] && me?.log[k]?.[0] === q.a).map(q => q.rid); if (ok.length) await this.redo.done(ok); }
   now() { return Date.now(); }
-  close() { this.dead = true; clearInterval(this.iv); }
+  close() { this.tell(); this.dead = true; clearInterval(this.iv); }
 }
 // 끊기면 저절로 다시 잇는다. onstate: open 이었다, retry 다시 잇는 중, wait 오래 안 되어 버튼을 기다린다, 그 밖은 끝
 const QUIET = 8000, WAIT = 6000, GIVEUP = 150000;
