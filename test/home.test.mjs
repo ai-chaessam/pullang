@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync, existsSync } from 'node:fs';
+import { readFileSync, existsSync, statSync } from 'node:fs';
 import { soloSettings } from '../public/js/core/solo.js';
 import { cleanSettings } from '../public/js/core/game.js';
 import { UNIT_BY_ID, UNITS, pickQuestions } from '../src/quiz/bank.js';
@@ -27,7 +27,10 @@ test('소개 영상은 조각으로도 받을 수 있다', async () => {
 
 test('처음 화면의 그림과 파일이 모두 있고, 기기에 둘 목록에도 들어 있다', () => {
   const h = readFileSync('public/index.html', 'utf8'), sw = readFileSync('public/sw.js', 'utf8');
-  for (const [, f] of h.matchAll(/(?:src|srcset|poster|href)="((?:img|css|js|icons|video)\/[^"]+)"/g)) assert.ok(existsSync('public/' + f), f);
+  for (const [, l] of h.matchAll(/(?:src|srcset|poster|href)="((?:img|css|js|icons|video)\/[^"]+)"/g)) for (const f of l.split(', ').map(x => x.split(' ')[0])) assert.ok(existsSync('public/' + f), f);
+  // 처음 화면이 무거워지지 않게: 그림은 보일 때 받고, 큰 그림에는 작은 판이 있다 (tools/icons/small.py)
+  for (const [t, f] of h.matchAll(/<img[^>]*? src="(img\/[^"]+)"[^>]*>/g)) { if (f !== 'img/jelly.webp') assert.ok(t.includes('loading="lazy"'), t); assert.ok(statSync('public/' + f).size < 80e3 || t.includes(`srcset="${f.replace('img/', 'img/s/')} `), t); }
+  const main = readFileSync('public/js/main.js', 'utf8'), maps = [...main.matchAll(/img: \['img\/(\w+)\.webp'/g)].map(m => m[1]); assert.ok(maps.length >= 12); for (const m of maps) for (const f of [m, 'p-' + m]) assert.ok(statSync(`public/img/s/${f}.webp`).size < 125e3, f);
   for (const [, f] of sw.match(/FIRST = \[(.*?)\]/s)[1].matchAll(/'([^']+)'/g)) assert.ok(f === './' || existsSync('public/' + f), f);
   assert.ok(sw.includes("'css/home.css'"));
 });

@@ -1,5 +1,5 @@
 // 꿀꺽 말랑이의 화면: 햇살 좋은 장난감 도시. 삼킨 것은 입으로 빨려 들어가 말랑이 배 속에서 둥둥 떠다닌다. 모양은 블렌더에서 만든 models/town.glb, 규칙은 core/gulp.js
-import { T, U, mat, colored, loadShapes, clamp, damp, lerp, backOut } from './kit.js';
+import { T, U, mat, colored, loadShapes, clamp, damp, lerp, backOut, mtx } from './kit.js';
 import { lit, Glow } from './yard.js';
 import { Kart } from './kart.js';
 import { Hide } from './hide.js';
@@ -39,7 +39,7 @@ export class Gulp {
     this.halo = new Glow(60, 0); gr.add(this.halo.mesh); stage.av.mouth(S.maw);
     { const pm = new T.PMREMGenerator(stage.r), es = new T.Scene(), sk = this.sky.clone(); sk.scale.setScalar(.4); es.add(sk); const low = new T.Mesh(new T.CircleGeometry(120, 32).rotateX(-PI / 2), new T.MeshBasicMaterial({ color: '#bfe08a' })); low.position.y = -6; es.add(low); const l = new T.Mesh(new T.SphereGeometry(15, 14, 10), new T.MeshBasicMaterial({ color: new T.Color(8, 7.4, 6) })); l.position.copy(SUN).multiplyScalar(100); es.add(l); this.env = pm.fromScene(es, 0, .1, 400).texture; pm.dispose(); }
     // 언덕, 구름, 열기구는 늘 같은 자리
-    const r = rngFrom(41); let n = 0; for (let i = 0; i < 18; i++) { const a = i / 18 * 2 * PI + r() * .2, d = 92 + r() * 34, s = 24 + r() * 20; this.hill.setMatrixAt(n, mat(Math.sin(a) * d, -5, Math.cos(a) * d, s * 1.3, s * (.55 + r() * .5), s, 0, r() * 6)); this.hill.setColorAt(n++, WHITE); } for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * PI + .3, d = 150 + r() * 20; this.hill.setMatrixAt(n, mat(Math.sin(a) * d, -8, Math.cos(a) * d, 60, 52 + r() * 24, 50, 0, r() * 6)); this.hill.setColorAt(n++, C('#b8dcf0')); } this.hill.count = n; this.hill.frustumCulled = false;
+    const r = rngFrom(41); let n = 0; for (let i = 0; i < 18; i++) { const a = i / 18 * 2 * PI + r() * .2, d = 92 + r() * 34, s = 24 + r() * 20; this.hill.setMatrixAt(n, mtx(Math.sin(a) * d, -5, Math.cos(a) * d, s * 1.3, s * (.55 + r() * .5), s, 0, r() * 6)); this.hill.setColorAt(n++, WHITE); } for (let i = 0; i < 8; i++) { const a = i / 8 * 2 * PI + .3, d = 150 + r() * 20; this.hill.setMatrixAt(n, mtx(Math.sin(a) * d, -8, Math.cos(a) * d, 60, 52 + r() * 24, 50, 0, r() * 6)); this.hill.setColorAt(n++, C('#b8dcf0')); } this.hill.count = n; this.hill.frustumCulled = false;
     this.sail = Array.from({ length: 26 }, () => [r() * 6.283, 110 + r() * 90, 34 + r() * 46, 7 + r() * 11, r() * 6]); this.size = -1; this.fit(2, stage); if (this.on) this.scene.environment = this.env; this.ready = true; this.onready?.();
   }
   floorMat() {
@@ -72,14 +72,14 @@ export class Gulp {
     const d = R / 27, a = Math.sin(t * .11) * .22; if (rd.phase === 'run') return [Math.sin(a) * 30 * d, (nr ? 50 : 37) * d, Math.cos(a) * (nr ? 50 : 37) * d, 0, 0, nr ? 0 : 4.4 * d, 1.6]; return [Math.sin(a) * 26 * d, (nr ? 34 : 17) * d, Math.cos(a) * (nr ? 40 : 27) * d, 0, .8, 0, 1.6];
   }
   // 물건 하나 그리기
-  draw(k, M, hue = 0) { const m = this.kinds[k], i = m.n; if (i >= m.instanceMatrix.count) return; m.n++; m.setMatrixAt(i, M); m.setColorAt(i, k === G.CAR ? CARS[hue] : WHITE); if (k === G.K.wheel && this.rim.n < 8) { const a = this.t * .32; this.rim.setMatrixAt(this.rim.n, M2.multiplyMatrices(M, mat(0, 4.6, 0, 1, 1, 1, 0, 0, a))); this.rim.setColorAt(this.rim.n++, WHITE); for (let j = 0; j < 8; j++) { const q = j * PI / 4 - a; this.cabin.setMatrixAt(this.cabin.n, M2.multiplyMatrices(M, mat(Math.sin(q) * 3.35, 4.6 + Math.cos(q) * 3.35, 0, .95, .95, .95, 0, 0, Math.sin(this.t * 1.7 + j) * .06))); this.cabin.setColorAt(this.cabin.n++, CAB[j]); } } }
+  draw(k, M, hue = 0) { const m = this.kinds[k], i = m.n; if (i >= m.instanceMatrix.count) return; m.n++; m.setMatrixAt(i, M); m.setColorAt(i, k === G.CAR ? CARS[hue] : WHITE); if (k === G.K.wheel && this.rim.n < 8) { const a = this.t * .32; this.rim.setMatrixAt(this.rim.n, M2.multiplyMatrices(M, mtx(0, 4.6, 0, 1, 1, 1, 0, 0, a))); this.rim.setColorAt(this.rim.n++, WHITE); for (let j = 0; j < 8; j++) { const q = j * PI / 4 - a; this.cabin.setMatrixAt(this.cabin.n, M2.multiplyMatrices(M, mtx(Math.sin(q) * 3.35, 4.6 + Math.cos(q) * 3.35, 0, .95, .95, .95, 0, 0, Math.sin(this.t * 1.7 + j) * .06))); this.cabin.setColorAt(this.cabin.n++, CAB[j]); } } }
   // 먹힌 물건이 입으로 빨려 들어간다
   suck(o, a, now) { if (this.fl.length > 90) this.fl.shift(); this.fl.push({ k: o.k, hue: o.hue || 0, x: o.x, z: o.z, r: o.r, s: o.s, a, at: performance.now() }); a.gape = 1; }
 
   update(dt, now, rd, l, fx, cb, me, stage) {
     const t = this.t += dt, w = stage.world, cam = stage.cam, R = this.uR.value, run = rd.phase === 'run', show = run || rd.phase === 'rest', city = this.C = G.cityOf(rd.map === 'gulp' && rd.seed !== undefined ? rd : { size: this.size, seed: 3 }), my = me ? me.k || 1 : 99, lite = stage.lite; this.sky.visible = true; this.sky.position.set(cam.position.x, 0, cam.position.z);
     const sp = me ? 15 + 5.2 * (show ? me.see || 1 : 1) : R + 3, q = Math.ceil(sp / 6) * 6; if (this.span !== q) { this.span = q; Object.assign(w.sun.shadow.camera, { left: -q, right: q, top: q, bottom: -q, near: 5, far: 190 }); w.sun.shadow.camera.updateProjectionMatrix(); } const u = q * 2 / 2048 * 8, fx0 = Math.round((me ? me.x : 0) / u) * u, fz0 = Math.round((me ? me.z - 2 : 0) / u) * u; w.sun.target.position.set(fx0, 0, fz0); w.sun.position.set(fx0 + SUN.x * 95, SUN.y * 95, fz0 + SUN.z * 95);
-    for (const m of [...this.kinds, this.rim, this.cabin]) m.n = 0; this.cull(cam); let bl = 0; const put = (x, z, r) => { if (bl < 420) this.blob.setMatrixAt(bl++, mat(x, .045, z, r, 1, r)); };
+    for (const m of [...this.kinds, this.rim, this.cabin]) m.n = 0; this.cull(cam); let bl = 0; const put = (x, z, r) => { if (bl < 420) this.blob.setMatrixAt(bl++, mtx(x, .045, z, r, 1, r)); };
     // 놓인 물건. 지금 먹을 수 있는 것은 통통 뛰어 알려 준다
     if (show || this.last === undefined) G.cars(city, now); else G.cars(city, now); let fount = true;
     for (const o of city.items) {
@@ -90,8 +90,8 @@ export class Gulp {
     }
     this.water.visible = this.jet.visible = fount; this.jet.count = lite ? 90 : 240;
     // 하늘을 흐르는 구름과 열기구
-    this.sail.forEach(([a, d, y, s, r], i) => { a += t * .0035; this.cloud.setMatrixAt(i, mat(Math.sin(a) * d, y, Math.cos(a) * d, s, s * .8, s, 0, a + r * .15)); this.cloud.setColorAt(i, WHITE); }); this.cloud.count = 26; this.cloud.instanceMatrix.needsUpdate = true;
-    for (let i = 0; i < 4; i++) { const a = i * 1.7 + 2.3 + t * .008, d = R + 34 + i * 9; this.kite.setMatrixAt(i, mat(Math.sin(a) * d, 21 + i * 4 + Math.sin(t * .5 + i) * 1.2, Math.cos(a) * d, 5, 5, 5, 0, t * .05 + i)); this.kite.setColorAt(i, KITE[i]); } this.kite.count = 4; this.kite.instanceMatrix.needsUpdate = true;
+    this.sail.forEach(([a, d, y, s, r], i) => { a += t * .0035; this.cloud.setMatrixAt(i, mtx(Math.sin(a) * d, y, Math.cos(a) * d, s, s * .8, s, 0, a + r * .15)); this.cloud.setColorAt(i, WHITE); }); this.cloud.count = 26; this.cloud.instanceMatrix.needsUpdate = true;
+    for (let i = 0; i < 4; i++) { const a = i * 1.7 + 2.3 + t * .008, d = R + 34 + i * 9; this.kite.setMatrixAt(i, mtx(Math.sin(a) * d, 21 + i * 4 + Math.sin(t * .5 + i) * 1.2, Math.cos(a) * d, 5, 5, 5, 0, t * .05 + i)); this.kite.setColorAt(i, KITE[i]); } this.kite.count = 4; this.kite.instanceMatrix.needsUpdate = true;
     // 말랑이 몸집. 삼켜진 말랑이는 큰 말랑이 배 속에 있다
     for (const a of l) {
       a.gape = Math.max(0, (a.gape || 0) - dt * 3.2); const e = show && a.inn && now < a.inn ? l.find(o => o.id === a.by) : null; a.size = !show ? 1 : a.kk || 1; if (e) { a.x = e.x; a.z = e.z; a.y = e.y + (e.big || 1) * .30; a.lx = a.x; a.ly = a.y; a.lz = a.z; a.r += dt * 5; a.size = Math.min(a.kk || 1, (e.big || 1) * .36); a.f = 0; }
@@ -104,7 +104,7 @@ export class Gulp {
   dress(now, l) {
     const t = this.t, T1 = performance.now(); this.fl = this.fl.filter(f => { const a = f.a, u = (T1 - f.at) / 300, k = a.big || 1, B = BOX[G.KINDS[f.k].id]; if (u >= 1 || !a.Mx) { (a.belly ||= []).push({ k: f.k, hue: f.hue, q: Math.random() * 6 }); if (a.belly.length > 9) a.belly.shift(); return false; }
       const e = ease(u), mx = a.x + Math.sin(a.r) * .55 * k, mz = a.z + Math.cos(a.r) * .55 * k, my = a.y + .42 * k, s1 = Math.min(f.s, .22 * k / B[1]), s = lerp(f.s, s1, e), st = 1 + Math.sin(u * PI) * .35; this.draw(f.k, mat(lerp(f.x, mx, e), lerp(0, my - B[0] * s1, e) + Math.sin(u * PI) * .3 * k, lerp(f.z, mz, e), s / Math.sqrt(st), s * st, s / Math.sqrt(st), 0, f.r + u * 5), f.hue); return true; });
-    for (const a of l) { if (!a.belly?.length || !a.Mx || (a.big || 1) < 1.3 || !(a.clear > .3)) continue; const k = a.big; if (!this.sees(a.x, a.y + k * .6, a.z, k)) continue; const n = a.belly.length; a.belly.forEach((o, i) => { const c = BELLY[i], B = BOX[G.KINDS[o.k].id], s = (.215 + .03 * Math.sin(o.q)) / B[1], g = t * .35 + o.q; this.draw(o.k, MM.multiplyMatrices(a.Mx, mat(c[0] + Math.sin(g) * .04, c[1] + Math.sin(t * 1.3 + o.q) * .035 - B[0] * s, c[2] + Math.cos(g) * .04, s, s, s, .35 * Math.sin(g), g, .3 * Math.cos(g * .8))), o.hue); }); }
+    for (const a of l) { if (!a.belly?.length || !a.Mx || (a.big || 1) < 1.3 || !(a.clear > .3)) continue; const k = a.big; if (!this.sees(a.x, a.y + k * .6, a.z, k)) continue; const n = a.belly.length; a.belly.forEach((o, i) => { const c = BELLY[i], B = BOX[G.KINDS[o.k].id], s = (.215 + .03 * Math.sin(o.q)) / B[1], g = t * .35 + o.q; this.draw(o.k, MM.multiplyMatrices(a.Mx, mtx(c[0] + Math.sin(g) * .04, c[1] + Math.sin(t * 1.3 + o.q) * .035 - B[0] * s, c[2] + Math.cos(g) * .04, s, s, s, .35 * Math.sin(g), g, .3 * Math.cos(g * .8))), o.hue); }); }
     for (const m of [...this.kinds, this.rim, this.cabin]) { m.count = m.n; m.visible = m.n > 0; if (m.n) m.instanceMatrix.needsUpdate = m.instanceColor.needsUpdate = true; } this.blob.count = this.bl; this.blob.instanceMatrix.needsUpdate = true; this.halo.end();
   }
 }

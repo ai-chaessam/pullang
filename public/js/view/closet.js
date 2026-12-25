@@ -1,5 +1,5 @@
 // 옷장 무대: 내 말랑이가 단상 위에서 갈아입는다. 방과 같은 캔버스, 같은 그리기 도구(Stage)를 빌려 쓴다. 모형은 tools/blender/closet.py
-import { T, U, toy, colored, mat, loadShapes, damp, clamp } from './kit.js';
+import { T, U, toy, colored, mat, loadShapes, damp, clamp, mtx } from './kit.js';
 import { Malangs, COLORS } from './malang.js';
 import { Fx } from './fx.js';
 import { loadWear } from './wear.js';
@@ -15,7 +15,7 @@ export class Closet {
     this.dust = Array.from({ length: 26 }, () => [Math.random() * 6 - 3, Math.random() * 4, Math.random() * 3 - 2, Math.random() * 6]); this.spark = new T.InstancedMesh(new T.IcosahedronGeometry(1, 0), new T.MeshBasicMaterial({ color: '#ffe9a0', transparent: true, opacity: .85 }), 26); this.spark.frustumCulled = false; s.add(this.spark);
   }
   async load() {
-    if (this.set) return; const S = await loadShapes('models/closet.glb'), one = (n, o) => { const m = colored(S[n], this.mt ??= toy({ roughness: .55, side: T.DoubleSide }), 1, o); m.setMatrixAt(0, mat()); m.count = 1; m.instanceMatrix.needsUpdate = true; this.scene.add(m); return m; };
+    if (this.set) return; const S = await loadShapes('models/closet.glb'), one = (n, o) => { const m = colored(S[n], this.mt ??= toy({ roughness: .55, side: T.DoubleSide }), 1, o); m.setMatrixAt(0, mtx()); m.count = 1; m.instanceMatrix.needsUpdate = true; this.scene.add(m); return m; };
     this.set = ['drape', 'swag', 'floor', 'stand', 'mirror', 'rack'].map(n => one(n, { cast: n === 'stand', receive: n === 'floor' || n === 'stand' }));
   }
   // 내 말랑이 바꾸기. pop 이면 반짝이며 짠!
@@ -32,7 +32,7 @@ export class Closet {
     this.scene.fog.near = d + 1.5; this.scene.fog.far = d + 15;
     if (a) { const run = a.wear?.[3] && this.slot === 3; if (this.idle > 6) this.spin += dt * .35; this.yaw = damp(this.yaw, TURN[this.slot] + this.spin, 9, dt); a.r = this.yaw; a.mill = run ? 3.4 : 0; if (run) { a.walk += dt * 9; } a.hop = Math.max(0, (a.hop || 0) - dt); a.y = .02 + (a.hop ? Math.sin((.55 - a.hop) / .55 * Math.PI) * .7 : 0); a.f = a.hop ? 64 : 0; }
     for (const [a, M] of this.hang) this.av.wear.put(a, M, this.felt, 0, 0, dt);
-    this.av.update(dt, Date.now(), { names: false }); this.fx.update(dt, 0, [], 0, 0); this.dust.forEach((q, i) => { q[1] += dt * .12; if (q[1] > 4) q[1] = -.3; const s = .016 + .012 * Math.sin(this.t * 2.4 + q[3]); this.spark.setMatrixAt(i, mat(q[0] + Math.sin(this.t * .5 + q[3]) * .2, q[1], q[2], s, s * 1.6, s, 0, this.t + q[3])); }); this.spark.instanceMatrix.needsUpdate = true;
+    this.av.update(dt, Date.now(), { names: false }); this.fx.update(dt, 0, [], 0, 0); this.dust.forEach((q, i) => { q[1] += dt * .12; if (q[1] > 4) q[1] = -.3; const s = .016 + .012 * Math.sin(this.t * 2.4 + q[3]); this.spark.setMatrixAt(i, mtx(q[0] + Math.sin(this.t * .5 + q[3]) * .2, q[1], q[2], s, s * 1.6, s, 0, this.t + q[3])); }); this.spark.instanceMatrix.needsUpdate = true;
     st.r.render(this.scene, c);
   }
 }

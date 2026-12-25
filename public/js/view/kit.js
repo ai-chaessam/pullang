@@ -1,4 +1,4 @@
-import * as T from '../vendor/three.min.js';
+import * as T from '../vendor/three.min.js'; import { packed, unpack } from './shapes.js';
 export { T };
 export const U = { time: { value: 0 }, night: { value: 0 }, ice: { value: 0 }, yard: { value: 0 } };
 
@@ -15,7 +15,19 @@ const _e = new T.Euler(), _q = new T.Quaternion(), _p = new T.Vector3(), _s = ne
 export function mat(px = 0, py = 0, pz = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) {
   return new T.Matrix4().compose(_p.set(px, py, pz), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz));
 }
-export const merge = l => T.mergeGeometries(l, false);
+// 바로 쓰고 버리는 자리표: 장면마다 새로 만들지 않고 64개를 돌려 쓴다. 어디에 담아 두는 것은 mat 으로 만든다
+const RING = Array.from({ length: 64 }, () => new T.Matrix4()); let ringAt = 0;
+export function mtx(px = 0, py = 0, pz = 0, sx = 1, sy = sx, sz = sx, rx = 0, ry = 0, rz = 0) { return RING[ringAt = ringAt + 1 & 63].compose(_p.set(px, py, pz), _q.setFromEuler(_e.set(rx, ry, rz)), _s.set(sx, sy, sz)); }
+export const merge = l => weld(T.mergeGeometries(l.map(g => g.index ? g.toNonIndexed() : g), false));
+// 자리와 색이 똑같은 점을 하나로 합친다. 보이는 모습은 그대로고, 그래픽 칩이 셈할 점이 서너 배 줄어든다
+export function weld(g) {
+  const A = Object.entries(g.attributes).filter(([, a]) => !a.isInstancedBufferAttribute), n = g.attributes.position?.count || 0; if (g.index || n < 60 || n > 65535 || A.some(([, a]) => a.count !== n || !(a.array instanceof Float32Array))) return g;
+  const size = 1 << Math.ceil(Math.log2(n)) + 1, slot = new Int32Array(size).fill(-1), from = new Uint32Array(n), index = new Uint16Array(n), w = A.reduce((s, [, a]) => s + a.itemSize, 0), key = new Int32Array(n * w); let at = 0, m = 0;
+  for (const [, a] of A) { const k = a.itemSize; for (let i = 0; i < n; i++) for (let c = 0; c < k; c++) key[i * w + at + c] = Math.round(a.array[i * k + c] * 8192); at += k; }
+  for (let i = 0; i < n; i++) { let h = 7; for (let c = 0; c < w; c++) h = Math.imul(h ^ key[i * w + c], 16777619) ^ h >>> 15; for (h &= size - 1; ; h = h + 1 & size - 1) { const v = slot[h]; if (v < 0) { slot[h] = m; from[m] = i; index[i] = m++; break; } let c = 0; const j = from[v]; while (c < w && key[i * w + c] === key[j * w + c]) c++; if (c === w) { index[i] = v; break; } } }
+  if (m > n * .8) return g; for (const [k, a] of A) { const s = a.itemSize, b = new Float32Array(m * s); for (let i = 0; i < m; i++) for (let c = 0; c < s; c++) b[i * s + c] = a.array[from[i] * s + c]; g.setAttribute(k, new T.BufferAttribute(b, s, a.normalized)); }
+  g.setIndex(new T.BufferAttribute(index, 1)); return g;
+}
 export const ball = new T.SphereGeometry(1, 18, 13);
 export const ballLo = new T.IcosahedronGeometry(1, 2);
 
@@ -32,13 +44,15 @@ export function vinyl(opt = {}, rim = .35) {
 }
 
 export function inst(geo, mat, n, { cast = true, receive = false } = {}) {
-  const m = new T.InstancedMesh(geo, mat, n);
-  m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = receive; m.count = 0; return m;
+  const m = new T.InstancedMesh(weld(geo), mat, n);
+  m.instanceMatrix.setUsage(T.DynamicDrawUsage); m.frustumCulled = false; m.castShadow = cast; m.receiveShadow = receive; m.count = 0; lean(m, m.instanceMatrix); return m;
 }
+// 그래픽 칩에 새로 보낼 때 지금 그리는 개수만큼만 보낸다
+export function lean(m, ...l) { for (const a of l) Object.defineProperty(a, 'updateRanges', { get: () => m.count < a.count ? [{ start: 0, count: Math.max(1, m.count) * a.itemSize }] : [], set() {} }); return l[0]; }
 
 // 제 색과 입힌 색이 섞인 재질 (uv.x = 1 이면 제 색)
 export function toy(o) { const m = vinyl(o, .45), f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.vertexShader = 'attribute vec2 uv1x;\n' + s.vertexShader.replace('#include <color_vertex>', 'vColor = vec4(mix(color.rgb * instanceColor.rgb, color.rgb, uv1x.x), 1.);'); }; m.customProgramCacheKey = () => 'toy'; return m; }
-export const colored = (g, m, n, o) => { if (g.attributes.uv) { g.setAttribute('uv1x', g.attributes.uv); g.deleteAttribute('uv'); } const i = inst(g, m, n, o); i.instanceColor = new T.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3); return i; };
+export const colored = (g, m, n, o) => { if (g.attributes.uv) { g.setAttribute('uv1x', g.attributes.uv); g.deleteAttribute('uv'); } const i = inst(g, m, n, o); i.instanceColor = lean(i, new T.InstancedBufferAttribute(new Float32Array(n * 3).fill(1), 3)); return i; };
 
 // 언제나 카메라를 보는 글자판 묶음 (이름표, 말풍선)
 export class Billboards {
@@ -53,11 +67,11 @@ export class Billboards {
       fragmentShader: `uniform sampler2D map; varying vec2 vUv; varying float vA; void main(){ vec4 t = texture2D(map, vUv); if (t.a < .02) discard; gl_FragColor = vec4(t.rgb, t.a * vA);
         #include <colorspace_fragment>
       }` }), max);
-    this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.max = max; this.n = 0;
+    this.mesh.frustumCulled = false; this.mesh.renderOrder = order; this.max = max; this.n = 0; lean(this.mesh, this.a, this.b);
   }
   begin() { this.n = 0; }
   add(x, y, z, w, h, cell, alpha = 1, pop = 1) { if (this.n >= this.max) return; this.a.setXYZW(this.n, x, y, z, pop); this.b.setXYZW(this.n, w, h, cell, alpha); this.n++; }
-  end() { this.mesh.count = this.n; this.a.needsUpdate = this.b.needsUpdate = true; }
+  end() { this.mesh.count = this.n; this.mesh.visible = this.n > 0; if (this.n) this.a.needsUpdate = this.b.needsUpdate = true; }
 }
 export const canvas = (w, h) => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
 export const clamp = (v, a = 0, b = 1) => Math.max(a, Math.min(b, v));
@@ -65,9 +79,21 @@ export const lerp = (a, b, t) => a + (b - a) * t;
 export const damp = (a, b, k, dt) => a + (b - a) * (1 - Math.exp(-k * dt));
 export const backOut = t => { t = clamp(t) - 1; return t * t * (2.9 * t + 1.9) + 1; };
 
+// 모형 파일을 받는다. 미리 받아 두라고(warm) 하면 화면을 여는 동안 기다리지 않는다
+const got = {}, grab = url => { const p = got[url] ?? fetch(url).then(r => r.ok ? r.arrayBuffer() : Promise.reject(new Error(url))); delete got[url]; return p; };
+export const warm = (...l) => { for (const u of l) (got[u] = grab(u)).catch(() => { delete got[u]; }); };
+// 작게 담은 모형 하나를 도형으로. 그림자를 그릴 때는 뒤에 붙은 간단한 모양(low)만 그린다
+function shape(m) { const g = new T.BufferGeometry(); for (const [k, n] of [['position', 3], ['normal', 3], ['uv', 2], ['color', 3]]) if (m[k]) g.setAttribute(k, new T.BufferAttribute(m[k], n)); g.setIndex(new T.BufferAttribute(m.index, 1)); return m.low ? split(g, m.main) : g; }
+// 도형의 삼각형 목록 앞 main 개는 진짜 모양, 그 뒤는 간단한 모양이라고 적어 둔다
+export function split(g, main) { g.setDrawRange(0, main); g.userData = { ...g.userData, low: [main, g.index.count - main] }; return g; }
+// 간단한 모양을 떼고 진짜 모양만 남긴다 (모양을 고쳐 쓸 때)
+export function whole(g) { const l = g.userData.low; if (l) { g.setIndex(new T.BufferAttribute(g.index.array.slice(0, l[0]), 1)); g.setDrawRange(0, Infinity); g.userData = {}; } return g; }
+T.Mesh.prototype.onBeforeShadow = function (r, o, c, s, g) { const l = g.userData.low; if (l) g.setDrawRange(l[0], l[1]); };
+T.Mesh.prototype.onAfterShadow = function (r, o, c, s, g) { const l = g.userData.low; if (l) g.setDrawRange(0, l[0]); };
 // GLB에서 모양만 꺼낸다 (이름 → 도형). 재질은 화면 쪽에서 입힌다.
 export async function loadShapes(url) {
-  const b = url instanceof ArrayBuffer ? url : await (await fetch(url)).arrayBuffer(), v = new DataView(b), n = v.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n))), bin = 28 + n, out = {};
+  const b = url instanceof ArrayBuffer ? url : await grab(url); if (packed(b)) return Object.fromEntries((await unpack(b)).map(m => [m.name, shape(m)]));
+  const v = new DataView(b), n = v.getUint32(12, true), j = JSON.parse(new TextDecoder().decode(new Uint8Array(b, 20, n))), bin = 28 + n, out = {};
   const get = i => { const a = j.accessors[i], w = j.bufferViews[a.bufferView], C = { 5120: Int8Array, 5121: Uint8Array, 5123: Uint16Array, 5125: Uint32Array, 5126: Float32Array }[a.componentType], k = { SCALAR: 1, VEC2: 2, VEC3: 3, VEC4: 4 }[a.type]; return [new C(b.slice(bin + (w.byteOffset || 0) + (a.byteOffset || 0)).slice(0, a.count * k * C.BYTES_PER_ELEMENT)), k]; };
   const three = (d, s, m = 3) => { const r = new Float32Array(d.length / 4 * m); for (let i = 0; i < r.length; i++) r[i] = d[(i / m | 0) * 4 + i % m] * s; return r; };       // 한 바이트씩 담은 모형(tools/blender/shapes.py 의 pack)
   for (const o of j.nodes) if (o.mesh !== undefined) { const p = j.meshes[o.mesh].primitives[0], g = new T.BufferGeometry(); g.setAttribute('position', new T.BufferAttribute(...get(p.attributes.POSITION))); { const [d, k] = get(p.attributes.NORMAL); g.setAttribute('normal', k === 4 ? new T.BufferAttribute(three(d, 1 / 127), 3) : new T.BufferAttribute(d, k)); } g.setIndex(new T.BufferAttribute(...get(p.indices)));

@@ -1,6 +1,6 @@
 // 3D 방: 선생님 화면(큰 화면), 학생 화면, 혼자 해 보기. 필요할 때만 불러온다.
 import { Stage } from './view/stage.js';
-import { mathHTML, CHOICE, clamp } from './view/kit.js';
+import { mathHTML, CHOICE, clamp, warm } from './view/kit.js';
 import { Input } from './input.js';
 import { Sound } from './audio.js';
 import { Play } from './play.js';
@@ -27,6 +27,7 @@ import { $, toast, qrSvg, copy, HOME, api, hold } from './util.js';
 import * as Again from './again.js';
 import * as Closet from './closet.js';
 export { toast };
+export const ready = () => { if (!stage) warm('models/malang.glb', 'models/wear.glb'); };      // 방을 열기 전에 말랑이 모형을 미리 받아 둔다
 
 const body = document.body;
 const html = (e, h) => { if (e._h !== h) e.innerHTML = e._h = h; };
@@ -218,6 +219,8 @@ async function boot() {
   $('#lateQr').onclick = () => { sheet(`<h2>중간에 들어와도 돼요</h2><div class="bigqr late">${qrSvg(info.url, '방에 들어오는 QR 코드')}<div><p class="lateCode">${info.cls ? '우리 반 코드' : '방 코드'}<b>${info.cls?.code || info.code}</b></p><p>튕긴 친구는 같은 기기로 이 QR을 찍으면 하던 점수로 이어서 해요.</p></div></div><div class="row"><button class="btn s" data-x>닫기</button></div>`); };
   $('#invite').onclick = () => share(info.cls ? `${info.cls.name}, 풀랑말랑 방이 열렸어요! 지금 들어와요` : '풀랑말랑 방이 열렸어요! 지금 같이 해요', info.url); $('#copy').onclick = () => copy(info.url, '들어오는 주소를 복사했어요');
   await document.fonts.load('40px Jalnan', '정답 12').catch(() => {}); stage.av.redraw();
+  // 이름에 드문 글자가 있으면 글꼴 조각이 나중에 온다. 그때 이름표와 숲 간판을 다시 그린다
+  document.fonts.addEventListener?.('loadingdone', () => { stage.av.redraw(); if (stage.woods) stage.woods.name = ''; });
   let last = performance.now(); const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000); last = t; if (!running) return; const v = body.dataset.room; if (Closet.on()) return Closet.frame(dt); if (v === 'end') stage.frame(dt, Date.now(), { rd: party, view: 'party', leader: play.leader }); else play.frame(dt, v === 'lobby' && role === 'host' ? 'lobby' : player() ? 'me' : v === 'lobby' ? 'lobby' : 'tv'); }; requestAnimationFrame(loop); window.__t = { stage, play, ui };
 }
 // 옷장을 연다. 우리 반 학생(key)이 바꾼 것은 서버가 저장해 두었으니, 방에는 바뀌었다고만 알린다

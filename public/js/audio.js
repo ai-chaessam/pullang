@@ -52,8 +52,8 @@ export const Sound = {
   async tune() {
     if (!ac) return; const want = map && mode === 'all' ? map : null, t = ac.currentTime; const cur = this.cur, stop = c => { c.g.gain.cancelScheduledValues(t); c.g.gain.setTargetAtTime(0, t, .14); try { c.s.stop(t + .9); } catch {} };
     if (!want || want.wait) { if (cur) { stop(cur); this.cur = null; } this.want = null; return; }
-    this.level(); const id = want.tune + want.cue; if ((cur?.tune === want.tune && (want.cue < 0 || cur.cue === want.cue)) || this.want === id) return; this.want = id; let b = tunes.get(want.tune);
-    if (!b) { try { b = await ac.decodeAudioData((await this.fetch('m-' + want.tune)).slice(0)); delete file['m-' + want.tune]; tunes.set(want.tune, b); if (tunes.size > 3) tunes.delete(tunes.keys().next().value); } catch (e) { console.warn('음악을 받지 못했어요', e); if (this.want === id) this.want = null; return; } }
+    this.level(); const id = want.tune + want.cue; if ((cur?.tune === want.tune && (want.cue < 0 || cur.cue === want.cue)) || this.want === id) return; this.want = id; let b = tunes.get(want.tune); if (b) { tunes.delete(want.tune); tunes.set(want.tune, b); }
+    if (!b) { try { b = await ac.decodeAudioData((await this.fetch('m-' + want.tune)).slice(0)); delete file['m-' + want.tune]; tunes.set(want.tune, b); if (tunes.size > 2) tunes.delete(tunes.keys().next().value); } catch (e) { console.warn('음악을 받지 못했어요', e); if (this.want === id) this.want = null; return; } }
     if (this.want !== id) return; this.want = null; const n = ac.currentTime, s = ac.createBufferSource(), g = ac.createGain(), len = TUNES[want.tune], at = n + (want.late || 0) + .02; if (this.cur) stop(this.cur);
     s.buffer = b; s.loop = true; s.loopStart = PRE; s.loopEnd = PRE + len; g.gain.value = 1; s.connect(g).connect(music); s.start(at, PRE + Math.max(0, want.cue) % len); this.cur = { s, g, tune: want.tune, cue: want.cue };
   },

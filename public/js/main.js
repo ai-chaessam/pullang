@@ -24,7 +24,11 @@ const MAPS = [
 ];
 const st = { sem: '5-k', grade: 0, units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, listen: 'tv', map: 'floor', own: [], ownN: 0, ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; if (!Array.isArray(st.own)) st.own = []; st.units = st.units.filter(u => UNIT_BY_ID[u] || st.own.some(o => o.id === u)); st.seat = 0;      // 선생님은 늘 관전으로 시작한다
 const look = { kind: 'star', hue: 4, name: '', ...store.get('malang.look', {}) }; const save = () => { const { ...s } = st; store.set('malang.pick', s); store.set('malang.look', look); };
-const room = () => import('./room.js'), our = () => import('./our.js'), ban = () => import('./ban.js'), make = () => import('./make.js'), lib = () => import('./lib.js');
+let early = 0;      // 1 미리 받는 중이거나 받음, 2 미리 받다가 끊김
+const room = () => import('./room.js').catch(e => { if (early < 2) throw e; location.reload(); return new Promise(() => {}); }), our = () => import('./our.js'), ban = () => import('./ban.js'), make = () => import('./make.js'), lib = () => import('./lib.js');
+// 별명을 쓰거나 맵을 고르는 동안 게임 코드와 말랑이 모형을 미리 받아 둔다
+// (끊긴 것을 기억하는 브라우저가 있어서, 미리 받다가 끊겼으면 누를 때 화면을 새로 연다)
+const ahead = () => { if (early || R) return; early = 1; setTimeout(() => import('./room.js').then(m => R || m.ready(), () => { early = 2; }), 500); };
 let R = null, retry = null;            // R: 불러온 3D 방, retry: 틀린 유형만 다시 풀기
 
 // ---- 화면 옮기기 (주소의 # 뒤를 본다)
@@ -34,7 +38,7 @@ function page(p) { document.body.dataset.page = p; $$('header a[data-p]').forEac
 function route() {
   const h = location.hash.slice(1), m = h.match(/^join-(\d{5})$/), b = h.match(/^ban-(\d{6})$/), k = h.match(/^me-([\w-]{8,40})$/), o = h.match(/^our(-.*)?$/), mk = h.match(/^make(-(new|my-\w{1,16}))?$/), lb = h.match(/^lib(-(\w{1,12}))?$/); const p = m ? 'join' : b || k ? 'ban' : o ? 'our' : mk ? 'make' : lb ? 'lib' : PAGES.includes(h) ? h : 'home';
   if (document.body.dataset.page === 'room') { if (R?.open()) R.pause(); else if (R) { R.exit(); return; } }
-  $('#dlg').close(); if (m) $('#codeIn').value = m[1]; page(p); if (p === 'home') { visit(); homeBans(); } scrollTo(0, 0); if (p === 'maps') { counts(); bar(); classes(); } if (p === 'quiz') bar(); if (p === 'join') { $('#joinF .look').append($('#looks')); $('#looks').hidden = false; (m ? $('#nameIn') : $('#codeIn')).focus({ preventScroll: true }); }
+  $('#dlg').close(); if (m) $('#codeIn').value = m[1]; page(p); if (p === 'home') { visit(); homeBans(); } scrollTo(0, 0); if (p === 'maps' || m || b || k) ahead(); if (p === 'maps') { counts(); bar(); classes(); } if (p === 'quiz') bar(); if (p === 'join') { $('#joinF .look').append($('#looks')); $('#looks').hidden = false; (m ? $('#nameIn') : $('#codeIn')).focus({ preventScroll: true }); }
   if (p === 'ban') { $('#p-ban .look').append($('#looks')); $('#looks').hidden = true; $('#banGo').hidden = true; ban().then(x => b ? x.show(ctx, b[1]) : x.byKey(ctx, k[1])); }
   if (o) our().then(x => x.show(ctx, o[1] || '')); if (mk) make().then(x => x.show(ctx, mk[2] || '')); if (lb) lib().then(x => x.show(ctx, lb[2] || ''));
 }
@@ -57,7 +61,7 @@ const first = sub => sub === 'h' ? 5 : 'scemrp'.includes(sub || '-') ? 3 : 1, se
 function units() {
   const { grade, sub, sem } = partOf(st.sem), cha = sub === 'a', on = s => s === st.sem; if (!(cha ? [grade, grade + 1] : [grade]).includes(st.grade)) st.grade = grade; const g = st.grade; if (!cha) half = sem || half; $('#sems').hidden = !sem; $('#sems').ariaLabel = cha ? '종류' : '학기'; $('#all').textContent = sem && !cha ? '이 학기 모두 고르기' : `${semName(st.sem)} 모두 고르기`;
   $('#grades').innerHTML = G6.map(n => `<button data-g="${n}" data-sem="${semOf(n, sub, cha ? sem : half)}" aria-pressed="${n === g}">${n}<span>학년</span></button>`).join('');
-  $('#subs').innerHTML = TABS.map(([x, pic]) => `<button ${g < first(x) ? 'disabled' : `data-sem="${semOf(g, x, x === 'a' ? cha ? sem : 1 : half)}"`} aria-pressed="${x === sub}"><img src="img/c-${pic}.webp" alt="" width="360" height="276">${SUBS[x]}${g < first(x) ? `<small>${first(x)}학년<br>부터</small>` : ''}</button>`).join('');
+  $('#subs').innerHTML = TABS.map(([x, pic]) => `<button ${g < first(x) ? 'disabled' : `data-sem="${semOf(g, x, x === 'a' ? cha ? sem : 1 : half)}"`} aria-pressed="${x === sub}"><img src="img/c-${pic}.webp" loading="lazy" alt="" width="360" height="276">${SUBS[x]}${g < first(x) ? `<small>${first(x)}학년<br>부터</small>` : ''}</button>`).join('');
   $('#sems').innerHTML = semBtns([1, 2].map(n => semOf(g, sub, n)), on, s => cha ? KIND[s.at(-1) - 1] : s.at(-1) + '학기');
   $('#units').innerHTML = UNITS.filter(u => u.id.startsWith(st.sem + '-')).map(u => { const on = st.units.includes(u.id); return `<article class="${on ? 'on' : ''}"><h3>${u.no}. ${u.name}</h3><p class="ex">${math(u.ex)}</p><div><button class="btn s ${on ? 'y' : ''}" data-u="${u.id}" aria-pressed="${on}">${on ? '골랐어요' : '고르기'}</button><button class="txt" data-see="${u.id}">문제 보기</button></div></article>`; }).join(''); bar();
 }
@@ -79,7 +83,7 @@ $('#toMaps').onclick = () => location.hash = 'maps';
 const seg = (id, key, l, after) => { const e = $(id); const d = () => e.innerHTML = l.map(([v, t]) => `<button data-v="${v}" aria-pressed="${String(st[key]) === String(v)}">${t}</button>`).join(''); e.onclick = x => { const v = x.target.dataset.v; if (v === undefined) return; st[key] = isNaN(v) ? v : +v; save(); d(); after?.(); }; d(); };
 // 고른 맵만 노란 테두리를 두른다
 function maps() {
-  $('#mapList').innerHTML = MAPS.map(m => m.img ? `<button class="map" data-m="${m.id}" aria-pressed="${m.id === st.map}"><img src="${m.img[0]}" alt="${m.img[3]}" width="${m.img[1]}" height="${m.img[2]}"><span><b class="say2">${m.say}</b><strong>${m.name}</strong><span>${m.tip}</span><em>${m.id === st.map ? '골랐어요' : '이 맵 고르기'}</em></span></button>` : `<article class="soon"><h3>${m.name}</h3><b class="say2">${m.say}</b><p>${m.tip}</p><small>만들고 있어요</small></article>`).join('');
+  $('#mapList').innerHTML = MAPS.map(m => m.img ? `<button class="map" data-m="${m.id}" aria-pressed="${m.id === st.map}"><img src="${m.img[0]}" srcset="${m.img[0].replace('img/', 'img/s/')} 832w, ${m.img[0]} ${m.img[1]}w" sizes="(max-width:900px) 277px, 360px" loading="lazy" alt="${m.img[3]}" width="${m.img[1]}" height="${m.img[2]}"><span><b class="say2">${m.say}</b><strong>${m.name}</strong><span>${m.tip}</span><em>${m.id === st.map ? '골랐어요' : '이 맵 고르기'}</em></span></button>` : `<article class="soon"><h3>${m.name}</h3><b class="say2">${m.say}</b><p>${m.tip}</p><small>만들고 있어요</small></article>`).join('');
   $$('.forFirst').forEach(e => e.hidden = !!st.cls || isArena(st.map)); const door = st.map === 'door'; $('#sMode').hidden = $('#sMode').previousElementSibling.hidden = st.map !== 'floor';
   seg('#sFirst', 'first', door ? [[1, '먼저 고르고 달리기'], [0, '바로 달리기']] : [[1, '먼저 고르고 뛰기'], [0, '바로 뛰기']]);
 }
@@ -102,7 +106,7 @@ $('#try').onclick = e => busy(e.target, async () => { R = await room(); enter();
 const homeBans = home({ go, st, half: () => half, play: (b, set, done) => busy(b, async () => { R = await room(); done(); enter(); await R.solo(set, { ...look, name: look.name || '나' }, back); }) });
 
 // ---- 코드로 들어가기
-function looks() { $('#kinds').innerHTML = KINDS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k === look.kind}"><img src="img/${k}.webp" alt="" width="300" height="213">${KIND_NAMES[k]}</button>`).join(''); $('#hues').innerHTML = COLORS.map((c, i) => `<button type="button" data-h="${i}" style="--c:${c}" aria-label="색 ${i + 1}" aria-pressed="${i === look.hue}"></button>`).join(''); }
+function looks() { $('#kinds').innerHTML = KINDS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k === look.kind}"><img src="img/${k}.webp" loading="lazy" alt="" width="300" height="213">${KIND_NAMES[k]}</button>`).join(''); $('#hues').innerHTML = COLORS.map((c, i) => `<button type="button" data-h="${i}" style="--c:${c}" aria-label="색 ${i + 1}" aria-pressed="${i === look.hue}"></button>`).join(''); }
 $('#kinds').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) { look.kind = k; look.hue = BEST[k]; save(); looks(); } }; $('#hues').onclick = e => { const h = e.target.dataset.h; if (h) { look.hue = +h; save(); looks(); } };
 $('#nameIn').value = look.name; $('#codeIn').oninput = e => e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
 $('#joinF').onsubmit = e => { e.preventDefault(); const code = $('#codeIn').value, say = t => $('#joinMsg').textContent = t; if (code.length === 6) return go('ban-' + code); if (code.length !== 5) { say('숫자 다섯 자리나 여섯 자리를 넣어 주세요'); return $('#codeIn').focus(); }

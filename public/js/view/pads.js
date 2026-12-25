@@ -1,5 +1,5 @@
 // 젤리 발판: 밟으면 꿀렁이고, 틀리면 축 늘어졌다가 떨어진다.
-import { T, inst, mat, vinyl, paint, merge, Billboards, canvas, clamp, damp, backOut, drawMath, CHOICE } from './kit.js';
+import { T, inst, mat, vinyl, paint, merge, Billboards, canvas, clamp, damp, backOut, drawMath, CHOICE, mtx } from './kit.js';
 import { layoutOf, fallTime, tileAt, holesOf, HOLE_OPEN, HOLE_WARN, HEX, SEA_Y, barAngle, barOn, rainDrop, RAIN_FALL, RAIN_GAP, RAIN_R } from '../core/layout.js';
 import { F } from '../core/physics.js';
 const N = 260, HUB = ['#f4fbf6', '#dff3ea'];
@@ -44,7 +44,7 @@ export class Pads {
         const shake = holes?.has(i) && now > rd.decideAt + HOLE_WARN || q.zone < 0 && rd.phase === 'decide' && left < 3000; if (shake) { y += Math.sin(now * .045 + i) * .05; rz = Math.sin(now * .05 + i * 2) * .06; }
         if (rev && q.zone === rd.answer) { const e = (now - rd.revealAt) / 1000 - q.d * .07; if (e > 0) y += Math.sin(Math.min(e * 7, Math.PI * 4)) * .3 * Math.exp(-e * .9); }
       }
-      s.w = 0; this.mesh.setMatrixAt(i, mat(q.x, y, q.z, sx, sy, sx, 0, 0, rz));
+      s.w = 0; this.mesh.setMatrixAt(i, mtx(q.x, y, q.z, sx, sy, sx, 0, 0, rz));
       const c = this.c.set(q.zone < 0 ? HUB[i % 2] : CHOICE[q.zone]); if (q.zone >= 0) c.offsetHSL(0, 0, (q.h - .5) * .05 - .02);
       if (rd.gimmick === 'ice' && (rd.phase === 'decide' || rd.phase === 'lock')) c.lerp(new T.Color('#e4faff'), .3); this.mesh.setColorAt(i, c);
     });
@@ -52,11 +52,11 @@ export class Pads {
     // 보기 말풍선
     this.signs.begin(); if (rd.c && ['decide', 'lock', 'reveal'].includes(rd.phase)) rd.c.forEach((_, i) => { const c = L.centers[i], e = (now - rd.decideAt) / 1000 - i * .08, good = rev && i === rd.answer, bad = rev && i !== rd.answer, d = bad ? (now - rd.revealAt) / 1000 : 0; const p = clamp(e / .35), sz = c.z + (c.z > 1 ? .4 : -1.6), hide = me && Math.abs(me.x - c.x) < 3 && me.z < sz + .6 && me.z > sz - 5.5; this.signs.add(c.x, 2.2 + Math.sin(this.t * 2 + i) * .12 + (good ? Math.abs(Math.sin(this.t * 6)) * .6 : 0) - d * d * 14, sz, 4.2, 2.1, i, bad ? clamp(1.2 - d) : hide ? .3 : .97, p < 1 ? backOut(p) : good ? 1.25 : 1); }); this.signs.end();
     this.bars.forEach((o, k) => { const on = barOn(rd, now) && k < L.n; o.visible = on; if (!on) return; const c = L.centers[k], g = Math.min(1, (now - rd.decideAt - 900) / 400); o.position.set(c.x, .42, c.z); o.rotation.y = -barAngle(rd, now, k); o.bar.scale.set(L.bar * 2 * g, 1, 1); });
-    let n = 0; if (rd.gimmick === 'rain' && rd.phase === 'decide') { const i0 = Math.floor((now - rd.decideAt - 1500 - RAIN_FALL) / RAIN_GAP); for (let i = Math.max(0, i0); i < i0 + 8 && n < 12; i++) { const p = rainDrop(rd, i), k = (p.land - now) / RAIN_FALL; if (k > 1 || k < -.12) continue; if (k < 0) { if (this.hit !== i) { this.hit = i; fx.drip(p.x, .3, p.z, '#8fe3ff', 12); cb?.('plop'); } } const h = Math.max(0, k), sq = k < 0 ? .45 : 1.15; this.drops.setMatrixAt(n, mat(p.x, h * 17 + .8 * sq, p.z, .9 / Math.sqrt(sq), .9 * sq, .9 / Math.sqrt(sq))); const r = RAIN_R * (1.15 - h * .7); this.dsh.setMatrixAt(n++, mat(p.x, .05, p.z, r, 1, r)); } } else this.hit = -1;
+    let n = 0; if (rd.gimmick === 'rain' && rd.phase === 'decide') { const i0 = Math.floor((now - rd.decideAt - 1500 - RAIN_FALL) / RAIN_GAP); for (let i = Math.max(0, i0); i < i0 + 8 && n < 12; i++) { const p = rainDrop(rd, i), k = (p.land - now) / RAIN_FALL; if (k > 1 || k < -.12) continue; if (k < 0) { if (this.hit !== i) { this.hit = i; fx.drip(p.x, .3, p.z, '#8fe3ff', 12); cb?.('plop'); } } const h = Math.max(0, k), sq = k < 0 ? .45 : 1.15; this.drops.setMatrixAt(n, mtx(p.x, h * 17 + .8 * sq, p.z, .9 / Math.sqrt(sq), .9 * sq, .9 / Math.sqrt(sq))); const r = RAIN_R * (1.15 - h * .7); this.dsh.setMatrixAt(n++, mtx(p.x, .05, p.z, r, 1, r)); } } else this.hit = -1;
     this.drops.count = this.dsh.count = n; this.drops.visible = this.dsh.visible = n > 0; this.drops.instanceMatrix.needsUpdate = this.dsh.instanceMatrix.needsUpdate = true;
     this.extras(0, gifts);
   }
   extras(dt, gifts) {
-    this.t += dt; let q = 0; for (const o of gifts) if (q < 12) this.gift.setMatrixAt(q++, mat(o.x, .75 + Math.sin(this.t * 3 + o.i) * .14, o.z, 1, 1, 1, .3, this.t * 1.6 + o.i, .2)); this.gift.count = q; this.gift.visible = q > 0; this.gift.instanceMatrix.needsUpdate = true;
+    this.t += dt; let q = 0; for (const o of gifts) if (q < 12) this.gift.setMatrixAt(q++, mtx(o.x, .75 + Math.sin(this.t * 3 + o.i) * .14, o.z, 1, 1, 1, .3, this.t * 1.6 + o.i, .2)); this.gift.count = q; this.gift.visible = q > 0; this.gift.instanceMatrix.needsUpdate = true;
   }
 }

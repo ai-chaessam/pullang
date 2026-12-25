@@ -1,5 +1,5 @@
 // 구르는 통 건너기의 화면: 방석 통, 뚜껑, 졸린 혹, 꽈배기 담장, 미끌미끌 슬라임. 모양은 블렌더에서 만든 models/roll.glb
-import { T, U, mat, Billboards, toy, colored, loadShapes, clamp, damp, backOut, CHOICE } from './kit.js';
+import { T, U, mat, Billboards, toy, colored, loadShapes, clamp, damp, backOut, CHOICE, mtx } from './kit.js';
 import { R, W, PADS, EDGE, spin, columns, lids, opening, bumps, walls, wallLen, risen, segOf, segX, surf, tilt } from '../core/roll.js';
 import { SEA_Y } from '../core/layout.js';
 const PAD = Math.PI * 2 / PADS, SLIME = '#7a35e8', NAP = ['#ff9ec4', '#8fd8ff', '#ffd76a', '#a5e887', '#c9a6ff'].map(c => new T.Color(c));
@@ -57,17 +57,17 @@ export class Drum {
     });
     if (open && this.done !== rd.revealAt) { this.done = rd.revealAt; if (now - rd.revealAt < 1500) { const x = segX(rd.answer, n); fx.confetti(x, 1.5, -1, 90, 11); fx.ring(x, .4, 0, wide * .8, .8, '#ffffff'); } }
     const turn = i => this.seg[i].a + this.seg[i].off, pop = i => .94 + .06 * backOut(this.seg[i].pop), paint = (m, k, i) => m.setColorAt(k, c.set(CHOICE[i])), state = (b, k, i) => { const s = this.seg[i]; b.setXYZW(k, s.slime, i * 3.7, 0, s.glow); };
-    C.forEach((q, k) => { const p = pop(q.seg); this.col.setMatrixAt(k, mat(q.x, -R, 0, q.w / 3, p, p, turn(q.seg) + q.turn * PAD)); paint(this.col, k, q.seg); state(this.cs, k, q.seg); }); this.col.count = C.length;
-    for (let i = 0; i < n; i++) for (const s of [0, 1]) { const k = i * 2 + s, x = -W + i * wide + (s ? wide - EDGE : EDGE), p = pop(i); this.edge.setMatrixAt(k, mat(x, -R, 0, 1, p, p, turn(i), s ? 0 : Math.PI)); paint(this.edge, k, i); state(this.es, k, i); } this.edge.count = n * 2; this.cs.needsUpdate = this.es.needsUpdate = true;
+    C.forEach((q, k) => { const p = pop(q.seg); this.col.setMatrixAt(k, mtx(q.x, -R, 0, q.w / 3, p, p, turn(q.seg) + q.turn * PAD)); paint(this.col, k, q.seg); state(this.cs, k, q.seg); }); this.col.count = C.length;
+    for (let i = 0; i < n; i++) for (const s of [0, 1]) { const k = i * 2 + s, x = -W + i * wide + (s ? wide - EDGE : EDGE), p = pop(i); this.edge.setMatrixAt(k, mtx(x, -R, 0, 1, p, p, turn(i), s ? 0 : Math.PI)); paint(this.edge, k, i); state(this.es, k, i); } this.edge.count = n * 2; this.cs.needsUpdate = this.es.needsUpdate = true;
     // 통 겉면의 자리 (각도 f, 높이 h)
-    const on = (x, f, h, sx, sy = sx, sz = sx, ry = 0) => M.copy(mat(x, -R, 0, 1, 1, 1, f)).multiply(mat(0, R + h, 0, sx, sy, sz, 0, ry));
+    const on = (x, f, h, sx, sy = sx, sz = sx, ry = 0) => M.copy(mtx(x, -R, 0, 1, 1, 1, f)).multiply(mtx(0, R + h, 0, sx, sy, sz, 0, ry));
     const op = opening(rd, now); let m = 0; for (const o of lids(rd)) { const k = o.fix ? 0 : op, s = Math.max(.001, 1 - k * k); this.lid.setMatrixAt(m, on(o.x, o.f + turn(o.seg), -.06 - k * 1.9 + (k > 0 && k < .35 ? .35 * Math.sin(k / .35 * 3.14) : 0), s * o.w / 3, s, s, k * 5)); this.lid.setColorAt(m++, c.set('#ffffff')); } this.lid.count = m;
     const up = risen(rd, now), grow = Math.max(.001, backOut(up)); m = 0;
     bumps(rd).forEach((o, i) => { const f = o.f + turn(o.seg), y = surf(R * Math.sin(f)); let hit = this.bz.get(i) || 0; for (const a of bodies) if (Math.cos(f) > 0 && Math.hypot(a.x - o.x, a.z - R * Math.sin(f)) < 1.75 && Math.abs(a.y - y) < 1.4) hit = Math.max(hit, .8); hit = damp(hit, 0, 3, dt); this.bz.set(i, hit);
       const b = Math.sin(t * 2.2 + i) * .05 + Math.sin(t * 26) * hit * .16; this.bump.setMatrixAt(m, on(o.x, f, -.08, grow * (1 - b * .6), grow * (1 + b), grow * (1 - b * .6), Math.sin(i * 7) * .4)); this.bump.setColorAt(m++, NAP[i % 5]); }); this.bump.count = m;
     for (const k in this.wall) { const w = this.wall[k]; m = 0; if (+k === n) for (const o of walls(rd)) { w.setMatrixAt(m, on(o.x, o.f + turn(o.seg), -.08, grow, grow, grow)); w.setColorAt(m++, c.set('#ffffff')); } w.count = m; }
-    [-1, 1].forEach((s, i) => this.candy.setMatrixAt(i, mat(s * (W + .62), -R, 0, 1, 1, 1, turn(i ? n - 1 : 0) * .5))); this.candy.count = 2;
-    m = 0; for (let i = 1; i < n; i++) { const p = 1 + lock * .075; this.beads.setMatrixAt(m++, mat(-W + i * wide, -R, 0, 1 + lock * .5, p, p, t * .1)); } this.beads.count = m;
+    [-1, 1].forEach((s, i) => this.candy.setMatrixAt(i, mtx(s * (W + .62), -R, 0, 1, 1, 1, turn(i ? n - 1 : 0) * .5))); this.candy.count = 2;
+    m = 0; for (let i = 1; i < n; i++) { const p = 1 + lock * .075; this.beads.setMatrixAt(m++, mtx(-W + i * wide, -R, 0, 1 + lock * .5, p, p, t * .1)); } this.beads.count = m;
     for (const q of [this.col, this.edge, this.lid, this.bump, this.candy, this.beads, ...Object.values(this.wall)]) { q.visible = q.count > 0; if (q.visible) q.instanceMatrix.needsUpdate = q.instanceColor.needsUpdate = true; }
     // 보기 표지판
     this.signs.begin(); if (rd.c && ['decide', 'lock', 'reveal'].includes(ph)) rd.c.forEach((_, i) => { const e = (now - rd.decideAt) / 1000 - i * .08, p = clamp(e / .35), good = open && i === rd.answer, bad = open && !good, w = Math.min(5, wide - .8), far = 1 + .75 * (clamp(Math.hypot(focus.y + 1, focus.z + 7.6) / 17, .7, 2.6) - 1), keep = Math.min(1, (wide - .35) / (w * far)); this.signs.add(segX(i, n), -1.3 + (good ? Math.abs(Math.sin(t * 6)) * .5 : 0), -7.6, w, w / 2, i, bad ? .35 : 1, (p < 1 ? backOut(p) : good ? 1.12 : 1) * keep); }); this.signs.end();

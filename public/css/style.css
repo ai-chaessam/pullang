@@ -1,6 +1,4 @@
-@font-face{font-family:Pretendard;src:url(../fonts/pretendard-medium.woff2) format('woff2');font-weight:100 500;font-display:swap}
-@font-face{font-family:Pretendard;src:url(../fonts/pretendard-bold.woff2) format('woff2');font-weight:600 900;font-display:swap}
-@font-face{font-family:Jalnan;src:url(../fonts/jalnan.woff2) format('woff2');font-display:swap}
+@import "fonts.css";
 /* 색은 뽑기 기계 그림에서: 빨간 기둥, 노란 전구, 청록 유리, 말랑이 뒤 민트, 짙은 글자 */
 :root{--ink:#103d45;--tomato:#ef3f36;--lemon:#ffc927;--glass:#19b9bd;--mint:#d5fce6;--fat:Jalnan,Pretendard,sans-serif;--t:env(safe-area-inset-top,0px);--b:env(safe-area-inset-bottom,0px);--l:env(safe-area-inset-left,0px);--r:env(safe-area-inset-right,0px)}
 *{box-sizing:border-box;margin:0;padding:0;min-width:0;-webkit-tap-highlight-color:transparent}

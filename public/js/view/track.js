@@ -1,5 +1,5 @@
 // 문 뚫고 달리기의 길: 젤리 발판, 장애물, 늘어나는 젤리 문
-import { T, inst, mat, vinyl, paint, merge, Billboards, canvas, clamp, damp, lerp, backOut, CHOICE } from './kit.js';
+import { T, inst, mat, vinyl, paint, merge, Billboards, canvas, clamp, damp, lerp, backOut, CHOICE, mtx } from './kit.js';
 import { rollBar } from './pads.js';
 import { LEN, W, GATE, PLAZA, WALL, BLOCK, TRAMP, z0, laneOf, laneX, courseOf, floorAt, spinners, spinAngle, blocks, tramps, stretch, opened } from '../core/door.js';
 import { F } from '../core/physics.js';
@@ -30,7 +30,7 @@ export class Track {
     // 문틀 두 개(지금 문, 지나온 문)와 칸막이, 전구
     const rb = (w, h, d, r) => new T.RoundedBoxGeometry(w, h, d, 4, r);
     this.arch = [0, 1].map(() => { const o = new T.Group(), beam = new T.Mesh(merge([paint(rb(W * 2 + 3.4, 1.7, 1.7, .7), RED, mat(0, TOP + .8, 0)), paint(rb(W * 2 + 1, .7, .4, .18), WHITE, mat(0, TOP + .85, .82)), ...[-1, 1].map(s => paint(rb(1.9, TOP + 8, 1.9, .8), RED, mat(s * (W + .85), TOP / 2 - 3.4, 0)))]), vinyl({ roughness: .28, envMapIntensity: .9 }, .4)); beam.castShadow = true; o.add(beam);
-      const bulbs = inst(new T.SphereGeometry(.2, 12, 9), new T.MeshBasicMaterial({ color: '#fff3b8' }), 16, { cast: false }); for (let i = 0; i < 16; i++) bulbs.setMatrixAt(i, mat(-W + .5 + i * (W * 2 - 1) / 15, TOP + .85, 1.04)); bulbs.count = 16; o.add(bulbs); G.add(o); return o; });
+      const bulbs = inst(new T.SphereGeometry(.2, 12, 9), new T.MeshBasicMaterial({ color: '#fff3b8' }), 16, { cast: false }); for (let i = 0; i < 16; i++) bulbs.setMatrixAt(i, mtx(-W + .5 + i * (W * 2 - 1) / 15, TOP + .85, 1.04)); bulbs.count = 16; o.add(bulbs); G.add(o); return o; });
     this.post = inst(merge([paint(rb(.62, TOP, WALL + .5, .28), WHITE, mat(0, TOP / 2, WALL / 2 - .15)), paint(new T.SphereGeometry(.42, 16, 12), YEL, mat(0, 1.1, WALL + .2))]), vinyl({ roughness: .3 }, .4), 6); G.add(this.post);
     const dg = new T.BoxGeometry(1, TOP + .1, .34, 20, 16, 1).translate(0, TOP / 2, 0); this.doors = CHOICE.map(c => { const m = new T.Mesh(dg, membrane(c)); m.receiveShadow = true; m.renderOrder = 1; G.add(m); return Object.assign(m, { p: 0, v: 0 }); });
     this.signs = new Billboards(cv, 2, 4, 4, 9); G.add(this.signs.mesh);
@@ -52,17 +52,17 @@ export class Track {
     L.tiles.forEach((q, i) => {
       const s = st[i]; s.v += (-(s.y + s.w * .17) * 230 - s.v * 11) * sd; s.y += s.v * sd; s.w = 0; const b = q.k === 1 ? clamp((age - .15 - (q.u - 10) * .035 - q.h * .15) / .45) : 1, k = b < 1 ? Math.max(.001, backOut(b)) : 1; let y = s.y;
       if (open && q.k === 2 && laneOf(q.x, n) === rd.answer) { const e = (now - rd.revealAt) / 1000 - Math.abs(q.u - LEN) * .03; if (e > 0) y += Math.sin(Math.min(e * 8, Math.PI * 4)) * .25 * Math.exp(-e); }
-      this.tiles.setMatrixAt(i, mat(q.x, y, O - q.u, k * (1 - s.y * .22), k * (1 + s.y * .8), k * (1 - s.y * .22)));
+      this.tiles.setMatrixAt(i, mtx(q.x, y, O - q.u, k * (1 - s.y * .22), k * (1 + s.y * .8), k * (1 - s.y * .22)));
       const c = this.c, yard = q.k === 2 && q.u < LEN; if (yard) c.set(CHOICE[laneOf(q.x, n)]).lerp(new T.Color('#ffffff'), .42); else if (q.k === 1) c.copy(mid).lerp(new T.Color('#ffffff'), q.r % 2 ? 0 : .42); else c.set(q.r % 2 ? '#f4fbf6' : '#d3f0e6'); this.tiles.setColorAt(i, c);
     });
     this.tiles.count = L.tiles.length; this.tiles.instanceMatrix.needsUpdate = this.tiles.instanceColor.needsUpdate = true;
     const grow = clamp((age - .7) / .5), gk = grow < 1 ? Math.max(.001, backOut(grow)) : 1, sp = spinners(rd); this.spin.forEach((o, i) => { const q = sp[i]; o.visible = !!q; if (!q) return; o.position.set(q.x, .42, O - q.u); o.rotation.y = -spinAngle(rd, now, i); o.bar.scale.set(q.L * 2 * gk, 1, 1); });
-    let m = 0; for (const q of blocks(rd, now)) { const w = Math.sin(this.t * 9 + m) * .04; this.block.setMatrixAt(m++, mat(q.x, 0, O - q.u, gk * (1 + w), gk * (1 - w), gk * (1 + w))); } this.block.count = m; this.block.visible = m > 0; this.block.instanceMatrix.needsUpdate = true;
-    m = 0; for (const q of tramps(rd)) { const s = this.ts[m]; for (const a of bodies) if (a.f & F.AIR && a.y < 1.5 && Math.hypot(a.x - q.x, O - a.z - q.u) < TRAMP + .3) s.v = Math.max(s.v, 5); s.v += (-s.y * 260 - s.v * 9) * sd; s.y += s.v * sd; this.tramp.setMatrixAt(m++, mat(q.x, .02, O - q.u, gk, gk * (1 + s.y * 2.2), gk)); } this.tramp.count = m; this.tramp.visible = m > 0; this.tramp.instanceMatrix.needsUpdate = true;
+    let m = 0; for (const q of blocks(rd, now)) { const w = Math.sin(this.t * 9 + m) * .04; this.block.setMatrixAt(m++, mtx(q.x, 0, O - q.u, gk * (1 + w), gk * (1 - w), gk * (1 + w))); } this.block.count = m; this.block.visible = m > 0; this.block.instanceMatrix.needsUpdate = true;
+    m = 0; for (const q of tramps(rd)) { const s = this.ts[m]; for (const a of bodies) if (a.f & F.AIR && a.y < 1.5 && Math.hypot(a.x - q.x, O - a.z - q.u) < TRAMP + .3) s.v = Math.max(s.v, 5); s.v += (-s.y * 260 - s.v * 9) * sd; s.y += s.v * sd; this.tramp.setMatrixAt(m++, mtx(q.x, .02, O - q.u, gk, gk * (1 + s.y * 2.2), gk)); } this.tramp.count = m; this.tramp.visible = m > 0; this.tramp.instanceMatrix.needsUpdate = true;
     // 문
     if (open && this.pop !== rd.n) { this.pop = rd.n; if (now - rd.revealAt < 1500) { const x = laneX(rd.answer, n), hw = W / n; for (let i = 0; i < 26; i++) fx.drip(x + (Math.random() - .5) * hw * 1.7, .5 + Math.random() * (TOP - 1), O - LEN - 1, CHOICE[rd.answer], 3); fx.confetti(x, 2.5, O - LEN - 1.5, 80, 10); fx.ring(x, .12, O - LEN - 1, hw * 2.2, .7, CHOICE[rd.answer]); } this.doors.forEach((d, i) => { if (i !== rd.answer) d.v = -4; }); }
     this.arch[0].position.z = O - LEN; this.arch[1].position.z = O; const past = me && me.z < O - LEN - .4 && me.splat <= 0; this.arch[0].visible = !past;      // 지나온 문틀은 앞을 가리지 않게 치운다
-    this.sink = (rd.n || 1) > 1 && !me ? clamp((age - .2) / .9) : 1; this.arch[1].visible = this.sink < 1; this.arch[1].position.y = -this.sink * this.sink * 17; m = 0; const put = (z, n) => { for (let i = 1; i < n; i++) this.post.setMatrixAt(m++, mat(-W + i * 2 * W / n, 0, z)); }; if (!past) put(O - LEN, n); this.post.count = m; this.post.instanceMatrix.needsUpdate = true;
+    this.sink = (rd.n || 1) > 1 && !me ? clamp((age - .2) / .9) : 1; this.arch[1].visible = this.sink < 1; this.arch[1].position.y = -this.sink * this.sink * 17; m = 0; const put = (z, n) => { for (let i = 1; i < n; i++) this.post.setMatrixAt(m++, mtx(-W + i * 2 * W / n, 0, z)); }; if (!past) put(O - LEN, n); this.post.count = m; this.post.instanceMatrix.needsUpdate = true;
     const want = stretch(rd, now); this.doors.forEach((d, i) => {
       d.visible = i < n && !past && !(open && i === rd.answer); if (!d.visible) return; const lock = ph === 'lock', aim = lock ? want + (crowd[i] ? .35 : -.5) + Math.sin(now * .03 + i) * .07 * want : crowd[i] && ph === 'decide' ? .42 : .04; d.v += ((aim - d.p) * 170 - d.v * 8) * sd; d.p += d.v * sd; d.material.u.push.value = d.p;
       const w = 2 * W / n - .55; d.material.u.sx.value = w; d.scale.set(w, 1, 1); d.position.set(laneX(i, n), 0, O - LEN);
@@ -70,6 +70,6 @@ export class Track {
     this.signs.begin(); if (rd.c && !past && ['decide', 'lock', 'reveal'].includes(ph)) rd.c.forEach((_, i) => { const e = (now - rd.decideAt) / 1000 - i * .08, p = clamp(e / .35), good = open && i === rd.answer, bad = open && !good, z = O - LEN + 1.2, d = Math.hypot(z - focus.z, focus.y), keep = 1 / (1 + .75 * (clamp(d / 17, .7, 2.6) - 1)), w = Math.min(5.4, 2 * W / n - .15); this.signs.add(laneX(i, n), TOP - .35 + (good ? Math.abs(Math.sin(this.t * 6)) * .5 : 0), z, w, w / 2, i, bad ? .35 : good ? clamp((focus.z - z - 5) / 4) : 1, (p < 1 ? backOut(p) : good ? 1.12 : 1) * keep); }); this.signs.end();
     // 출발 막대
     const last = rd.n && rd.n === rd.total; [[GATE, wait], [LEN + GATE, !last]].forEach(([u, shut], i) => { const g = this.gates[i]; g.k = damp(g.k, shut ? 0 : 1, 7, dt); g.position.set(0, -g.k * 2.6, O - u); g.visible = g.k < .97; });
-    this.goal.visible = !!last; this.goal.position.z = O - LEN - 6; m = 0; const p0 = Math.ceil((focus.z + 8) / (LEN / 3)); for (let i = 0; i < 8; i++) for (const s of [-1, 1]) this.poles.setMatrixAt(m++, mat(s * 13.5, 0, (p0 - i) * LEN / 3)); this.poles.count = m; this.poles.instanceMatrix.needsUpdate = true;
+    this.goal.visible = !!last; this.goal.position.z = O - LEN - 6; m = 0; const p0 = Math.ceil((focus.z + 8) / (LEN / 3)); for (let i = 0; i < 8; i++) for (const s of [-1, 1]) this.poles.setMatrixAt(m++, mtx(s * 13.5, 0, (p0 - i) * LEN / 3)); this.poles.count = m; this.poles.instanceMatrix.needsUpdate = true;
   }
 }

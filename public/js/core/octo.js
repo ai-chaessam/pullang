@@ -75,6 +75,7 @@ export function post(b, rd, now, dt) {
     if (o.k === 'slam' && fresh < 170 && !did.has(o.i) && b.y < 1.6) { did.add(o.i); bonk(b, nx * 9, nz * 9, 5.5); b.ev.push('squash'); continue; }
     if (b.y < 1.05) { b.x += nx * (m - e); b.z += nz * (m - e); const v = b.vx * nx + b.vz * nz; if (v < 0) { b.vx -= nx * v; b.vz -= nz * v; } } else if (b.y < 1.5 && b.vy <= 0 && e < C.w) { b.y = 1.3; b.vy = 0; b.ground = true; return; }
   }
+  d = Math.hypot(b.x, b.z); if (d > out) { b.x *= out / d; b.z *= out / d; }      // 누운 다리 끝에 밀려도 광장 밖으로는 안 나간다
   if (b.y < 0) b.y = 0; if (b.y <= 0 && b.vy <= 0) { if (!was && b.vy < -2.5) b.ev.push('land'); b.y = 0; b.vy = 0; b.ground = true; } else if (b.y > .02) b.ground = false;
 }
 export function bonk(b, vx, vz, vy) { Object.assign(b, { vx, vz, vy, ground: false, stun: STUN, dashT: 0 }); b.ev.push('bonk'); }
