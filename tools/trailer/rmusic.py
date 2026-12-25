@@ -1,6 +1,6 @@
 # 릴스 음악: python3 rmusic.py a|b|c . 악기와 효과음은 music.py 의 것을 그대로 쓰고 곡 짜임만 새로 만든다 (모두 직접 만든 소리와 CC0 효과음)
 import sys,os,json
-R=sys.argv[1]; TOT=dict(a=68,b=63,c=56)[R]
+R=sys.argv[1]; TOT=dict(a=68,b=63,c=56,d=60)[R]
 src=open('music.py',encoding='utf8').read(); head=src[:src.index('# ==== 0~8 바다')].replace('BEATS=183',f'BEATS={TOT}'); exec(head)
 exec(src[src.index('def calm('):src.index("calm(96,")])
 def stop(at,all=False): # 여기서 음악을 뚝 끊는다 (뒤에 넣을 것은 그대로)
@@ -109,6 +109,25 @@ if R=='c':
     for i in range(10): put(fx,plop(420+i*45),b(44)+i*.045,.24,.6*(-1)**i)
     rise(45,47,.36); fill(46,4,.22); stop(46.9); end(47)
     VO=[('c1',.05),('c2',2.7),('c3',4.3),('c4',10.25),('c5',13.2),('c6',19.3),('c7',21.85),('c8',25.5),('c9',31.25),('c10',34.5),('c11',44.4),('c12',48.4)]
+if R=='d':
+    # 0~5 실사: 교실이 들썩이는 느낌만 (북과 통통 소리), 5 에서 카트로 쾅
+    put(dr,crash(),0,.5); put(dr,boom(),0,.7)
+    for q in range(5): K(b(q),.8); put(dr,clap(),b(q+.5),.4); put(bs,bass((35,38,31,33,33)[q],.4*B),b(q),.34)
+    for i,n in enumerate((74,78,81,83,81,86,83,88,85,90)): put(le,marimba(n,.3),b(i/2),.28,.4*(-1)**i)
+    rise(1,5,.42)
+    for i in range(12): put(dr,snare(1+i*.03),b(3.5+i/8),.06+.018*i)
+    stop(4.93); put(dr,crash(),b(5),1.0); put(dr,boom(),b(5),.9); bar(5,'Bm'); bar(9,('G','G')); stop(11); hit(11,.4); bar(11,('D','A'))
+    G('kart.boost',5.05,.38); G('loops.e3',5,.09,cut=6); G('kart.trick',8.2,.34); G('kart.boost',8.5,.3,.3)
+    for q in(5.23,6.23,7.23): thud(q,.8)
+    for i in range(10): put(fx,plop(420+i*45),b(11)+i*.045,.24,.6*(-1)**i)
+    hit(15,.45); bar(15,'Bm'); bar(19,'G'); bar(23,'D'); bar(27,('G','A')); bar(31,('A','A')); stop(33)
+    G('octo.octoko',15.05,.26,sp=1.35); G('octo.slam',17.0,.5,pk=True); G('gulp.uhoh',18.2,.2); G('gulp.chomp',20.5,.55,pk=True); hit(18,.3); hit(21,.35)
+    G('snow.rumble',21.05,.34); G('snow.pow',22.5,.26); G('snow.puff',23.3,.28); hit(24,.35); G('hide.thunder',24.7,.42); G('hide.swoop',25.8,.24); hit(27,.35); G('moon.claim2',28.1,.44); G('moon.bloom',28.7,.3); hit(30,.35); G('cook.hot',30.1,.32); G('cook.coin',31.3,.34); G('cook.king',31.5,.22)
+    put(dr,crash(),b(33),.45); calm(33,('G','A','Bm','G','A'),1.2); stop(43.95); ui_pick(33,.76); ui_map(36); ui_qr(40)
+    put(dr,kick(),b(43),.5)
+    put(fx,boing(420,120,.45),b(44),.30); put(le,marimba(74,.4),b(44.9),.3); put(le,marimba(69,.4),b(45.4),.3)
+    put(dr,crash(),b(46),.45); calm(46,('G','A','Bm'),1.25); rise(49,51,.36); stop(50.92); put(fx,whoosh(.6,1700),b(46)+.62,.3); G('sfx.good',49.2,.3); end(51)
+    VO=[]
 # ==== 섞기
 ir=np.stack([noise(1.5),noise(1.5)],1)*np.exp(-T(1.5)*4.2)[:,None]; ir=filt(ir,[300,7000],'band'); ir/=np.sqrt((ir**2).sum(0))
 rev=lambda x,g:np.stack([fftconvolve(x[:,i],ir[:,i])[:N] for i in(0,1)],1)*g
@@ -129,7 +148,7 @@ for j,(k,at) in enumerate(VO):
     i=int(b(at)*SR); x=x[:N-i]; vo[i:i+len(x)]+=x; on[max(0,i-int(.08*SR)):i+len(x)+int(.06*SR)]=1; LS.append([k,round(b(at),2),round(b(at)+len(x)/SR-.05,2)])
 for p,q in zip(LS,LS[1:]):
     if p[2]>q[1]+.02: print('겹침',p,q)
-json.dump(LS,open(f'lines_{R}.json','w')); print(R,LS[-1],round(DUR,2))
+json.dump(LS,open(f'lines_{R}.json','w')); print(R,LS[-1:],round(DUR,2))
 k=np.hanning(int(.16*SR)); on=fftconvolve(on,k/k.sum(),'same')[:N]; g0=np.percentile(np.abs(mix),99.6)
 def out(name,m):
     m=filt(m,28,'high'); m=np.tanh(m*.92)*.93; f=int(.35*SR); m=m[:int(DUR*SR)]; m[-f:]*=np.linspace(1,0,f)[:,None]**1.2; wavfile.write(name,SR,(np.clip(m,-1,1)*32000).astype(np.int16))
