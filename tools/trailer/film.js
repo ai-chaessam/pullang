@@ -1,5 +1,5 @@
 // 촬영장: 진짜 게임(GameRoom + Play)을 가상 시계로 돌리고 영화 카메라로 찍는다
-import { T, U, clamp, lerp, damp } from '/js/view/kit.js'; import { Stage } from '/js/view/stage.js'; import { Play } from '/js/play.js'; import { GameRoom, KINDS, BEST_HUE } from '/js/core/game.js'; import { Post } from '/t/post.js'; import { SHOTS } from '/t/shots.js'; import * as KC from '/js/core/kart.js';
+import { T, U, clamp, lerp, damp } from '/js/view/kit.js'; import { Stage } from '/js/view/stage.js'; import { Play } from '/js/play.js'; import { GameRoom, KINDS, BEST_HUE } from '/js/core/game.js'; import { pickQuestions } from '/q/bank.js'; import { Post } from '/t/post.js'; import { SHOTS } from '/t/shots.js'; import * as KC from '/js/core/kart.js';
 import { LEN as DL } from '/js/core/door.js';
 const q = Object.fromEntries(new URLSearchParams(location.search)), W = +q.w || 1280, H = +q.h || 720, c = document.getElementById('c');
 let sd = +q.seed || 7; const rnd = Math.random; const seed = n => { sd = n; Math.random = () => { sd |= 0; sd = sd + 0x6D2B79F5 | 0; let t = Math.imul(sd ^ sd >>> 15, 1 | sd); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
@@ -10,7 +10,7 @@ const stage = await Stage.create(c, '/models/malang.glb'); stage.max = stage.q =
 const M3 = { kart: 'kart', last: 'cake', roll: 'drum', tail: 'yard', snow: 'snow', octo: 'octo', hide: 'hide', gulp: 'gulp', cook: 'cook', moon: 'moon' }[S.set.map]; if (M3) await stage[M3].load(M3 === 'yard' ? stage.world : M3 === 'cake' || M3 === 'drum' ? undefined : stage);
 const post = new Post(r, W, H, +(q.ms ?? 4)); let now = 1.7e12, live = false, C = null; const snd = [];
 const sound = { on: true, play: (n, k = 1) => snd.push([now, n, k]), setMood() {}, engine() {}, say() {}, stop() {} }, ui = {}, input = { read: () => ({ x: 0, z: 0, jump: false, dash: false, emote: null, ball: false }) };
-const play = new Play(stage, input, sound, ui); const g = new GameRoom({ solo: true, settings: S.set, now: () => now, send: (c, m) => play.on(JSON.parse(JSON.stringify(m))) }); let tick = now; performance.now = () => now; [...g.players.values()].forEach((p, i) => { const o = S.cast || ['star', 'flower', 'glitter', 'fish', 'pudding', 'slime', 'mochi', 'cheese']; p.kind = o[i % 8]; p.hue = i < 8 ? BEST_HUE[p.kind] : [6, 2, 3, 0, 5, 1, 9, 4][(i * 3 + (i >> 3)) % 8]; });
+const play = new Play(stage, input, sound, ui); const g = new GameRoom({ solo: true, settings: S.set, deal: pickQuestions, now: () => now, send: (c, m) => play.on(JSON.parse(JSON.stringify(m))) }); let tick = now; performance.now = () => now; [...g.players.values()].forEach((p, i) => { const o = S.cast || ['star', 'flower', 'glitter', 'fish', 'pudding', 'slime', 'mochi', 'cheese']; p.kind = o[i % 8]; p.hue = i < 8 ? BEST_HUE[p.kind] : [6, 2, 3, 0, 5, 1, 9, 4][(i * 3 + (i >> 3)) % 8]; });
 play.open({ now: () => now, send: m => g.onMsg('me', m), close() {} }); g.attach('me'); g.onMsg('me', { t: 'join', host: true });
 stage.cam.near = .2; stage.cam.far = S.far || 400;
 // 카메라 손에 넘기기

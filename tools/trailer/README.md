@@ -1,14 +1,15 @@
 # 소개 영상 만들기
 
-진짜 게임(규칙, 3D 화면)을 가상 시계로 돌리고 영화 카메라로 찍는다. 음악은 `music.py` 가 직접 만들고, 게임 소리는 `public/audio/` 의 효과음을 그대로 쓴다. 138.46박자, 한 박이 13장(1초에 30장), 모두 147박(63.7초).
+진짜 게임(규칙, 3D 화면)을 가상 시계로 돌리고 영화 카메라로 찍는다. 음악은 `music.py` 가 직접 만들고, 게임 소리는 `public/audio/` 의 효과음을 그대로 쓴다. 138.46박자, 한 박이 13장(1초에 30장), 모두 183박(79.3초). 앞쪽은 게임 장면, 96박부터 152박까지는 플랫폼 소개(마우스가 진짜 사이트 화면을 누르고 더빙이 설명한다), 그 뒤는 빠른 컷과 로고다.
 
 1. `node tools/trailer/vend.mjs` (촬영용 three.js)
 2. `node tools/trailer/srv.cjs` (촬영장, 8797 번. 켜 둔 채로 다음을 한다)
 3. `tools/trailer/batch.sh 1920 1080 hd` (장면을 모두 찍는다. 아주 오래 걸린다. 장면 이름을 뒤에 적으면 그것만 찍는다. 장면 하나를 먼저 볼 때는 `look.cjs`)
-4. `node tools/trailer/ui.cjs` (문제 푸는 휴대폰 화면), `node tools/trailer/pick.cjs` (퀴즈 고르는 화면). 먼저 `out/phone`, `out/ui` 폴더를 만들고 `tools/trailer` 안에서 돌린다
-5. `tools/trailer/fin.sh` (자막, 로고, 전환을 얹는다. `out/fin`)
-6. `python3 tools/trailer/music.py` (numpy, scipy, ffmpeg 가 있어야 한다. `tools/trailer` 안에서 돌리면 `music.wav` 가 나온다)
-7. `tools/trailer/enc.sh 1080` 과 `enc.sh 720` (영상 파일을 만들어 `public/video/` 로 옮긴다)
+4. `node tools/trailer/ui.cjs` (문제 푸는 휴대폰 화면). 먼저 `out/phone`, `out/ui` 폴더를 만들고 `tools/trailer` 안에서 돌린다. 마우스 장면의 화면은 `npx wrangler dev --port 8799` 를 켜고 `seed.mjs`(지어낸 반과 기록)를 넣은 다음 `node pages.cjs pick`(그리고 `lib`, `map`, `our`, `ban`)과 `node redo.cjs`(틀린 문제 다시 풀기) 로 찍는다
+5. 더빙: `python vo.py <Supertonic 3 모델 폴더> 1.15` 를 `tools/trailer` 안에서 돌리면 `vo_*.wav` 가 나온다. 사용자가 고른 목소리는 열 번째로 들려준 sid 6 이다. 말의 길이가 바뀌면 `comp.html` 의 `PG`(누르는 시각, 카메라, 자막)도 맞춘다
+6. `tools/trailer/fin.sh` (자막, 로고, 전환을 얹는다. `out/fin`)
+7. `python3 tools/trailer/music.py` (numpy, scipy, ffmpeg 가 있어야 한다. `tools/trailer` 안에서 돌리면 `music.wav` 와, 더빙이 얹힌 `music-vo.wav` 가 나온다)
+8. `tools/trailer/enc.sh 1080` 과 `enc.sh 720` (더빙이 있는 것과 없는 것 `-n` 을 함께 만든다. 고른 것을 `public/video/` 로 옮긴다)
 
 - 장면과 카메라: `shots.js`(처음 여섯 맵), `scenes.js`(눈싸움부터 달나라까지), 초점과 빛 번짐: `post.js`
 - 순서와 자막: `comp.html` 의 `CUT`(장면마다 몇 박), `MAP`(맵 이름과 말). 박 수를 바꾸면 `batch.sh` 의 장 수와 `music.py` 의 박 번호도 맞춘다.

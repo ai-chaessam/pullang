@@ -100,7 +100,7 @@ function list() {
   act('#pwRm', async () => { if (!await sure('서버에 맡긴 이름을 지울까요?', '이 기기에 있는 이름은 그대로 남아요. 다른 기기에서는 이름을 새로 열 수 없어요.', '이름 지우기')) return; await api('teacher/vault', 'DELETE'); me.vault = null; store.set('malang.vault', null); store.set('malang.roll', {}); toast('서버에 맡긴 이름을 지웠어요'); list(); });
   // 이름을 서버에 맡겼으면, 로그아웃할 때 이 기기의 이름은 저절로 지운다
   act('#out', async () => { let safe = false; if (keyOf()) try { await syncAll(); safe = true; } catch (e) { console.error('names', e.message); } await api('logout', 'POST'); if (safe) { wipe(); toast('로그아웃하고 이 기기의 학생 이름도 지웠어요'); } const had = Object.keys(store.get('malang.names', {})).length; if (had && await sure('이 기기에 적어 둔 학생 이름도 지울까요?', '학교에서 함께 쓰는 컴퓨터라면 지우는 게 좋아요. 지우면 다시 적어야 해요.', '이름 지우기')) wipe(); me = null; store.set('malang.teacher', 0); ctx.chosen(0); show(ctx, ''); });
-  act('#bye', async () => { if (!await sure('모두 지우고 탈퇴할까요?', '만든 반과 학생, 수업 기록, 직접 만든 퀴즈가 모두 사라지고 되돌릴 수 없어요.', '모두 지우기')) return; await api('teacher', 'DELETE'); wipe(); me = null; store.set('malang.teacher', 0); ctx.chosen(0); toast('모두 지웠어요'); show(ctx, ''); });
+  act('#bye', async () => { if (!await sure('모두 지우고 탈퇴할까요?', '만든 반과 학생, 수업 기록, 직접 만든 퀴즈와 라이브러리에 나눈 퀴즈가 모두 사라지고 되돌릴 수 없어요.', '모두 지우기')) return; await api('teacher', 'DELETE'); wipe(); me = null; store.set('malang.teacher', 0); ctx.chosen(0); toast('모두 지웠어요'); show(ctx, ''); });
 }
 
 // ---- 반 화면

@@ -4,7 +4,7 @@ import json,subprocess,sys
 import numpy as np
 from scipy.signal import butter, sosfilt, fftconvolve
 from scipy.io import wavfile
-SR=48000; B=13/30; BEATS=147; DUR=BEATS*B; N=int(SR*(DUR+1.5)); rng=np.random.default_rng(3)
+SR=48000; B=13/30; BEATS=183; DUR=BEATS*B; N=int(SR*(DUR+1.5)); rng=np.random.default_rng(3)
 hz=lambda n:440*2**((n-69)/12)
 def buf(): return np.zeros((N,2))
 def filt(x,f,kind='low',o=2): return sosfilt(butter(o,np.clip(np.array(f)/(SR/2),1e-4,.99),kind,output='sos'),x,axis=0)
@@ -70,7 +70,8 @@ def theremin(ns,d): # 으스스한 노랫소리: (박, 음) 사이를 미끄러�
     t=T(d); f=np.interp(t,[a*B for a,_ in ns],[hz(n) for _,n in ns]); f*=1+.012*np.sin(2*np.pi*5.8*t); p=2*np.pi*np.cumsum(f)/SR; return (np.sin(p)+.22*np.sin(2*p)+.08*np.sin(3*p))*adsr(t,.09,.25,d)
 # ---- 버스
 dr,mu,le,fx,bs,gm=buf(),buf(),buf(),buf(),buf(),buf(); duck=np.ones(N)
-b=lambda x:x*B
+Z=0 # 뒤쪽 장면을 통째로 미는 박 수
+b=lambda x:(x+Z)*B
 def K(t,g=1.0): put(dr,kick(),t,.92*g); i=int(t*SR); m=int(.3*SR); e=1-.78*g*np.exp(-np.arange(m)/SR*11); duck[i:i+m]=np.minimum(duck[i:i+m],e[:max(0,min(m,N-i))])
 # ---- 진짜 게임 효과음: 이름, 박, 세기, 왼쪽 오른쪽
 AT=json.load(open('../../public/audio/sfx.json')); SH={}
@@ -186,21 +187,27 @@ G('sfx.jump',88.4,.24,-.3); G('sfx.boing',89.0,.26); G('sfx.bonk',89.3,.24,.3); 
 G('sfx.tick',92.0,.2); G('sfx.crumble',92.35,.42); put(dr,boom(1.4),b(92.5),.45)
 for i in range(20): put(fx,plop(rng.uniform(220,420)),b(92.5+i*.13),.12,rng.uniform(-.8,.8))
 for q in(93.6,94.3,95): put(fx,splash(.6),b(q),.17,rng.uniform(-.5,.5))
-# ==== 96~116 플랫폼 소개: 숨 고르기, 밝게
-put(dr,crash(2.6),b(96),.46)
-def calm(at,ch):
+# ==== 96~152 플랫폼 소개: 화면을 마우스가 누르며 설명한다. 말이 얹히니 가볍게
+put(dr,crash(2.6),b(96),.40)
+def calm(at,ch,lift=1.):
     for h in range(0,len(ch)*2,2):
-        r,c=C[ch[h//2]]; put(mu,pad(c+[c[0]+12],2*B+.12,2000,.03),b(at+h),.30); put(bs,bass(r-12+(12 if r<45 else 0),1.8*B),b(at+h),.26); K(b(at+h),.42)
-        for q in range(4): put(dr,hat(.03),b(at+h+q/2),.13); put(le,marimba(c[q%4]+12,.3),b(at+h+q/2),.13,.4*np.sin(q*2+h))
-        put(dr,clap(),b(at+h+1),.30)
-calm(96,'GG'); calm(100,'AA'); calm(104,('Bm','G','G')); calm(110,'DGA')
-for s,n in((0,83),(1,79),(2,86),(3,83),(4,81),(5,85),(6,88),(7,85),(8,86),(9,83),(10,78),(14,86),(15,90),(16,91),(17,88),(18,88),(19,85)): put(le,box(n),b(96+s),.15); put(le,marimba(n,.4),b(96+s),.14)
-G('sfx.tap',97.0,.40); put(fx,whoosh(.4,2600),b(98)-.18,.4)
-for i in range(7): put(fx,plop(420+i*70),b(98)+.02+i*.035,.12,(i-3)/4)
-G('sfx.pick',98.4,.24); put(fx,whoosh(.4),b(100)-.2,.36)
-for i,q in enumerate((100.5,101.0,101.4,101.9,102.3,102.6,102.9,103.2)): G('sfx.drop',q,.26,.6*np.sin(i*2)); put(fx,plop(520+i*45),b(q),.13,.6*np.sin(i*2))
-put(fx,whoosh(.45,2200),b(104)-.15,.42); G('sfx.tap',106.0,.44); G('sfx.good',107.0,.46); put(fx,splash(.3),b(107),.06)
-put(fx,whoosh(.4),b(110)-.2,.36); G('sfx.card',110.3,.26); put(fx,box(100,.5),b(112),.10)
+        r,c=C[ch[h//2]]; put(mu,pad(c+[c[0]+12],2*B+.12,2000,.03),b(at+h),.28*lift); put(bs,bass(r-12+(12 if r<45 else 0),.9*B),b(at+h),.26); put(bs,bass(r-12+(12 if r<45 else 0),.4*B),b(at+h+1.5),.18); K(b(at+h),.42)
+        for q in range(4): put(dr,hat(.03),b(at+h+q/2),.12*lift); put(le,marimba(c[q%4]+12,.3),b(at+h+q/2),.12*lift,.4*np.sin(q*2+h))
+        put(dr,clap(),b(at+h+1),.28)
+calm(96,('G','G','A','A','Bm','A')); calm(108,('D','D','A')); calm(114,('G','A','Bm','D','A'),1.1); calm(124,('G','D','A')); calm(130,('Bm','G','A')); calm(136,('D','A','Bm','G','A')); calm(146,('G','A','A'),1.2)
+for s,n in enumerate((83,79,86,83,81,85,88,85,86,83,85,88,90,86,81,86,85,88,86,83,85,81,83,90,90,86,88,85,91,86,90,86,88,85,86,90,91,86,88,85,86,90,88,85,90,86,91,86,88,85,86,91,88,93,90,93)): put(le,box(n),b(96+s),.13); put(le,marimba(n,.4),b(96+s),.13)
+for q in(108,114,136,146): put(fx,whoosh(.45,2200),b(q)-.2,.40); put(fx,plop(420),b(q)+.12,.20); put(fx,boing(240,560,.24),b(q)+.14,.10,.5)
+for q in(96+5,96+7,96+8.75,96+9.5,96+11.5,108+3,108+5.4,114+8,136+2,136+4,146+1,146+3,146+3.85): G('sfx.tap',q,.46)
+for q in(96+5,96+7,96+8.75,96+9.5,108+3): put(fx,plop(560+(q%7)*40),b(q)+.03,.16,.3)
+for i,q in enumerate((1.7,3.6,5.1,6.75)): put(fx,plop(440+i*90),b(114+q),.24,(.7,-.1,-.2,-.6)[i])
+put(fx,whoosh(.6,2600),b(114+8.2),.40); G('kart.boost',114+8.25,.24); G('sfx.pick',114+8.05,.24)
+put(fx,whoosh(.4),b(124)-.2,.36)
+for i,q in enumerate((.5,1.0,1.4,1.9,2.3,2.7,3.2,3.7,4.2)): G('sfx.drop',124+q,.24,.6*np.sin(i*2)); put(fx,plop(520+i*40),b(124+q),.12,.6*np.sin(i*2))
+put(fx,whoosh(.45,2200),b(130)-.15,.42); G('sfx.tap',132,.44); G('sfx.good',133,.42); put(fx,splash(.3),b(133),.06)
+for i in range(6): G('sfx.tick',136+(.17+i*.09)/B,.15,.2)
+G('sfx.card',140.1,.26); put(fx,whoosh(.7,1500),b(142.8),.18); G('sfx.good',150.4,.38)
+put(fx,riser(3*B,300,8000),b(149),.26); fill(151,4,.18)
+Z=36
 # ==== 116~132 빠른 컷: 박마다 쿵, 화음이 한 계단씩 오른다
 put(fx,riser(16*B,260,11000),b(116),.36)
 for m,ch in enumerate(('Em','F#m','G','A')):
@@ -223,6 +230,7 @@ for i,q in enumerate(np.arange(135,142,1)): put(fx,plop(420+30*(i%4)),b(q)+.02,.
 put(fx,whoosh(.4),b(136)-.2,.3); G('sfx.pick',138.05,.2)
 put(dr,crash(3),b(142),.85); put(dr,boom(2.4),b(142),.7); K(b(142)); put(mu,pad([50,57,62,66,69,74],2.9,5200,.004),b(142),.42); put(bs,bass(26,1.7),b(142),.4); put(le,lead(86,1.0),b(142),.2)
 for i,nn in enumerate((74,78,81,86,90,93,98)): put(le,box(nn,1.8),b(142)+i*.06,.15,.5*np.sin(i*2))
+Z=0
 # ==== 섞기
 ir=np.stack([noise(1.5),noise(1.5)],1)*np.exp(-T(1.5)*4.2)[:,None]; ir=filt(ir,[300,7000],'band'); ir/=np.sqrt((ir**2).sum(0))
 rev=lambda x,g:np.stack([fftconvolve(x[:,i],ir[:,i])[:N] for i in(0,1)],1)*g
@@ -232,13 +240,20 @@ def dly(x,d=.75*B,g=.28):
     return y
 D=duck[:,None]; mu*=D; bs*=D**.9; le*=(.35+.65*D); gm*=(.55+.45*D)
 bs=filt(bs,38,'high'); mu=filt(mu,170,'high'); gm=filt(gm,90,'high')
-mix=dr*.82+bs*.72+mu*1.05+le*1.0+fx*1.0+gm*1.0+rev(le+fx*.7+gm*.25+mu*.4+filt(dr,900,'high')*.12,.20)+dly(le,.75*B,.24)
+wet=rev(le+fx*.7+gm*.25+mu*.4+filt(dr,900,'high')*.12,.20)+dly(le,.75*B,.24); song=dr*.82+bs*.72+mu*1.05+le+wet; sfx=fx+gm; mix=song+sfx
 i0,i1=int((b(16)-.22)*SR),int(b(16)*SR); mix[i0:i1]*=np.linspace(1,.6,i1-i0)[:,None]
-i0,i1=int((b(134)-.10)*SR),int(b(134)*SR); mix[i0:i1]*=np.linspace(1,.3,i1-i0)[:,None]
-mix=filt(mix,28,'high'); mix/=np.percentile(np.abs(mix),99.6); mix=np.tanh(mix*.92)*.93
-f=int(1.5*SR); mix=mix[:int(DUR*SR)]; mix[-f:]*=np.linspace(1,0,f)[:,None]**1.3
-wavfile.write('music.wav',SR,(np.clip(mix,-1,1)*32000).astype(np.int16)); print(round(len(mix)/SR,2),'초')
-if '-v' in sys.argv:
-    for x,n in((dr,'dr'),(mu,'mu'),(le,'le'),(bs,'bs'),(fx,'fx'),(gm,'gm')): wavfile.write(f'out/st_{n}.wav',SR,(np.clip(x[:len(mix)]*.4,-1,1)*32000).astype(np.int16))
-    E=lambda x,p,q:20*np.log10(np.sqrt((x[int(b(p)*SR):int(b(q)*SR)]**2).mean())+1e-6)
-    for p,q in((0,8),(8,12),(12,16),(16,28),(28,36),(36,44),(44,52),(52,60),(60,68),(68,72),(72,80),(80,96),(96,116),(116,132),(132,134),(134,142),(142,147)): print(p,q,*[f'{n} {E(x,p,q):.0f}' for x,n in((mix,'mix'),(dr,'dr'),(mu,'mu'),(le,'le'),(bs,'bs'),(fx,'fx'),(gm,'gm'))])
+i0,i1=int((b(170)-.10)*SR),int(b(170)*SR); mix[i0:i1]*=np.linspace(1,.3,i1-i0)[:,None]
+# 더빙: vo.py 가 만든 말(vo_*.wav)을 장면 첫머리에 얹고, 말하는 동안 음악을 낮춘다
+import os
+VO=dict(pick=(96,.15),lib=(108,.12),map=(114,.02),qr=(124,.22),win=(130,.12),rep=(136,.10),redo=(146,.10)); vo=np.zeros(N); on=np.zeros(N)
+for k,(at,d) in VO.items():
+    f=f'vo_{k}.wav'
+    if not os.path.exists(f): continue
+    raw=subprocess.run(['ffmpeg','-v','error','-i',f,'-f','f32le','-ac','1','-ar',str(SR),'-'],capture_output=True,check=True).stdout; x=np.frombuffer(raw,np.float32).astype(float); x=filt(x,85,'high'); x=x+.35*filt(x,[2500,6500],'band'); x=np.tanh(x/np.sqrt((x[np.abs(x)>.02]**2).mean())*.42)
+    i=int((b(at)+d)*SR); vo[i:i+len(x)]+=x; on[max(0,i-int(.10*SR)):i+len(x)+int(.10*SR)]=1
+k=np.hanning(int(.22*SR)); on=fftconvolve(on,k/k.sum(),'same')[:N]; g0=np.percentile(np.abs(mix),99.6)
+def out(name,m):
+    m=filt(m,28,'high'); m=np.tanh(m*.92)*.93; f=int(1.5*SR); m=m[:int(DUR*SR)]; m[-f:]*=np.linspace(1,0,f)[:,None]**1.3; wavfile.write(name,SR,(np.clip(m,-1,1)*32000).astype(np.int16)); print(name,round(len(m)/SR,2),'초')
+out('music.wav',mix/g0)
+rat=np.divide(mix,song+sfx,out=np.ones_like(mix),where=np.abs(song+sfx)>1e-9); L=(1-.70*on)[:,None]; M=(1-.42*on)[:,None]
+if vo.any(): out('music-vo.wav',(song*L+sfx*M)*rat/g0+np.stack([vo,vo],1)*1.0)
