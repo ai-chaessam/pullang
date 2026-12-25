@@ -9,7 +9,7 @@
 5. 더빙: `python vo.py <Supertonic 3 모델 폴더> 1.15` 를 `tools/trailer` 안에서 돌리면 `vo_*.wav` 가 나온다. 사용자가 고른 목소리는 열 번째로 들려준 sid 6 이다. 말의 길이가 바뀌면 `comp.html` 의 `PG`(누르는 시각, 카메라, 자막)도 맞춘다
 6. `tools/trailer/fin.sh` (자막, 로고, 전환을 얹는다. `out/fin`)
 7. `python3 tools/trailer/music.py` (numpy, scipy, ffmpeg 가 있어야 한다. `tools/trailer` 안에서 돌리면 `music.wav` 와, 더빙이 얹힌 `music-vo.wav` 가 나온다)
-8. `tools/trailer/enc.sh 1080` 과 `enc.sh 720` (더빙이 있는 것과 없는 것 `-n` 을 함께 만든다. 고른 것을 `public/video/` 로 옮긴다)
+8. `tools/trailer/enc.sh 1080` 과 `enc.sh 720` (더빙이 있는 것과 없는 것 `-n` 을 함께 만든다. 사이트에는 더빙 없는 것을 쓴다. 이름에서 `-n` 을 떼고 `public/video/` 로 옮긴다)
 
 - 장면과 카메라: `shots.js`(처음 여섯 맵), `scenes.js`(눈싸움부터 달나라까지), 초점과 빛 번짐: `post.js`
 - 순서와 자막: `comp.html` 의 `CUT`(장면마다 몇 박), `MAP`(맵 이름과 말). 박 수를 바꾸면 `batch.sh` 의 장 수와 `music.py` 의 박 번호도 맞춘다.
