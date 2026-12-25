@@ -14,3 +14,12 @@ for (const map of MAPS) test(`튕겼다가 돌아오기: ${map}`, () => {
     g.onMsg('b2', { t: 'm', p: [p.x * 100, p.y * 100, p.z * 100, 0, 0] }); until(r, d => d.phase === (isArena(map) ? 'rest' : 'reveal') && d.n >= +back.at(-1)); if (isArena(map)) assert.ok(g.rd.live[p.id], tag + ' 결과에 있다'); until(r, d => d.phase === 'end'); assert.ok(g.end.rank.some(x => x.id === p.id && x.score >= 777), tag); }
 });
 test('같은 이름표로 다른 창에서 들어오면 먼저 창에 알리고 하나만 남는다', () => { const r = mk('floor'), { g } = r; r.join('a', 'A', '가'); r.join('b', 'B', '나'); r.join('b2', 'B', '나'); assert.ok(r.out.some(([c, m]) => c === 'b' && m.t === 'moved')); assert.equal(g.humans, 2); g.detach('b'); assert.equal(g.humans, 2, '먼저 창이 닫혀도 그대로'); });
+
+test('서버가 다시 켜지면 옛 문제 화면에 머물지 않고 대기실로 돌아온다', async () => {
+  const { Play } = await import('../public/js/play.js'), any = new Proxy(function () {}, { get: (t, k) => k === Symbol.toPrimitive ? () => 0 : k === Symbol.iterator ? function* () {} : any, apply: () => any, set: () => true });
+  const seen = [], ui = { rd: (rd, fresh) => fresh && seen.push(rd.phase), welcome() {} }, map = new Map(), stage = new Proxy({ av: { map, clear: () => map.clear(), add: p => { const a = { ...p }; map.set(p.id, a); return a; }, label() {}, remove: id => map.delete(id) } }, { get: (t, k) => t[k] ?? any, set: () => true });
+  const play = new Play(stage, any, any, ui); play.net = { now: () => Date.now(), send() {} }; const run = play.onmsg ? m => play.onmsg(m) : m => play.on(m);
+  const welcome = rd => ({ t: 'welcome', you: 1, now: Date.now(), players: [{ id: 1, name: '별이', kind: 'star', hue: 4, x: 0, y: 0, z: 0, r: 0, f: 0, score: 0 }], rd });
+  run(welcome({ phase: 'lobby', map: 'floor', at: 0 })); run({ t: 'rd', rd: { phase: 'intro', map: 'floor', n: 1, total: 5, at: 0 } }); run({ t: 'rd', rd: { phase: 'think', map: 'floor', n: 1, total: 5, at: 0, c: ['1', '2'] } }); assert.deepEqual(seen, ['lobby', 'intro', 'think']);
+  run(welcome({ phase: 'lobby', map: 'floor', at: 0 })); assert.equal(seen.at(-1), 'lobby');
+});

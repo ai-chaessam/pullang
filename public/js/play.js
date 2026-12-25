@@ -23,7 +23,8 @@ export class Play {
   on(m) {
     const av = this.stage.av, snd = this.sound;
     switch (m.t) {
-      case 'welcome': this.reset(); this.end = m.end; this.id = m.you; this.gifts = m.gifts || []; this.kart = m.rd.map === 'kart'; for (const p of m.players) this.join(p); this.setRd(m.rd); this.rd.melt = m.melt || {}; this.rd.fix = m.fix || {}; this.setTails(m.rd); if (m.rd.map === 'snow') Fight.teams(this, m.rd); this.ui.welcome?.(m); break;
+      // 대기실이면 늘 새 장면으로 여긴다. 서버가 다시 켜져 대기실로 돌아왔을 때 옛 문제 화면에 머물지 않게 한다
+      case 'welcome': this.reset(); this.end = m.end; this.id = m.you; this.gifts = m.gifts || []; this.kart = m.rd.map === 'kart'; for (const p of m.players) this.join(p); if (m.rd.phase === 'lobby') this.rd = {}; this.setRd(m.rd); this.rd.melt = m.melt || {}; this.rd.fix = m.fix || {}; this.setTails(m.rd); if (m.rd.map === 'snow') Fight.teams(this, m.rd); this.ui.welcome?.(m); break;
       case 'join': this.join(m.p); this.ui.people?.(); break;
       case 'leave': this.tails.delete(m.id); av.remove(m.id); this.people.delete(m.id); this.ui.people?.(); break;
       case 'p': for (let i = 0; i < m.l.length; i += 6) { const [id, x, y, z, r, f] = m.l.slice(i, i + 6), a = av.map.get(id); if (!a) continue; a.ghost = !!(f & F.GHOST); if (a.local) continue; if (this.kart) { Drive.heard(a, m.s, x, y, z, r, f); continue; } const splash = (f & F.SWIM) && !(a.lf & F.SWIM); a.lf = f; if (a.buf.length > 30) a.buf.splice(0, 20); a.buf.push({ t: m.s, x: x / 100, y: y / 100, z: z / 100, r: r / 100, f }); if (splash) { this.stage.fx.splash(x / 100, z / 100, .8); snd.play('pit', .5); } } break;

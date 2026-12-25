@@ -158,7 +158,7 @@ const ui = {
   pick(i) { const rd = play.rd; if (rd.phase !== 'think' || !player() || i >= rd.c.length) return; mine = i; Sound.play('tap'); play.net.send({ t: 'ans', i }); [...$('#choices').children].forEach((e, k) => { e.classList.toggle('mine', k === i); e.firstElementChild?.setAttribute('aria-pressed', k === i); }); $('#ask').textContent = '골랐어요! 시간 안에는 바꿀 수 있어요'; },
   rd(rd, fresh) {
     $('#hold').textContent = rd.hold ? '이어서 하기' : '잠깐 멈추기'; body.dataset.map = rd.map || 'floor'; if (!fresh) return; body.dataset.phase = rd.phase; if (!['lobby', 'end'].includes(rd.phase)) Closet.shut(); if (rd.map === 'woods') { party = null; view('woods'); $('#wName').textContent = rd.name || '우리 반'; return this.wood(); } if (rd.phase === 'think' || (rd.phase === 'decide' && !rd.thinkAt)) { plain = 0; if (reads(rd)) read(rd); } else Sound.hush();
-    if (rd.phase === 'lobby') { party = null; view('lobby'); return; }
+    if (rd.phase === 'lobby') { party = null; if (player()) $('#score').textContent = '0점'; view('lobby'); return; }
     if (rd.phase === 'end') return this.result(play.end);
     if (body.dataset.room === 'end') { party = null; play.restore(); stage.cut = true; $('#score').textContent = '0점'; } view('play');
     $('.keys').textContent = say().keys; if (rd.phase === 'intro') { mine = -1; $('#choices').innerHTML = ''; html($('#qNo'), `${rd.n} / ${rd.total}`); const g = gimmickOf(rd); big(rd.n === 1 ? '시작!' : g.name, g.tip); }
