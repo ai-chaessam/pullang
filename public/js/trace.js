@@ -15,7 +15,7 @@ const lay = (p, id, l) => { const L = p.land; let w = L.paths.get(id); if (!w) L
 
 // 서버가 알려 준 모양에 그대로 맞춘다. 도중에 온 친구가 있을 때도 온다
 export function sync(p, rd, fresh) {
-  if (!rd.own) return; if (!p.land || p.land.size !== rd.size || fresh === 2) { p.land = make(p, rd); view(p).reset(); } const L = p.land, mine = !fresh && L.paths.get(p.id); L.srv = M.unpackAll(L.G, rd.own); if (fresh) L.pend = null; L.nest = new Map(Object.entries(rd.nest || {}).map(([k, v]) => [+k, v])); L.line.fill(0); L.paths.clear();
+  if (!rd.turf) return; if (!p.land || p.land.size !== rd.size || fresh === 2) { p.land = make(p, rd); view(p).reset(); } const L = p.land, mine = !fresh && L.paths.get(p.id); L.srv = M.unpackAll(L.G, rd.turf); if (fresh) L.pend = null; L.nest = new Map(Object.entries(rd.nest || {}).map(([k, v]) => [+k, v])); L.line.fill(0); L.paths.clear();
   for (const [id, l] of Object.entries(rd.lines || {})) if (+id !== p.id || !mine) for (const i of (L.paths.set(+id, [...l]), l)) L.line[i] ||= +id; if (mine) { L.paths.set(p.id, mine); for (const i of mine) L.line[i] ||= p.id; } show(p, -1, 1); count(p); view(p).lines(L);
 }
 export function phase(p, rd) {

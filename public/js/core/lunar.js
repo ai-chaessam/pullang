@@ -68,4 +68,4 @@ function settle(g, now, rd, l) {
 export function late(g, p) { const L = g.land; if (!L) return; fresh(p); if (!L.nest.has(p.id)) settle0(g, p, M.freeSpot(L.G, L.own, [...L.nest.values()])); rub(g, p.id); const [x, z] = M.home(L.G, L.own, p.id, L.nest.get(p.id)) || L.nest.get(p.id); Object.assign(p, { x, y: 0, z, keen: false, trk: null, safe: g.now() + M.SAFE }); }
 export const left = (g, id) => { if (g.land?.nest.has(id)) { const l = g.land.G.list.filter(i => g.land.own[i] === id); gone(g, id); if (l.length && g.playing) g.send(null, { t: 'wipe', l: M.pack(l), at: g.now() }); } };
 // 모두에게 보낼 땅 모양
-export function pub(g, r) { const L = g.land; if (!L || r.phase === 'lobby') return; r.own = M.packAll(L.G, L.own); r.nest = Object.fromEntries(L.nest); if (r.phase === 'run') r.lines = Object.fromEntries(L.paths); }
+export function pub(g, r) { const L = g.land; if (!L || r.phase === 'lobby') return; r.turf = M.packAll(L.G, L.own); r.nest = Object.fromEntries(L.nest); if (r.phase === 'run') r.lines = Object.fromEntries(L.paths); }

@@ -31,7 +31,7 @@
 (function(d,h){var p=/^#(quiz|maps|join)\b/.exec(h),f=function(n,w){var l=d.createElement('link');l.rel='preload';l.as='image';l.href='img/'+n+'.webp';if(w){l.imageSrcset='img/s/'+n+'.webp '+w[0]+'w, img/'+n+'.webp '+w[1]+'w';l.imageSizes=w[2]}d.head.appendChild(l)};d.body.dataset.page=p?p[1]:/^#(ban|me|our|make|lib)\b/.test(h)?'':'home';if(d.body.dataset.page==='home'){matchMedia('(max-width:900px)').matches?f('hero-m'):f('hero',[1440,1902,'100vw']);f('logo3d',[960,1399,'(max-width:900px) 318px, 465px'])}})(document,location.hash)</script>
 <header>
   <div class="brand"><a class="logo" href="#home">풀랑말랑</a></div>
-  <nav><a href="#quiz" data-p="quiz">퀴즈 고르기</a><a href="#maps" data-p="maps">맵 고르기</a><a href="#our" data-p="our">우리 반</a></nav>
+  <nav><a href="#quiz" data-p="quiz"><img src="img/t-quiz.webp" loading="lazy" alt="" width="70" height="108">퀴즈 고르기</a><a href="#maps" data-p="maps"><img src="img/t-isle.webp" loading="lazy" alt="" width="86" height="108">맵 고르기</a><a href="#our" data-p="our"><img src="img/t-pals.webp" loading="lazy" alt="" width="142" height="108">우리 반</a></nav>
   <a class="btn s y" href="#join" data-p="join">코드로 들어가기</a>
 </header>
 

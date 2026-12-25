@@ -45,7 +45,7 @@ test('한 판의 흐름: 땅은 다음 문제로 이어지고, 점수와 등수�
   const r = mk({ count: 5, first: false, bots: 0 }), P = class6(r), { g } = r; g.gims = g.gims.map(() => 'none'); g.rd.gimmick = 'none';      // 별똥별이나 쓸기가 우연히 등수를 바꾸지 않게 한다
   until(r, 'run'); assert.equal(g.rd.size, 0); const [a] = P; r.run(M.READY + 100); const { G } = g.land, [x, z] = g.land.nest.get(a.id); a.x = x; a.z = z; const k = Math.hypot(x, z) > 8 ? -1 : 1, d = [Math.sign(x) * k || 1, Math.sign(z) * k || 1]; walk(r, a, [[x + d[0] * 5, z], [x + d[0] * 5, z + d[1] * 5], [x, z + d[1] * 5], [x, z]]); const n = own(r, a); assert.ok(n > 30);
   g.attach('z'); g.onMsg('z', { t: 'join', play: true, token: 'z' }); const late = [...g.players.values()].at(-1); assert.ok(g.land.nest.has(late.id) && own(r, late) > 8); assert.ok(G.on[M.cellAt(G, ...g.land.nest.get(late.id))]);
-  until(r, 'rest'); const L = g.rd.live[a.id]; assert.equal(L[5], 1); assert.ok(L[0] > 20 && a.score === L[1]); assert.deepEqual(g.rd.win, [a.id]); assert.equal(L[2], M.share(G, own(r, a))); assert.deepEqual([...M.unpackAll(G, g.pubRd().own)], [...g.land.own]); until(r, 'run'); assert.ok(own(r, a) >= n - 2, '땅이 이어진다'); assert.equal(a.got, 0);
+  until(r, 'rest'); const L = g.rd.live[a.id]; assert.equal(L[5], 1); assert.ok(L[0] > 20 && a.score === L[1]); assert.deepEqual(g.rd.win, [a.id]); assert.equal(L[2], M.share(G, own(r, a))); assert.deepEqual([...M.unpackAll(G, g.pubRd().turf)], [...g.land.own]); until(r, 'run'); assert.ok(own(r, a) >= n - 2, '땅이 이어진다'); assert.equal(a.got, 0);
   const l = own(r, late); assert.ok(l); g.onMsg('z', { t: 'leave' }); g.detach('z'); r.run(2000); until(r, 'end'); assert.equal(g.end.rank[0].id, a.id);
 });
 test('로봇만 있어도 땅이 넓어지고, 여러 마리여도 소식이 무겁지 않다', () => {

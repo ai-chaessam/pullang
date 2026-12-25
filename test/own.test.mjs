@@ -27,6 +27,14 @@ test('직접 만든 문제는 한 번씩만 나오고, 단원과 섞을 수 있�
   const ox = pickQuestions(cleanSettings({ units: ['my-3'], own: [{ id: 'my-3', name: 'ox', qs: [{ q: 'a', c: ['O', 'X'], a: 1 }] }] })); assert.deepEqual([ox[0].c, ox[0].a], [['O', 'X'], 1]);
   const t = pickQuestions(cleanSettings({ own, types: [['my-1', 2], ['my-1', 99], ['5-2-1', 0]], count: 5 })); assert.equal(t.length, 5); assert.equal(t.filter(q => q.own).length, 1); assert.equal(pickQuestions(cleanSettings({ own, types: [['my-1', 2], ['my-1', 3]], count: 5 })).length, 2);
 });
+// 맵이 저마다 싣는 정보(땅, 체력, 부엌 …)가 문제 칸을 덮어쓰면 화면에 엉뚱한 글자가 뜬다. 모든 맵, 모든 단계에서 본다
+test('어느 맵에서도 문제, 보기, 단원 이름이 맵 정보와 섞이지 않는다', () => {
+  for (const map of ['floor', 'door', 'roll', 'last', 'tail', 'kart', 'snow', 'octo', 'hide', 'gulp', 'cook', 'moon']) for (const mine of [true, false]) {
+    let now = 1e6; const g = new GameRoom({ send() {}, now: () => now, settings: { map, first: true, count: 3, time: 12, units: [mine ? 'my-1' : '5-2-1'], ...(mine && { own: [quiz('my-1', 3)] }) } }), seen = new Set(); for (const c of ['a', 'b']) { g.attach(c); g.onMsg(c, { t: 'join', play: true, host: c === 'a', token: c }); } g.onMsg('a', { t: 'start' });
+    for (let i = 0; i < 9000 && !(g.qi > 0 && seen.size > 3); i++) { now += 100; g.tick(); const r = g.pubRd(), q = g.qs[g.qi], w = `${map} ${r.phase}`; if (!q || r.phase === 'lobby') continue; seen.add(r.phase); assert.equal(r.own, r.q ? q.own : undefined, w); if (r.q) assert.deepEqual([r.q, r.c, r.unit, r.pic, r.say], [q.q, q.c, q.unit, q.pic, q.say], w); if (r.answer !== undefined) assert.deepEqual([r.answer, r.why], [q.a, q.why], w); }
+    assert.ok(seen.size > 3, map + [...seen]);
+  }
+});
 for (const map of ['floor', 'door', 'roll', 'kart']) test(`방에서 끝까지 풀고 리포트에 남는다: ${map}`, () => {
   let now = 1e6; const out = []; let rep = null; const own = [{ id: 'my-5', name: '우리 반 <퀴즈>', qs: [Q('셋 중 하나', ['정답', '가', '나']), { q: '맞나요', c: ['O', 'X'], a: 0 }] }];
   const g = new GameRoom({ now: () => now, settings: { units: ['my-5'], own, count: 99, map, time: 12, gimmick: false }, send: (c, m) => out.push([c, structuredClone(m)]), report: r => rep = r });
