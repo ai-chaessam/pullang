@@ -264,7 +264,7 @@ export class GameRoom {
   }
   pubRd() {
     const { judged, giftAt, melt, fix, sweetLeft, ...r } = this.rd, q = this.qs[this.qi];
-    if (q && (r.phase === 'think' || r.phase === 'run' || r.phase === 'rest' || r.phase === 'decide' || r.phase === 'lock' || r.phase === 'reveal')) { r.q = q.q; r.c = q.c; r.unit = q.unit; if (q.say) { r.say = q.say; r.listen = this.settings.listen; } }
+    if (q && (r.phase === 'think' || r.phase === 'run' || r.phase === 'rest' || r.phase === 'decide' || r.phase === 'lock' || r.phase === 'reveal')) { r.q = q.q; r.c = q.c; r.unit = q.unit; if (q.pic) r.pic = q.pic; if (q.say) { r.say = q.say; r.listen = this.settings.listen; } }
     if (['reveal', 'run', 'rest'].includes(r.phase)) { r.answer = q.a; r.why = q.why; r.res = this.res; r.count = this.count; }
     if (r.map === 'snow' && this.playing) { r.team = Battle.teams(this); if (r.phase === 'run') { r.out = Battle.outs(this, this.now()); r.kings = r.kings.map(k => ({ ...k, hit: undefined })); } }
     if (r.map === 'cook' && this.playing) { r.hands = {}; for (const p of this.players.values()) if (p.hand) r.hands[p.id] = p.hand; }
@@ -298,11 +298,11 @@ export class GameRoom {
     }
     this.count = { by: q.c.map((_, i) => ps.filter(p => p.side === i).length), ok: right.length, n: ps.length, rare: rare && right.length > 0, saveAll };
     const hum = pupils(ps);
-    this.hist.push({ q: q.q, c: q.c, a: q.a, why: q.why, unit: q.unit, i: q.i, code: q.code, ...(q.say && { say: q.say }), by: q.c.map((_, i) => hum.filter(p => p.ans === i).length), ok: hum.filter(p => p.ans === ans).length, n: hum.length, okAll: right.length, nAll: ps.length });
+    this.hist.push({ q: q.q, c: q.c, a: q.a, why: q.why, unit: q.unit, i: q.i, code: q.code, ...(q.say && { say: q.say }), ...(q.pic && { pic: q.pic }), by: q.c.map((_, i) => hum.filter(p => p.ans === i).length), ok: hum.filter(p => p.ans === ans).length, n: hum.length, okAll: right.length, nAll: ps.length });
   }
   // 우리 반 수업이면 학생마다 처음 고른 답을 모아 넘긴다. 못 푼 문제는 null
   sendReport() {
-    if (!this.report) return; const qs = this.hist.map(({ q, c, a, why, unit, i, code, say }) => ({ q, c, a, why, unit, i, code, ...(say && { say }) })), l = new Map();
+    if (!this.report) return; const qs = this.hist.map(({ q, c, a, why, unit, i, code, say, pic }) => ({ q, c, a, why, unit, i, code, ...(say && { say }), ...(pic && { pic }) })), l = new Map();
     for (const p of [...this.past.values(), ...this.players.values()]) if (p.sid && p.log.some(Boolean)) l.set(p.sid, p);
     const rows = [...l.values()].map(p => { const ans = qs.map((_, k) => p.log[k] || null); return { sid: p.sid, ans, ok: ans.filter((x, k) => x && x[0] === qs[k].a).length, score: p.score, jelly: this.jelly(p) }; });
     if (rows.length) this.report({ id: crypto.randomUUID(), at: this.began, title: titleOf(this.settings), total: qs.length, qs, rows });

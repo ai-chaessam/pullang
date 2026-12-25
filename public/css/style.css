@@ -80,3 +80,5 @@ details{margin-top:22px}summary{cursor:pointer;font-weight:700;padding:12px 0}
 /* 이름 비밀번호 */
 .lockbar{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;background:#fff;border-radius:22px;padding:12px 14px 14px 22px;margin:14px 0;font-weight:700}.lockbar span{flex:1 1 200px}.warn{min-height:26px;margin:6px 0;font-weight:700;color:#b3150d}
 #dlg .pin{width:220px;letter-spacing:.35em;font-size:30px;text-align:center}
+/* 문제에 붙는 그림(악보, 명화, 색 카드, 도구). 게임 화면에서는 글 왼쪽에, 긴 악보는 글 위에 놓는다 */
+.art{display:block;height:var(--ah,120px);width:auto;max-width:100%;object-fit:contain;border-radius:14px;color:var(--ink)}svg.art{aspect-ratio:var(--w);border-radius:0}#seeL .art{--ah:110px;margin-bottom:8px}.q+.art{margin:6px 0}#hard .art{--ah:64px;float:left;margin-right:10px}

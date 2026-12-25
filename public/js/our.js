@@ -1,7 +1,7 @@
 // 우리 반(선생님 화면): 로그인, 반과 명단, 학생 QR 인쇄, 수업 기록과 리포트
 import { $, $$, api, store, esc, math, toast, hold, qrSvg, copy, HOME } from './util.js';
 import { mark, pct, questionStats, hardOnes, typesOf, standards, csvOf } from './core/report.js';
-import { STANDARDS } from './core/standards.js';
+import { STANDARDS } from './core/standards.js'; import { isTune, said } from './core/tune.js'; import { picHTML } from './view/pic.js';
 import { demoApi, demoNames } from './demo.js';
 import { weak, wrap, prove, open, seal, unseal } from './core/vault.js';
 
@@ -148,7 +148,7 @@ function set() {
 // ---- 수업 하나
 const sec = ms => `${Math.max(1, Math.round(ms / 1000))}초`;
 const cell = (x, q) => { const m = mark(x, q); return `<td class="m${{ O: 'o', X: 'x', '-': 'n' }[m] || ''}" title="${m === 'X' ? '고른 답: ' + esc(q.c[x[0]].replace(/[{}]/g, '')) : m === '-' ? '고르지 못했어요' : m ? '맞혔어요' : '이때 없었어요'}">${{ O: '○', X: '✕', '-': '–' }[m] || ''}</td>`; };
-const qHtml = q => `<p class="q">${math(q.q)}</p>${q.say ? `<p>들은 말 “${esc(q.say)}”</p>` : ''}<p class="a">정답 <b>${math(q.c[q.a])}</b></p>`;
+const qHtml = q => `<p class="q">${math(q.q)}</p>${picHTML(q.pic)}${q.say ? `<p>${isTune(q.say) ? `들은 소리: ${esc(said(q.say))}` : `들은 말 “${esc(q.say)}”`}</p>` : ''}<p class="a">정답 <b>${math(q.c[q.a])}</b></p>`;
 async function lesson(id) {
   const l = await call('lessons/' + id), st = questionStats(l.qs, l.rows), hard = hardOnes(st), wrong = hardOnes(st, 20), demo = cls.id === 'demo', all = l.rows.reduce((s, r) => s + r.ans.filter(Boolean).length, 0), ok = l.rows.reduce((s, r) => s + r.ok, 0), full = l.rows.filter(r => r.ok === l.qs.length && r.ans.every(Boolean));
   box.innerHTML = `${back('our-' + cls.id, esc(cls.name) + ' 보기')}<h1>${esc(l.title)}</h1><p>${day(l.at)}</p><p class="lead">${l.rows.length}명이 ${l.qs.length}문제를 풀어 평균 <b>${pct(ok, all)}%</b>를 맞혔어요.${full.length ? ` ${full.length}명은 모두 맞혔어요.` : ''}</p>

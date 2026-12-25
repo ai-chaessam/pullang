@@ -1,5 +1,6 @@
 // 소리. 효과음은 한 줄로 이어 붙인 파일(audio/sfx.mp3, kart.mp3, snow.mp3, octo.mp3, hide.mp3, gulp.mp3, cook.mp3, moon.mp3, loops.mp3)에서 잘라 쓰고, 배경음악은 맵마다 한 곡이다.
 // 만드는 법과 출처는 tools/sound/README.md
+import { parse } from './core/tune.js';
 const PRE = .15;                       // 곡 앞에 덧붙인 길이. 여기부터 한 바퀴를 돈다
 const TUNES = { lobby: 61.4458, floor: 105.93104, door: 116.36365, roll: 39.61168, last: 64, tail: 96, kart: 102.85714, kartfast: 92.90322, woods: 121.08109, snow: 84, octo: 106.65889, hide: 106.66701, gulp: 87.65218, cook: 80.0002, moon: 100.17392 }, OWN = ['kart', 'snow', 'octo', 'hide', 'gulp', 'cook', 'moon'];      // 한 바퀴(초)
 const BARS = 13.71429;                // 카트 곡의 여덟 마디
@@ -65,7 +66,15 @@ export const Sound = {
     const lost = () => { if (this.talk === me && !ok) { this.hush(); fail?.(); } }, parts = text.split(' - '); me.t = setTimeout(lost, 3000); this.duck(true);
     const once = () => { n++; parts.forEach((p, i) => { const u = new SpeechSynthesisUtterance(p); u.lang = 'en-US'; if (v) u.voice = v; u.rate = .85; u.pitch = parts.length > 1 ? [.85, 1.3][i % 2] : 1; u.onstart = () => { ok = true; clearTimeout(me.t); }; u.onerror = lost; if (i === parts.length - 1) u.onend = () => { if (this.talk !== me) return; if (n < times) me.t = setTimeout(once, 900); else this.hush(); }; (me.us ??= []).push(u); S.speak(u); }); }; once();
   },
-  hush() { clearTimeout(this.talk?.t); if (this.talk) { this.talk = null; speechSynthesis.cancel(); } this.duck(false); },
+  // 음악 문제의 가락을 악기 표본(notes.mp3)으로 낸다. 길면 한 번, 짧으면 두 번. 소리가 꺼져 있으면 fail 을 부른다
+  async notes(say, fail, times = 2) {
+    this.hush(); if (mode === 'off') return fail?.(); this.unlock(); const me = this.talk = { l: [] }; this.duck(true); await this.load('notes'); for (let k = 0; k < 40 && !sheets.notes?.buf && this.talk === me; k++) await new Promise(r => setTimeout(r, 100));
+    if (this.talk !== me) return; const sh = sheets.notes; if (!sh?.buf || ac.state !== 'running') { this.hush(); return fail?.(); } const p = parse(say), n = p.end > 5.5 ? 1 : times;
+    for (let k = 0; k < n; k++) for (const e of p.ev) { const l = sh.at[e.inst]; if (!l) continue; const [a, d, m] = e.m === null ? l[0] : l.reduce((x, y) => Math.abs(y[2] - e.m) < Math.abs(x[2] - e.m) ? y : x), s = ac.createBufferSource(), g = ac.createGain(), r = m ? 2 ** ((e.m - m) / 12) : 1, t = ac.currentTime + .12 + k * (p.end + 1.1) + e.t, ring = m ? (/piano|guitar|harp|xylo|timp/.test(e.inst) ? .3 : .1) : 9, len = Math.min(d / r, e.d + (m ? 0 : 9)), stop = Math.min(d / r, len + ring);
+      s.buffer = sh.buf; s.playbackRate.value = r; g.gain.setValueAtTime(e.v * 1.5, t); if (m) { g.gain.setValueAtTime(e.v * 1.5, t + Math.max(.02, stop - ring)); g.gain.linearRampToValueAtTime(0, t + stop); } s.connect(g).connect(sfx); s.start(t, a + sh.off, stop * r + .02); me.l.push(s); }
+    me.t = setTimeout(() => this.talk === me && this.hush(), (n * (p.end + 1.1) + .4) * 1000);
+  },
+  hush() { clearTimeout(this.talk?.t); if (this.talk) { for (const s of this.talk.l || []) try { s.stop(); } catch {} const v = this.talk.us; this.talk = null; if (v || window.speechSynthesis?.speaking) speechSynthesis.cancel(); } this.duck(false); },
   duck(q) { this.low = q; this.level(); },
   // 아이폰은 화면을 한 번 누른 뒤에만 목소리를 낼 수 있어서, 소리 없는 말을 미리 한 번 한다
   prime() { if (this.primed || !window.speechSynthesis) return; this.primed = true; const u = new SpeechSynthesisUtterance(' '); u.volume = 0; if (!this.talk) speechSynthesis.speak(u); },
