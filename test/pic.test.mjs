@@ -6,7 +6,7 @@ const all = UNITS.flatMap(u => u.t.flatMap((f, i) => f.rows ? f.rows.map(r => ({
 test('그림은 모두 그려지고, 그림 파일도 모두 있다', () => {
   const kinds = {}, files = new Set(); for (const q of all) { if (!q.pic) continue; const k = q.pic.slice(0, 2), h = picHTML(q.pic); kinds[k] = (kinds[k] || 0) + 1; assert.ok(h && !/NaN|undefined|Infinity/.test(h), q.id + q.pic); if (k === 'i:') files.add(q.pic.slice(2)); }
   for (const k of ['i:', 'c:', 'g:', 's:', 'n:']) assert.ok(kinds[k] > 5, k + kinds[k]);
-  for (const f of files) assert.ok(existsSync(`public/img/q/${f}.webp`), f); assert.ok(files.size > 75, String(files.size));
+  for (const f of files) assert.ok(existsSync(`public/img/q/${f}.webp`), f); assert.ok(files.size > 85, String(files.size));
   for (const f of readdirSync('public/img/q')) assert.ok(files.has(f.replace('.webp', '')), '아무 문제도 안 쓰는 그림: ' + f);
   assert.equal(picHTML(''), ''); assert.ok(!picHTML('i:"><b').includes('<b'));
 });
