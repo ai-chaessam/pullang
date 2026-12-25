@@ -22,6 +22,8 @@ SND=<재료 폴더> python tools/sound/make.py public/audio
 python tools/sound/music.py <곡 폴더> <만든 곡을 둘 폴더>
 ```
 
+`notes.py` 는 음악 문제에 쓰는 악기 소리 묶음(`notes.mp3`)을 만들고 자리표를 `sfx.json` 의 `notes` 에 적는다. 화면에서는 `audio.js` 의 `Sound.notes` 가 `core/tune.js` 의 악보 글을 읽어 음높이를 맞춰 튼다.
+
 ## 출처
 모두 CC0(누구나 자유롭게 쓸 수 있음)이고 opengameart.org 에서 받았다. 악기는 FluidR3 GM 사운드폰트(MIT)다. 이름을 밝힐 의무는 없지만 고마워서 적어 둔다.
 

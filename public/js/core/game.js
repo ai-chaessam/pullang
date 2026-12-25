@@ -23,6 +23,7 @@ import { KART_GIMMICKS } from './kart.js';
 import { titleOf } from './report.js';
 import { cleanWear, randomWear, jellyOf } from './wear.js';
 import { pickQuestions, UNIT_BY_ID } from './bank.js';
+import { cleanOwn, isOwn } from './own.js';
 
 export const KINDS = ['star', 'flower', 'fish', 'mochi', 'glitter', 'cheese', 'pudding', 'slime'];
 export const KIND_NAMES = { star: '별젤리', flower: '꽃젤리', fish: '물고기젤리', mochi: '찹쌀떡', glitter: '반짝이', cheese: '치즈', pudding: '푸딩', slime: '슬라임' };
@@ -40,12 +41,14 @@ const COURSE = { door: Door, roll: Roll, last: Cake, tail: Yard, snow: Snow, oct
 export const gimmickOf = rd => (GIMS[rd.map] || GIMMICKS)[rd.gimmick] || GIMMICKS.none;
 export function cleanSettings(s = {}) {
   const pick = (v, list, d) => list.includes(v) ? v : d;
-  let units = [...new Set(Array.isArray(s.units) ? s.units : DEFAULTS.units)].filter(u => Object.hasOwn(UNIT_BY_ID, u));
-  const types = (Array.isArray(s.types) ? s.types : []).filter(t => Array.isArray(t) && Object.hasOwn(UNIT_BY_ID, t[0]) && Number.isInteger(t[1]) && UNIT_BY_ID[t[0]].t[t[1]]).slice(0, 20).map(([u, i]) => [u, i]);
+  const want = [...new Set(Array.isArray(s.units) ? s.units : DEFAULTS.units)].filter(u => typeof u === 'string'), ty = (Array.isArray(s.types) ? s.types : []).filter(Array.isArray); let own = cleanOwn(s.own, ty.length ? ty.map(t => t[0]) : want);
+  const at = u => own.find(o => o.id === u)?.qs || (Object.hasOwn(UNIT_BY_ID, u) ? UNIT_BY_ID[u].t : null); let units = want.filter(at);
+  const types = ty.filter(t => Number.isInteger(t[1]) && at(t[0])?.[t[1]]).slice(0, 20).map(([u, i]) => [u, i]);
   if (types.length) units = [...new Set(types.map(t => t[0]))];
   if (!units.length) units = [...DEFAULTS.units];
+  own = own.filter(o => units.includes(o.id)); const sum = own.reduce((n, o) => n + o.qs.length, 0);
   const map = pick(s.map, MAP_IDS, 'floor');
-  return { map, units, count: pick(s.count, [5, 10, 15, 20], 10), time: pick(s.time, [12, 20, 30], 20),
+  return { map, units, ...(own.length && { own }), count: units.every(isOwn) ? Math.max(1, Math.min(sum, s.count | 0 || sum)) : pick(s.count, [5, 10, 15, 20], 10), time: pick(s.time, [12, 20, 30], 20),
     mode: map !== 'floor' ? 'score' : pick(s.mode, ['score', 'survive'], 'score'), gimmick: s.gimmick !== false, first: isArena(map) || s.first !== false, listen: pick(s.listen, LISTEN, 'tv'), ...(types.length && { types }), bots: Math.max(0, Math.min(30, s.bots | 0)) };
 }
 export function cleanName(n, kind) {
@@ -120,7 +123,7 @@ export class GameRoom {
     this.greet(cid);
   }
   greet(cid) {
-    const c = this.clients.get(cid); this.send(cid, { t: 'welcome', you: c.pid, host: c.host, now: this.now(), players: [...this.players.values()].map(p => this.pub(p)), settings: this.settings, rd: this.pubRd(), gifts: this.gifts, melt: this.rd.melt, fix: this.rd.fix, end: this.end, ans: this.players.get(c.pid)?.ans ?? -1 });
+    const c = this.clients.get(cid); this.send(cid, { t: 'welcome', you: c.pid, host: c.host, now: this.now(), players: [...this.players.values()].map(p => this.pub(p)), settings: c.host ? this.settings : { ...this.settings, own: undefined }, rd: this.pubRd(), gifts: this.gifts, melt: this.rd.melt, fix: this.rd.fix, end: this.end, ans: this.players.get(c.pid)?.ans ?? -1 });
   }
 
   // least: 눈싸움은 두 편이, 숨바꼭질은 술래가 있어야 해서, 사람이 적으면 노는 동안만 로봇 친구를 채운다
@@ -264,7 +267,7 @@ export class GameRoom {
   }
   pubRd() {
     const { judged, giftAt, melt, fix, sweetLeft, ...r } = this.rd, q = this.qs[this.qi];
-    if (q && (r.phase === 'think' || r.phase === 'run' || r.phase === 'rest' || r.phase === 'decide' || r.phase === 'lock' || r.phase === 'reveal')) { r.q = q.q; r.c = q.c; r.unit = q.unit; if (q.pic) r.pic = q.pic; if (q.say) { r.say = q.say; r.listen = this.settings.listen; } }
+    if (q && (r.phase === 'think' || r.phase === 'run' || r.phase === 'rest' || r.phase === 'decide' || r.phase === 'lock' || r.phase === 'reveal')) { r.q = q.q; r.c = q.c; r.unit = q.unit; if (q.own) r.own = q.own; if (q.pic) r.pic = q.pic; if (q.say) { r.say = q.say; r.listen = this.settings.listen; } }
     if (['reveal', 'run', 'rest'].includes(r.phase)) { r.answer = q.a; r.why = q.why; r.res = this.res; r.count = this.count; }
     if (r.map === 'snow' && this.playing) { r.team = Battle.teams(this); if (r.phase === 'run') { r.out = Battle.outs(this, this.now()); r.kings = r.kings.map(k => ({ ...k, hit: undefined })); } }
     if (r.map === 'cook' && this.playing) { r.hands = {}; for (const p of this.players.values()) if (p.hand) r.hands[p.id] = p.hand; }
@@ -298,11 +301,11 @@ export class GameRoom {
     }
     this.count = { by: q.c.map((_, i) => ps.filter(p => p.side === i).length), ok: right.length, n: ps.length, rare: rare && right.length > 0, saveAll };
     const hum = pupils(ps);
-    this.hist.push({ q: q.q, c: q.c, a: q.a, why: q.why, unit: q.unit, i: q.i, code: q.code, ...(q.say && { say: q.say }), ...(q.pic && { pic: q.pic }), by: q.c.map((_, i) => hum.filter(p => p.ans === i).length), ok: hum.filter(p => p.ans === ans).length, n: hum.length, okAll: right.length, nAll: ps.length });
+    this.hist.push({ q: q.q, c: q.c, a: q.a, why: q.why, unit: q.unit, i: q.i, code: q.code, ...(q.own && { own: q.own }), ...(q.say && { say: q.say }), ...(q.pic && { pic: q.pic }), by: q.c.map((_, i) => hum.filter(p => p.ans === i).length), ok: hum.filter(p => p.ans === ans).length, n: hum.length, okAll: right.length, nAll: ps.length });
   }
   // 우리 반 수업이면 학생마다 처음 고른 답을 모아 넘긴다. 못 푼 문제는 null
   sendReport() {
-    if (!this.report) return; const qs = this.hist.map(({ q, c, a, why, unit, i, code, say, pic }) => ({ q, c, a, why, unit, i, code, ...(say && { say }), ...(pic && { pic }) })), l = new Map();
+    if (!this.report) return; const qs = this.hist.map(({ q, c, a, why, unit, i, code, own, say, pic }) => ({ q, c, a, why, unit, i, code, ...(own && { own }), ...(say && { say }), ...(pic && { pic }) })), l = new Map();
     for (const p of [...this.past.values(), ...this.players.values()]) if (p.sid && p.log.some(Boolean)) l.set(p.sid, p);
     const rows = [...l.values()].map(p => { const ans = qs.map((_, k) => p.log[k] || null); return { sid: p.sid, ans, ok: ans.filter((x, k) => x && x[0] === qs[k].a).length, score: p.score, jelly: this.jelly(p) }; });
     if (rows.length) this.report({ id: crypto.randomUUID(), at: this.began, title: titleOf(this.settings), total: qs.length, qs, rows });

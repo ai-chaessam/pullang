@@ -3,20 +3,21 @@ import { db, dropClasses, LIFE } from './db.js';
 import { verifyGoogle, login, logout, teacherOf, secret, hash } from './auth.js';
 import { KINDS, HUES, BEST_HUE, cleanName } from '../public/js/core/game.js';
 import { ITEM, GIFT, cleanWear, listOf } from '../public/js/core/wear.js';
+import { draft, ready } from '../public/js/core/own.js';
 
-const MAX_CLASS = 20, MAX_NO = 60;
+const MAX_CLASS = 20, MAX_NO = 60, MAX_QUIZ = 100;
 export const json = (o, s = 200, h = {}) => Response.json(o, { status: s, headers: { 'cache-control': 'no-store', ...h } });
 const no = (s, error) => json({ error }, s);
 const clean = (s, n) => String(s ?? '').replace(/[\u0000-\u001f\u200b-\u200f\u202a-\u202e<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, n);
 const num = v => Number.isInteger(v) && v >= 1 && v <= MAX_NO ? v : 0;
-export async function readBody(req) { try { const t = await req.text(); if (t.length > 8000) return {}; const o = JSON.parse(t); return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
+export async function readBody(req, max = 8000) { try { const t = await req.text(); if (t.length > max) return {}; const o = JSON.parse(t); return o && typeof o === 'object' ? o : {}; } catch { return {}; } }
 const lookOf = b => { const kind = KINDS.includes(b.kind) ? b.kind : KINDS[0]; return [kind, Number.isInteger(b.hue) ? Math.abs(b.hue) % HUES : BEST_HUE[kind]]; };
 
 // 모르는 주소면 undefined
 export async function ban(req, env, p, live, woods) {
   const M = req.method, seg = p.split('/').slice(2), [a, id, sub] = seg;
-  if (!['login', 'logout', 'teacher', 'classes', 'students', 'lessons', 'class', 'me', 'closet'].includes(a)) return;
-  const body = M === 'POST' || M === 'PATCH' ? await readBody(req) : {}, d = await db(env), now = Date.now();
+  if (!['login', 'logout', 'teacher', 'classes', 'students', 'lessons', 'class', 'me', 'closet', 'quizzes'].includes(a)) return;
+  const body = M === 'POST' || M === 'PATCH' ? await readBody(req, a === 'quizzes' ? 40000 : 8000) : {}, d = await db(env), now = Date.now();
 
   // ---- 학생
   if (a === 'class' && /^\d{6}$/.test(id || '')) {
@@ -61,7 +62,7 @@ export async function ban(req, env, p, live, woods) {
   const me = await teacherOf(env, req);
   if (a === 'teacher' && M === 'GET') return json({ in: !!me, gid: env.GOOGLE_CLIENT_ID || '', vault: me ? await vaultOf(d, me) : null, classes: me ? (await d.prepare('SELECT c.id, c.name, c.code, (SELECT COUNT(*) FROM students s WHERE s.class = c.id) AS n FROM classes c WHERE teacher = ?1 ORDER BY id').bind(me).all()).results : [] });
   if (!me) return no(401, 'login');
-  if (a === 'teacher' && !id && M === 'DELETE') { for (const w of (await d.prepare('SELECT w.class FROM woods w JOIN classes c ON c.id = w.class WHERE c.teacher = ?1').bind(me).all()).results) await woods(w.class).open(w.class, '', 0); await d.batch([...dropClasses(d, 'teacher = ?1', me), d.prepare('DELETE FROM sessions WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM vaults WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM teachers WHERE id = ?1').bind(me)]); return json({ ok: true }, 200, await logout(env, req)); }
+  if (a === 'teacher' && !id && M === 'DELETE') { for (const w of (await d.prepare('SELECT w.class FROM woods w JOIN classes c ON c.id = w.class WHERE c.teacher = ?1').bind(me).all()).results) await woods(w.class).open(w.class, '', 0); await d.batch([...dropClasses(d, 'teacher = ?1', me), d.prepare('DELETE FROM sessions WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM vaults WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM quizzes WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM teachers WHERE id = ?1').bind(me)]); return json({ ok: true }, 200, await logout(env, req)); }
 
   // 이름 비밀번호: 잠긴 열쇠만 맡는다. 처음 정하기, 비밀번호만 바꾸기(was 는 예전 salt), 이름을 지우고 새로 정하기(reset)
   if (a === 'teacher' && id === 'vault') {
@@ -107,6 +108,15 @@ export async function ban(req, env, p, live, woods) {
     if (M === 'GET') { const [s, l] = await d.batch([d.prepare('SELECT id, no, nick, kind, hue, key FROM students WHERE class = ?1 ORDER BY no').bind(n), d.prepare('SELECT id, at, title, total, n, ok FROM lessons WHERE class = ?1 ORDER BY at DESC LIMIT 100').bind(n)]); return json({ ...c, open: !!c.open, vault: await vaultOf(d, me), roll: await rollOf(d, n), students: s.results, lessons: l.results }); }
     if (M === 'PATCH') { const name = clean(body.name ?? c.name, 20) || c.name, open = typeof body.open === 'boolean' ? +body.open : c.open; await d.prepare('UPDATE classes SET name = ?2, open = ?3 WHERE id = ?1').bind(n, name, open).run(); return json({ ...c, name, open: !!open }); }
     if (M === 'DELETE') { await woods(n).open(n, '', 0); await d.batch(dropClasses(d, 'id = ?1', n)); return json({ ok: true }); }
+  }
+  // 직접 만든 퀴즈. n 은 게임에 낼 수 있게 다 쓴 문제 수
+  if (a === 'quizzes') {
+    if (!id && M === 'GET') return json((await d.prepare("SELECT id, name, n, at, json_extract(qs, '$[0].q') AS q FROM quizzes WHERE teacher = ?1 ORDER BY at DESC").bind(me).all()).results);
+    if (id && !n) return no(404, 'none'); const o = M === 'POST' || M === 'PATCH' ? draft(body) : null, v = o && [o.name, o.qs.filter(ready).length, JSON.stringify(o.qs), now]; if (o && !o.name && !o.qs.length) return no(400, 'empty');
+    if (!id && M === 'POST') { const r = await d.prepare('INSERT INTO quizzes (teacher, name, n, qs, at) SELECT ?1, ?2, ?3, ?4, ?5 WHERE (SELECT COUNT(*) FROM quizzes WHERE teacher = ?1) < ?6 RETURNING id').bind(me, ...v, MAX_QUIZ).first(); return r ? json(r) : no(409, 'many'); }
+    if (M === 'PATCH') return await d.prepare('UPDATE quizzes SET name = ?3, n = ?4, qs = ?5, at = ?6 WHERE id = ?2 AND teacher = ?1 RETURNING id').bind(me, n, ...v).first() ? json({ id: n }) : no(404, 'none');
+    if (M === 'GET') { const r = await d.prepare('SELECT id, name, qs, at FROM quizzes WHERE id = ?2 AND teacher = ?1').bind(me, n).first(); return r ? json({ ...r, qs: JSON.parse(r.qs) }) : no(404, 'none'); }
+    if (M === 'DELETE') { await d.prepare('DELETE FROM quizzes WHERE id = ?2 AND teacher = ?1').bind(me, n).run(); return json({ ok: true }); }
   }
   if (a === 'students' && n) {
     const s = await d.prepare('SELECT s.id, s.class, s.no, s.nick FROM students s JOIN classes c ON c.id = s.class WHERE s.id = ?1 AND c.teacher = ?2').bind(n, me).first(); if (!s) return no(404, 'none');

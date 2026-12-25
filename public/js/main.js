@@ -5,7 +5,7 @@ import { $, $$, store, math, esc, api, toast } from './util.js';
 import { visit } from './first.js';
 import * as Again from './again.js';
 import { home } from './home.js';
-import { pickName, semName, KIND } from './core/report.js'; import { isTune, said } from './core/tune.js'; import { picHTML } from './view/pic.js';
+import { pickName, semName, KIND } from './core/report.js'; import { isOwn, revive, ready } from './core/own.js'; import { isTune, said } from './core/tune.js'; import { picHTML } from './view/pic.js';
 const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
 const MAPS = [
   { id: 'moon', name: '달나라 땅따먹기', say: '끊길랑 말랑', tip: '작고 둥근 달 위를 달려 선을 긋고, 한 바퀴 돌아오면 그 안이 모두 내 땅! 땅에는 내 색깔 젤리 꽃이 피어나요. 선을 긋는 동안 친구가 밟으면 뚝 끊겨요. 문제를 맞히면 더 빨라지고 보호막도 생겨요.', img: ['img/moon.webp', 1536, 864, '까만 우주에 뜬 작은 달 위에서 청록 말랑이가 빛나는 젤리 선을 길게 그으며 달리고, 차지한 땅마다 색색의 젤리 꽃이 피어난 모습'] },
@@ -21,24 +21,28 @@ const MAPS = [
   { id: 'cook', name: '말랑 분식집 대소동', say: '넘칠랑 말랑', tip: '밤의 도깨비 시장에서 모둠끼리 분식집을 열어요. 재료를 나르고, 보글보글 끓이고, 김밥을 말아 도깨비 손님에게 내요. 너무 늦으면 솥이 넘쳐요. 문제를 맞히면 황금 모자를 쓰고 더 빨라져요.', img: ['img/cook.webp', 1664, 936, '등불 켜진 밤 시장의 분식집에서 말랑이들이 커다란 떡볶이 솥을 둘러싸고 도깨비 손님에게 음식을 나르는 모습'] },
   { id: 'gulp', name: '꿀꺽 말랑이', say: '터질랑 말랑', tip: '장난감 도시를 굴러다니며 무엇이든 꿀꺽! 사과부터 자동차, 집, 대관람차까지 삼키며 점점 커져요. 나보다 큰 친구는 피하고, 작은 친구는 꿀꺽해요. 문제를 맞히면 더 큰 몸으로 시작해요.', img: ['img/gulp.webp', 1664, 936, '햇살 가득한 장난감 도시에서 집채만큼 커진 투명한 말랑이가 입을 크게 벌리고 자동차를 삼키는 모습'] },
 ];
-const st = { sem: '5-k', grade: 0, units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, listen: 'tv', map: 'floor', ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; st.units = st.units.filter(u => UNIT_BY_ID[u]); st.seat = 0;      // 선생님은 늘 관전으로 시작한다
+const st = { sem: '5-k', grade: 0, units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, listen: 'tv', map: 'floor', own: [], ownN: 0, ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; if (!Array.isArray(st.own)) st.own = []; st.units = st.units.filter(u => UNIT_BY_ID[u] || st.own.some(o => o.id === u)); st.seat = 0;      // 선생님은 늘 관전으로 시작한다
 const look = { kind: 'star', hue: 4, name: '', ...store.get('malang.look', {}) }; const save = () => { const { ...s } = st; store.set('malang.pick', s); store.set('malang.look', look); };
-const room = () => import('./room.js'), our = () => import('./our.js'), ban = () => import('./ban.js');
+const room = () => import('./room.js'), our = () => import('./our.js'), ban = () => import('./ban.js'), make = () => import('./make.js');
 let R = null, retry = null;            // R: 불러온 3D 방, retry: 틀린 유형만 다시 풀기
 
 // ---- 화면 옮기기 (주소의 # 뒤를 본다)
 const PAGES = ['home', 'quiz', 'maps', 'join'];
 const go = h => { if (location.hash === '#' + h) route(); else location.hash = h; };
-function page(p) { document.body.dataset.page = p; $$('header a[data-p]').forEach(a => a.toggleAttribute('aria-current', a.dataset.p === p)); }
+function page(p) { document.body.dataset.page = p; $$('header a[data-p]').forEach(a => a.toggleAttribute('aria-current', a.dataset.p === (p === 'make' ? 'quiz' : p))); }
 function route() {
-  const h = location.hash.slice(1), m = h.match(/^join-(\d{5})$/), b = h.match(/^ban-(\d{6})$/), k = h.match(/^me-([\w-]{8,40})$/), o = h.match(/^our(-.*)?$/); const p = m ? 'join' : b || k ? 'ban' : o ? 'our' : PAGES.includes(h) ? h : 'home';
+  const h = location.hash.slice(1), m = h.match(/^join-(\d{5})$/), b = h.match(/^ban-(\d{6})$/), k = h.match(/^me-([\w-]{8,40})$/), o = h.match(/^our(-.*)?$/), mk = h.match(/^make(-(new|my-\w{1,16}))?$/); const p = m ? 'join' : b || k ? 'ban' : o ? 'our' : mk ? 'make' : PAGES.includes(h) ? h : 'home';
   if (document.body.dataset.page === 'room') { if (R?.open()) R.pause(); else if (R) { R.exit(); return; } }
-  $('#dlg').close(); if (m) $('#codeIn').value = m[1]; page(p); if (p === 'home') { visit(); homeBans(); } scrollTo(0, 0); if (p === 'maps') { bar(); classes(); } if (p === 'join') { $('#joinF .look').append($('#looks')); $('#looks').hidden = false; (m ? $('#nameIn') : $('#codeIn')).focus({ preventScroll: true }); }
+  $('#dlg').close(); if (m) $('#codeIn').value = m[1]; page(p); if (p === 'home') { visit(); homeBans(); } scrollTo(0, 0); if (p === 'maps') { counts(); bar(); classes(); } if (p === 'quiz') bar(); if (p === 'join') { $('#joinF .look').append($('#looks')); $('#looks').hidden = false; (m ? $('#nameIn') : $('#codeIn')).focus({ preventScroll: true }); }
   if (p === 'ban') { $('#p-ban .look').append($('#looks')); $('#looks').hidden = true; $('#banGo').hidden = true; ban().then(x => b ? x.show(ctx, b[1]) : x.byKey(ctx, k[1])); }
-  if (o) our().then(x => x.show(ctx, o[1] || ''));
+  if (o) our().then(x => x.show(ctx, o[1] || '')); if (mk) make().then(x => x.show(ctx, mk[2] || ''));
 }
 const enter = () => { document.body.dataset.page = 'room'; scrollTo(0, 0); }, back = () => { document.body.dataset.page = ''; route(); };
-const ctx = { look, go, looks: () => looks(), chosen(id) { st.cls = id; save(); }, retry(types, title) { retry = { types, title }; st.count = types.length > 5 ? 10 : 5; save(); counts(); }, enter: async (code, who, again) => { R = await room(); enter(); await R.student(code, who, back, again); },
+const ctx = { look, go, looks: () => looks(), chosen(id) { st.cls = id; save(); }, retry(types, title, wrong = []) { const r = revive(wrong); retry = { types: [...types.filter(t => !isOwn(t[0])), ...r.types], own: r.own, title }; st.count = types.length > 5 ? 10 : 5; save(); counts(); }, enter: async (code, who, again) => { R = await room(); enter(); await R.student(code, who, back, again); },
+  // 직접 만든 퀴즈: 고른 것은 문제까지 들고 있다가 방을 열 때 함께 보낸다
+  own: { on: id => st.units.includes(id), title: () => st.units.length ? pickName(st.units, st.own) : '',
+    put(o, only) { retry = null; const x = { id: o.id, name: o.name, qs: o.qs.filter(ready) }; st.own = [...st.own.filter(y => y.id !== o.id && !only), x]; st.units = only || !st.units.some(isOwn) ? [o.id] : [...new Set([...st.units, o.id])]; if (only) st.ownN = 0; save(); units(); },
+    sync(o) { const i = st.own.findIndex(y => y.id === o.id); if (i < 0) return; const qs = o.qs.filter(ready); if (!qs.length) return this.drop(o.id); st.own[i] = { id: o.id, name: o.name, qs }; save(); bar(); }, drop(id) { if (!st.own.some(o => o.id === id)) return; st.own = st.own.filter(o => o.id !== id); st.units = st.units.filter(u => u !== id); save(); units(); }, sum: () => st.own.reduce((n, o) => n + o.qs.length, 0) },
   woods: async (code, key) => { R = await room(); enter(); await R.woods(code, key, back, c => ctx.enter(c, { skey: key })); }, closet: async key => { R = await room(); enter(); await R.closet(key, back); }, watch: async (cls, play) => { R = await room(); enter(); await R.woodsTv(cls, back, play); } };
 async function busy(b, f) { const t = b.textContent; b.disabled = true; b.textContent = '말랑이를 부르고 있어요'; try { await f(); } catch (e) { console.error(e); $('#toast').textContent = '3D 화면을 열지 못했어요. 다른 브라우저로 열어 주세요.'; $('#toast').classList.add('on'); setTimeout(() => $('#toast').classList.remove('on'), 4000); back(); } b.disabled = false; b.textContent = t; }
 
@@ -52,17 +56,18 @@ const first = sub => sub === 'h' ? 5 : 'scemrp'.includes(sub || '-') ? 3 : 1, se
 function units() {
   const { grade, sub, sem } = partOf(st.sem), cha = sub === 'a', on = s => s === st.sem; if (!(cha ? [grade, grade + 1] : [grade]).includes(st.grade)) st.grade = grade; const g = st.grade; if (!cha) half = sem || half; $('#sems').hidden = !sem; $('#sems').ariaLabel = cha ? '종류' : '학기'; $('#all').textContent = sem && !cha ? '이 학기 모두 고르기' : `${semName(st.sem)} 모두 고르기`;
   $('#grades').innerHTML = G6.map(n => `<button data-g="${n}" data-sem="${semOf(n, sub, cha ? sem : half)}" aria-pressed="${n === g}">${n}<span>학년</span></button>`).join('');
-  $('#subs').innerHTML = TABS.map(([x, pic]) => `<button ${g < first(x) ? 'disabled' : `data-sem="${semOf(g, x, x === 'a' ? cha ? sem : 1 : half)}"`} aria-pressed="${x === sub}"><img src="img/c-${pic}.webp" alt="" width="276" height="200">${SUBS[x]}${g < first(x) ? `<small>${first(x)}학년<br>부터</small>` : ''}</button>`).join('');
+  $('#subs').innerHTML = TABS.map(([x, pic]) => `<button ${g < first(x) ? 'disabled' : `data-sem="${semOf(g, x, x === 'a' ? cha ? sem : 1 : half)}"`} aria-pressed="${x === sub}"><img src="img/c-${pic}.webp" alt="" width="360" height="276">${SUBS[x]}${g < first(x) ? `<small>${first(x)}학년<br>부터</small>` : ''}</button>`).join('');
   $('#sems').innerHTML = semBtns([1, 2].map(n => semOf(g, sub, n)), on, s => cha ? KIND[s.at(-1) - 1] : s.at(-1) + '학기');
   $('#units').innerHTML = UNITS.filter(u => u.id.startsWith(st.sem + '-')).map(u => { const on = st.units.includes(u.id); return `<article class="${on ? 'on' : ''}"><h3>${u.no}. ${u.name}</h3><p class="ex">${math(build(u, 0, Math.random).q)}</p><div><button class="btn s ${on ? 'y' : ''}" data-u="${u.id}" aria-pressed="${on}">${on ? '골랐어요' : '고르기'}</button><button class="txt" data-see="${u.id}">문제 보기</button></div></article>`; }).join(''); bar();
 }
-function bar() { const n = retry ? 1 : st.units.length, t = retry ? `${retry.title.replace(/ 다시 풀기$/, '')}에서 틀린 유형 ${retry.types.length}개` : n ? pickName(st.units) : '퀴즈를 하나 이상 골라 주세요'; $('#picked').textContent = t; $('#toMaps').disabled = !n; $('#mPicked').textContent = t; $$('.forEar').forEach(e => e.hidden = !(retry ? retry.types.map(x => x[0]) : st.units).some(u => 'em'.includes(u[2]))); $('#open').disabled = $('#try').disabled = !n; }
+function bar() { const n = retry ? 1 : st.units.length, t = retry ? `${retry.title.replace(/ 다시 풀기$/, '')}에서 틀린 유형 ${retry.types.length}개` : n ? pickName(st.units, st.own) : '퀴즈를 하나 이상 골라 주세요'; $('#picked').textContent = t; $('#none').hidden = !n || !!retry; $('#toMaps').disabled = !n; $('#mPicked').textContent = t; $$('.forEar').forEach(e => e.hidden = !(retry ? retry.types.map(x => x[0]) : st.units).some(u => 'em'.includes(u[2]))); $('#open').disabled = $('#try').disabled = !n; }
 $('#subs').onclick = $('#grades').onclick = $('#sems').onclick = e => { const b = e.target.closest('button'), s = b?.dataset.sem, box = e.currentTarget; if (s) { st.sem = s; st.grade = +b.dataset.g || st.grade; save(); units(); box.querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } };
 $('#units').onclick = e => { if (e.target.dataset.u) retry = null; const u = e.target.dataset.u, v = e.target.dataset.see; if (u) { st.units = st.units.includes(u) ? st.units.filter(x => x !== u) : [...st.units, u]; slow(); save(); units(); $(`[data-u="${u}"]`)?.focus(); } if (v) see(v); };
 $('#all').onclick = () => { retry = null; const l = UNITS.filter(u => u.id.startsWith(st.sem + '-')).map(u => u.id), full = l.every(u => st.units.includes(u)); st.units = full ? st.units.filter(u => !l.includes(u)) : [...new Set([...st.units, ...l])]; slow(); save(); units(); };
 // 손으로 쓴 문제는 모두, 숫자가 바뀌는 문제는 유형마다 하나씩 보여 준다
 function see(id) { const u = UNIT_BY_ID[id], auto = u.t.some(f => !f.rows), l = u.t.flatMap((f, i) => f.rows ? f.rows.map(r => { const c = r.w.length ? [r.a, ...r.w.slice(0, 3)] : ['O', 'X']; return { q: r.q, say: r.say, pic: r.pic, c, a: c.indexOf(r.a), why: r.why, code: f.code }; }) : [build(u, i, Math.random)]); $('#seeT').textContent = u.name; $('#seeN').textContent = auto ? id[2] === 'm' ? '악보와 소리가 바뀌는 문제는 볼 때마다 달라져요.' : '숫자나 낱말이 바뀌는 문제는 볼 때마다 달라져요.' : `문제 ${l.length}개가 모두 나와 있어요. 게임에서는 섞여서 나와요.`; $('#seeR').hidden = !auto; $('#seeL').innerHTML = l.map(q => { return `<li>${picHTML(q.pic)}<p>${math(q.q)}</p>${q.say ? `<button type="button" class="txt" data-say="${esc(q.say)}">${isTune(q.say) ? '🎵 ' + esc(said(q.say)) : `“${esc(q.say)}”`} 들어 보기</button>` : ''}<div>${q.c.map((c, k) => `<span class="${k === q.a ? 'ok' : ''}">${math(c)}</span>`).join('')}</div><small>${math(q.why)} (${q.code})</small></li>`; }).join(''); $('#seeR').onclick = () => see(id); if (!$('#see').open) $('#see').showModal(); $('#seeL').scrollTop = 0; }
 $('#seeL').onclick = async e => { const t = e.target.dataset.say; if (!t) return; const { Sound } = await import('./audio.js'); if (isTune(t)) { Sound.unlock(); Sound.notes(t, () => toast('소리가 안 나와요. 한 번 더 눌러 주세요'), 1); } else Sound.english(t, () => toast('이 기기에서는 영어 소리가 안 나와요'), 1); };
+$('#none').onclick = () => { st.units = []; st.own = []; save(); units(); };
 $('#toMaps').onclick = () => location.hash = 'maps';
 
 // ---- 맵 고르기
@@ -74,7 +79,8 @@ function maps() {
   seg('#sFirst', 'first', door ? [[1, '먼저 고르고 달리기'], [0, '바로 달리기']] : [[1, '먼저 고르고 뛰기'], [0, '바로 뛰기']]);
 }
 $('#mapList').onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return; st.map = m; save(); maps(); $(`[data-m=${m}]`).focus({ preventScroll: true }); };
-const counts = () => seg('#sCount', 'count', [5, 10, 15, 20].map(n => [n, n + '문제'])); counts(); const times = () => seg('#sTime', 'time', [12, 20, 30].map(n => [n, n + '초'])); times(); seg('#sMode', 'mode', [['score', '점수 모으기'], ['survive', '끝까지 살아남기']]); seg('#sListen', 'listen', [['tv', '큰 화면에서 듣기'], ['me', '각자 기기에서 듣기'], ['off', '듣기 빼기']]); seg('#sBots', 'bots', [[0, '없이'], [5, '5명'], [10, '10명'], [19, '19명']]); const seats = () => seg('#sSeat', 'seat', [[0, '관전하기'], [1, '같이 참여하기']]); seats(); maps();
+// 직접 만든 퀴즈만 골랐으면 그 문제를 모두 내는 것이 기본이다
+const onlyOwn = () => !retry && st.units.length > 0 && st.units.every(isOwn), counts = () => { if (!onlyOwn()) return seg('#sCount', 'count', [5, 10, 15, 20].map(n => [n, n + '문제'])); const sum = ctx.own.sum(), l = [5, 10, 15, 20].filter(n => n < sum); if (!l.includes(st.ownN)) st.ownN = 0; seg('#sCount', 'ownN', [[0, `${sum}문제 모두`], ...l.map(n => [n, n + '문제'])]); }; counts(); const times = () => seg('#sTime', 'time', [12, 20, 30].map(n => [n, n + '초'])); times(); seg('#sMode', 'mode', [['score', '점수 모으기'], ['survive', '끝까지 살아남기']]); seg('#sListen', 'listen', [['tv', '큰 화면에서 듣기'], ['me', '각자 기기에서 듣기'], ['off', '듣기 빼기']]); seg('#sBots', 'bots', [[0, '없이'], [5, '5명'], [10, '10명'], [19, '19명']]); const seats = () => seg('#sSeat', 'seat', [[0, '관전하기'], [1, '같이 참여하기']]); seats(); maps();
 // 로그인한 적이 있는 선생님에게만 반을 물어본다 (다른 사람은 서버를 부르지 않는다)
 let mine = [];
 async function classes() {
@@ -82,7 +88,7 @@ async function classes() {
   if (store.get('malang.teacher', 0)) try { const t = await (await our()).teacher(true); mine = t.classes; } catch (e) { if (e.message !== 'off') console.error(e); } else mine = []; draw();
   if (R?.open()) st.seat = +R.sitting(); seats(); $('#open').textContent = R?.open() ? '이 퀴즈로 이어서 하기' : '방 열기';
 }
-const settings = () => ({ map: st.map, units: st.units, ...(retry && { types: retry.types }), first: !!st.first, count: st.count, time: st.time, mode: st.mode, listen: st.listen, bots: st.bots, gimmick: true });
+const settings = () => ({ map: st.map, units: st.units, own: retry ? retry.own : st.own, ...(retry && { types: retry.types }), first: !!st.first, count: onlyOwn() ? st.ownN || ctx.own.sum() : st.count, time: st.time, mode: st.mode, listen: st.listen, bots: st.bots, gimmick: true });
 $('#open').onclick = e => R?.open() ? (R.resume(), R.go(settings(), !!st.seat)) : busy(e.target, async () => {
   let r = null; try { r = await api('room', 'POST', { settings: settings(), cls: st.cls || undefined }); } catch (x) { if (x.message === 'login') { toast('다시 로그인한 뒤에 우리 반 방을 열 수 있어요'); return go('our'); } if (x.message !== 'off' && x.message !== 'not found') { toast('방을 열지 못했어요. 잠시 뒤에 다시 눌러 주세요'); return; } }
   R = await room(); enter(); await R.host(r, settings(), back, !!st.seat); });

@@ -32,8 +32,8 @@ test('처음 화면의 그림과 파일이 모두 있고, 기기에 둘 목록�
   for (const f of ['css/home.css', 'js/home.js', 'js/core/solo.js']) assert.ok(sw.includes(`'${f}'`), f);
 });
 
-test('처음 화면의 "4만 문제 넘게"와 띠에 흐르는 문제가 사실이다', () => {
+test('처음 화면의 "5만 문제 넘게"와 띠에 흐르는 문제가 사실이다', () => {
   const s = new Set(), q = new Set(); for (const u of UNITS) for (const f of u.t) if (f.rows) f.rows.forEach(r => { s.add(r.q + '|' + r.a); q.add(r.q); }); else for (let i = 0; i < 300; i++) { const x = f(); s.add(x.q + '|' + x.a); q.add(x.q); }
-  assert.ok(s.size > 40000, String(s.size)); const h = readFileSync('public/index.html', 'utf8');
+  assert.ok(s.size > 50000, String(s.size)); const h = readFileSync('public/index.html', 'utf8');
   for (const [, t] of h.matchAll(/<div class="belt[^>]*>(.*?)<\/div>/g)) for (const [, x] of t.matchAll(/<span>(.*?)<\/span>/g)) if (!/\d+ [×+] \d+/.test(x)) assert.ok(q.has(x), x);
 });

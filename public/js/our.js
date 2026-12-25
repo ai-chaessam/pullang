@@ -27,6 +27,7 @@ async function saveNames(id, o) { const ok = setNames(id, o); if (!me.vault) ret
 const nameOf = no => names(cls.id)[no] || '', who = s => `${s.no}번 ${esc(nameOf(s.no) || s.nick || '아직 등록 안 함')}`;
 const WHY = { off: '지금은 서버에 연결할 수 없어요', demo: '예시 반이라 바꿀 수 없어요', none: '찾지 못했어요. 이미 지웠을 수 있어요', login: '다시 로그인해 주세요', many: '반은 20개까지 만들 수 있어요', name: '반 이름을 적어 주세요' };
 const oops = e => { if (e.message === 'login') { me = null; store.set('malang.teacher', 0); ctx.go('our'); } toast(WHY[e.message] || '잘 안 됐어요. 잠시 뒤에 다시 해 주세요'); if (!WHY[e.message]) console.error(e); };
+export { sheet, sure };
 const act = (sel, f) => $$(sel).forEach(b => b.onclick = e => hold(b, () => f(b, e)).catch(oops));
 const names2 = l => l.length > 1 ? l.slice(0, -1).join(', ') + ' 그리고 ' + l.at(-1) : l[0];
 
@@ -78,9 +79,14 @@ function gate() {
   box.innerHTML = `<section class="gate"><div><h1>누가 무엇을 틀렸는지 한눈에 봐요</h1><p>반을 만들어 두면 학생이 번호로 들어와요. 놀이가 끝나면 학생마다 어떤 문제를 틀렸는지, 우리 반이 무엇을 어려워하는지 남아요.</p>
     <div id="gbtn"></div>${me.gid ? '<p class="hint">카카오톡 안에서는 구글 로그인이 안 될 수 있어요. 크롬이나 사파리로 열어 주세요.</p>' : '<p class="hint">선생님 로그인은 아직 준비하고 있어요. 먼저 예시 반으로 둘러보세요.</p>'}
     <a class="btn y" href="#our-demo">예시 반 둘러보기</a><p class="hint">구글에서 받은 이름과 이메일은 저장하지 않아요. 학생은 번호와 별명으로 저장하고, 진짜 이름은 선생님이 정한 비밀번호로 잠가요.</p></div><img src="img/friends.webp" alt="" width="1672" height="690"></section>`;
-  if (!me.gid) return;
-  const draw = () => { google.accounts.id.initialize({ client_id: me.gid, callback: async r => { try { await api('login', 'POST', { credential: r.credential }); await teacher(true); if (location.hash === '#our') list(); } catch (e) { toast(e.message === 'login' ? '로그인하지 못했어요. 다시 해 주세요' : WHY[e.message] || '잘 안 됐어요. 잠시 뒤에 다시 해 주세요'); } } }); if ($('#gbtn')) google.accounts.id.renderButton($('#gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', locale: 'ko', width: 280 }); };
-  if (window.google?.accounts) return draw(); const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = draw; s.onerror = () => toast('구글 로그인을 불러오지 못했어요. 학교 인터넷이 막았을 수 있어요'); document.head.append(s);
+  if (me.gid) google(() => location.hash === '#our' && list());
+}
+let gsi = null;
+// 구글 로그인 단추를 #gbtn 에 그린다. 직접 만들기 화면도 함께 쓴다
+export function google(done, fail = toast) {
+  const draw = () => { google.accounts.id.initialize({ client_id: me.gid, callback: async r => { try { await api('login', 'POST', { credential: r.credential }); await teacher(true); done(); } catch (e) { toast(e.message === 'login' ? '로그인하지 못했어요. 다시 해 주세요' : WHY[e.message] || '잘 안 됐어요. 잠시 뒤에 다시 해 주세요'); } } }); if ($('#gbtn')) google.accounts.id.renderButton($('#gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', locale: 'ko', width: 280 }); };
+  gsi ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = () => window.google?.accounts?.id ? ok() : no(); s.onerror = no; document.head.append(s); });
+  gsi.then(draw).catch(() => { gsi = null; fail('구글 로그인을 불러오지 못했어요. 학교 인터넷이 막았을 수 있어요'); });
 }
 
 // ---- 반 목록
@@ -94,7 +100,7 @@ function list() {
   act('#pwRm', async () => { if (!await sure('서버에 맡긴 이름을 지울까요?', '이 기기에 있는 이름은 그대로 남아요. 다른 기기에서는 이름을 새로 열 수 없어요.', '이름 지우기')) return; await api('teacher/vault', 'DELETE'); me.vault = null; store.set('malang.vault', null); store.set('malang.roll', {}); toast('서버에 맡긴 이름을 지웠어요'); list(); });
   // 이름을 서버에 맡겼으면, 로그아웃할 때 이 기기의 이름은 저절로 지운다
   act('#out', async () => { let safe = false; if (keyOf()) try { await syncAll(); safe = true; } catch (e) { console.error('names', e.message); } await api('logout', 'POST'); if (safe) { wipe(); toast('로그아웃하고 이 기기의 학생 이름도 지웠어요'); } const had = Object.keys(store.get('malang.names', {})).length; if (had && await sure('이 기기에 적어 둔 학생 이름도 지울까요?', '학교에서 함께 쓰는 컴퓨터라면 지우는 게 좋아요. 지우면 다시 적어야 해요.', '이름 지우기')) wipe(); me = null; store.set('malang.teacher', 0); ctx.chosen(0); show(ctx, ''); });
-  act('#bye', async () => { if (!await sure('모두 지우고 탈퇴할까요?', '만든 반과 학생, 수업 기록이 모두 사라지고 되돌릴 수 없어요.', '모두 지우기')) return; await api('teacher', 'DELETE'); wipe(); me = null; store.set('malang.teacher', 0); ctx.chosen(0); toast('모두 지웠어요'); show(ctx, ''); });
+  act('#bye', async () => { if (!await sure('모두 지우고 탈퇴할까요?', '만든 반과 학생, 수업 기록, 직접 만든 퀴즈가 모두 사라지고 되돌릴 수 없어요.', '모두 지우기')) return; await api('teacher', 'DELETE'); wipe(); me = null; store.set('malang.teacher', 0); ctx.chosen(0); toast('모두 지웠어요'); show(ctx, ''); });
 }
 
 // ---- 반 화면
@@ -146,6 +152,7 @@ function set() {
 }
 
 // ---- 수업 하나
+const stdOf = q => esc(STANDARDS[q.code] || q.own || '');       // 직접 만든 퀴즈는 성취기준 대신 퀴즈 이름
 const sec = ms => `${Math.max(1, Math.round(ms / 1000))}초`;
 const cell = (x, q) => { const m = mark(x, q); return `<td class="m${{ O: 'o', X: 'x', '-': 'n' }[m] || ''}" title="${m === 'X' ? '고른 답: ' + esc(q.c[x[0]].replace(/[{}]/g, '')) : m === '-' ? '고르지 못했어요' : m ? '맞혔어요' : '이때 없었어요'}">${{ O: '○', X: '✕', '-': '–' }[m] || ''}</td>`; };
 const qHtml = q => `<p class="q">${math(q.q)}</p>${picHTML(q.pic)}${q.say ? `<p>${isTune(q.say) ? `들은 소리: ${esc(said(q.say))}` : `들은 말 “${esc(q.say)}”`}</p>` : ''}<p class="a">정답 <b>${math(q.c[q.a])}</b></p>`;
@@ -153,11 +160,11 @@ async function lesson(id) {
   const l = await call('lessons/' + id), st = questionStats(l.qs, l.rows), hard = hardOnes(st), wrong = hardOnes(st, 20), demo = cls.id === 'demo', all = l.rows.reduce((s, r) => s + r.ans.filter(Boolean).length, 0), ok = l.rows.reduce((s, r) => s + r.ok, 0), full = l.rows.filter(r => r.ok === l.qs.length && r.ans.every(Boolean));
   box.innerHTML = `${back('our-' + cls.id, esc(cls.name) + ' 보기')}<h1>${esc(l.title)}</h1><p>${day(l.at)}</p><p class="lead">${l.rows.length}명이 ${l.qs.length}문제를 풀어 평균 <b>${pct(ok, all)}%</b>를 맞혔어요.${full.length ? ` ${full.length}명은 모두 맞혔어요.` : ''}</p>
     <div class="acts2">${wrong.length ? '<button class="btn s" id="again2">틀린 문제만 다시 풀기</button>' : ''}<button class="btn w s" id="csv">엑셀 표로 저장하기</button></div>
-    ${hard.length ? `<h2>많이 틀린 문제</h2><ol class="hard">${hard.map(q => `<li><small>${q.k + 1}번 ${STANDARDS[q.code] || ''}</small>${qHtml(q)}<p><b>${q.n}명 가운데 ${q.n - q.ok}명</b>이 틀렸어요.</p>${q.miss ? `<p>가장 많이 고른 오답은 <b>${math(q.c[q.miss.i])}</b>, ${q.miss.n}명이에요.</p>` : ''}<p class="why2">${math(q.why)}</p></li>`).join('')}</ol>` : ''}
+    ${hard.length ? `<h2>많이 틀린 문제</h2><ol class="hard">${hard.map(q => `<li><small>${q.k + 1}번 ${stdOf(q)}</small>${qHtml(q)}<p><b>${q.n}명 가운데 ${q.n - q.ok}명</b>이 틀렸어요.</p>${q.miss ? `<p>가장 많이 고른 오답은 <b>${math(q.c[q.miss.i])}</b>, ${q.miss.n}명이에요.</p>` : ''}<p class="why2">${math(q.why)}</p></li>`).join('')}</ol>` : ''}
     <h2>학생마다 어떻게 풀었나요?</h2><p class="hint">섬으로 뛰기 전에 혼자 고른 답이에요. ○ 맞음, ✕ 틀림, – 못 고름, 빈칸은 그때 없었어요.</p>
     <div class="scroll" tabindex="0" role="region" aria-label="학생별 답 표"><table><thead><tr><th>학생</th>${l.qs.map((_, k) => `<th>${k + 1}</th>`).join('')}<th>맞힘</th></tr></thead><tbody>${l.rows.map(r => `<tr><th><a href="#our-${cls.id}-s-${r.student}">${who(r)}</a></th>${l.qs.map((q, k) => cell(r.ans[k], q)).join('')}<td>${r.ok}</td></tr>`).join('')}</tbody><tfoot><tr><th>맞힌 사람</th>${st.map(q => `<td>${q.ok}</td>`).join('')}<td></td></tr></tfoot></table></div>
-    <details><summary>문제 모두 보기</summary><ol class="allq">${st.map(q => `<li>${qHtml(q)}<small>${q.code} ${STANDARDS[q.code] || ''}, ${q.n}명 가운데 ${q.ok}명 맞힘</small></li>`).join('')}</ol></details>${demo ? '' : '<p class="foot"><button class="txt" id="del">이 기록 지우기</button></p>'}`;
-  act('#again2', () => { ctx.retry(typesOf(wrong), l.title); ctx.chosen(demo ? 0 : cls.id); ctx.go('maps'); });
+    <details><summary>문제 모두 보기</summary><ol class="allq">${st.map(q => `<li>${qHtml(q)}<small>${q.code} ${stdOf(q)}, ${q.n}명 가운데 ${q.ok}명 맞힘</small></li>`).join('')}</ol></details>${demo ? '' : '<p class="foot"><button class="txt" id="del">이 기록 지우기</button></p>'}`;
+  act('#again2', () => { ctx.retry(typesOf(wrong), l.title, wrong); ctx.chosen(demo ? 0 : cls.id); ctx.go('maps'); });
   act('#csv', () => { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csvOf(l, nameOf)], { type: 'text/csv' })); a.download = `${cls.name}_${new Date(l.at).toLocaleDateString('sv')}_수업기록.csv`.replace(/[\\/:*?"<>|]/g, ''); document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 9000); });
   act('#del', async () => { if (await sure('이 수업 기록을 지울까요?', '되돌릴 수 없어요.', '기록 지우기')) { await api('lessons/' + id, 'DELETE'); ctx.go('our-' + cls.id); } });
 }
@@ -165,10 +172,10 @@ async function lesson(id) {
 // ---- 학생 하나
 async function student(id) {
   const s = cls.students.find(s => s.id === id); if (!s) throw new Error('none'); const { rows } = await call('students/' + id), std = standards(rows), demo = cls.id === 'demo';
-  const n = std.reduce((a, x) => a + x.n, 0), ok = std.reduce((a, x) => a + x.ok, 0), t = rows.flatMap(r => r.ans).filter(x => x && x[0] >= 0), weak = std.filter(x => x.n >= 2 && x.ok / x.n < .6), good = std.filter(x => x.n >= 2 && x.ok / x.n >= .8), nm = std => names2(std.slice(0, 3).map(x => `<b>${STANDARDS[x.code] || x.code}</b>`));
+  const n = std.reduce((a, x) => a + x.n, 0), ok = std.reduce((a, x) => a + x.ok, 0), t = rows.flatMap(r => r.ans).filter(x => x && x[0] >= 0), weak = std.filter(x => x.n >= 2 && x.ok / x.n < .6), good = std.filter(x => x.n >= 2 && x.ok / x.n >= .8), nm = std => names2(std.slice(0, 3).map(x => `<b>${stdOf(x) || x.code}</b>`));
   box.innerHTML = `${back('our-' + cls.id, esc(cls.name) + ' 보기')}<div class="head kid">${s.nick ? `<img src="img/${s.kind}.webp" alt="" width="300" height="213">` : ''}<div><h1>${who(s)}</h1>${nameOf(s.no) && s.nick ? `<p>별명은 ${esc(s.nick)}</p>` : ''}</div></div>
     ${n ? `<p class="lead">수업 ${rows.length}번에서 ${n}문제를 풀어 <b>${pct(ok, n)}%</b>를 맞혔어요. 답을 고르는 데 평균 ${sec(t.reduce((a, x) => a + x[1], 0) / Math.max(1, t.length))} 걸렸어요.</p>${weak.length ? `<p class="lead weak">${nm(weak)}, 여기를 더 살펴봐 주세요.</p>` : ''}${good.length ? `<p class="lead">${nm([...good].reverse())}, 여기는 잘해요.</p>` : ''}
-    <h2>배운 내용마다 이렇게 풀었어요</h2><ul class="stds">${std.map(x => `<li><b>${STANDARDS[x.code] || ''}</b><small>${x.code}</small><span>${x.n}문제 가운데 ${x.ok}개 맞힘</span><i>${'○'.repeat(x.ok)}<em>${'✕'.repeat(x.n - x.ok)}</em></i></li>`).join('')}</ul>
+    <h2>배운 내용마다 이렇게 풀었어요</h2><ul class="stds">${std.map(x => `<li><b>${stdOf(x)}</b><small>${x.code}</small><span>${x.n}문제 가운데 ${x.ok}개 맞힘</span><i>${'○'.repeat(x.ok)}<em>${'✕'.repeat(x.n - x.ok)}</em></i></li>`).join('')}</ul>
     <h2>틀린 문제</h2>${std.some(x => x.wrong.length) ? `<ol class="allq">${rows.flatMap(r => r.qs.map((q, k) => [q, r.ans[k]])).filter(([q, x]) => x && x[0] !== q.a).slice(0, 30).map(([q, x]) => `<li>${qHtml(q)}<small>${x[0] < 0 ? '답을 고르지 못했어요' : `고른 답 ${math(q.c[x[0]])}`}</small></li>`).join('')}</ol>` : '<p>틀린 문제가 없어요.</p>'}
     <h2>수업마다 보기</h2><ul class="days">${rows.map(r => `<li><a href="#our-${cls.id}-l-${r.id}"><b>${esc(r.title)}</b><span>${day(r.at)}</span><span>${r.ans.filter(Boolean).length}문제 가운데 ${r.ok}개 맞힘</span></a></li>`).join('')}</ul>` : '<div class="none"><h2>아직 푼 문제가 없어요</h2><p>이 반으로 퀴즈를 하면 여기에 남아요.</p></div>'}
     ${demo ? '' : `<p class="foot"><button class="txt" id="myqr">이 학생 QR 보기</button>${s.nick ? '<button class="txt" id="nick">별명 바꾸기</button>' : ''}<button class="txt" id="rmS">학생 지우기</button></p>`}`;

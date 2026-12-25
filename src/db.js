@@ -14,6 +14,9 @@ const TABLES = [
   'CREATE TABLE IF NOT EXISTS rolls (class INTEGER PRIMARY KEY, box TEXT NOT NULL, at INTEGER NOT NULL)',
   // 꾸미기: 모은 젤리, 가진 아이템(',1,7,'), 입은 것('1,0,20,0'). 아이템 번호는 core/wear.js
   "CREATE TABLE IF NOT EXISTS closets (student INTEGER PRIMARY KEY, jelly INTEGER NOT NULL, got TEXT NOT NULL DEFAULT ',', wear TEXT NOT NULL DEFAULT '')",
+  // 선생님이 직접 만든 퀴즈. qs 는 [{ q, c, a, why }] (core/own.js)
+  'CREATE TABLE IF NOT EXISTS quizzes (id INTEGER PRIMARY KEY, teacher INTEGER NOT NULL, name TEXT NOT NULL, n INTEGER NOT NULL, qs TEXT NOT NULL, at INTEGER NOT NULL)',
+  'CREATE INDEX IF NOT EXISTS quizzes_teacher ON quizzes (teacher, at)',
   // 숲속 마을이 열려 있는 반과 닫는 때
   'CREATE TABLE IF NOT EXISTS woods (class INTEGER PRIMARY KEY, until INTEGER NOT NULL)',
   'CREATE TABLE IF NOT EXISTS lessons (id TEXT PRIMARY KEY, class INTEGER NOT NULL, at INTEGER NOT NULL, title TEXT NOT NULL, total INTEGER NOT NULL, qs TEXT NOT NULL, n INTEGER NOT NULL, ok INTEGER NOT NULL) WITHOUT ROWID',

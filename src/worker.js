@@ -17,7 +17,7 @@ export default {
     try {
       if (p === '/api/visit' && req.method === 'POST') return await visit(env);
       if (p === '/api/room' && req.method === 'POST') {
-        const body = await readBody(req); let cls = null;
+        const body = await readBody(req, 40000); let cls = null;       // 직접 만든 퀴즈는 문제까지 담겨 온다
         if (body.cls) { cls = await classFor(env, req, body.cls); if (!cls) return json({ error: 'login' }, 401); const { room: old, ...c } = cls; cls = c; if (old) await room(old).replace(c.id); }      // 한 반에 방은 하나
         for (let i = 0; i < 12; i++) {
           const code = String(10000 + crypto.getRandomValues(new Uint32Array(1))[0] % 90000);

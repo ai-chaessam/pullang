@@ -6,6 +6,7 @@
 // 단원 이름과 순서는 2026년판 문제집 목차와 학습 자료를 찾아 맞춘 것이다. 검정 교과서라 출판사마다 이름과 순서가 조금 다르다.
 // 6-1의 1단원과 3단원은 자료끼리 이름이 엇갈려 교과서로 확인해야 한다.
 export const YEAR = 2026;
+import { isOX, ownUnit } from './own.js';
 import { KOR_LOW } from './kor-low.js'; import { KOR_MID } from './kor-mid.js'; import { KOR_HIGH } from './kor-high.js';
 import { SOC_MID } from './soc-mid.js'; import { SOC_HIGH } from './soc-high.js'; import { SCI_MID } from './sci-mid.js'; import { SCI_HIGH } from './sci-high.js';
 import { SAFE_LOW } from './safe-low.js'; import { SAFE_MID } from './safe-mid.js'; import { SAFE_HIGH } from './safe-high.js'; import { DAY_LOW } from './day-low.js'; import { DAY_MID } from './day-mid.js'; import { DAY_HIGH } from './day-high.js';
@@ -195,6 +196,7 @@ export const UNIT_BY_ID = Object.fromEntries(UNITS.map(u => [u.id, u]));
 
 // 문제 하나를 보기까지 섞어 완성한다
 export function build(unit, i, rng = Math.random) {
+  if (unit.own) { const x = unit.t[i], c = [...x.c]; if (!isOX(x)) for (let j = c.length - 1; j > 0; j--) { const k = Math.floor(rng() * (j + 1)); [c[j], c[k]] = [c[k], c[j]]; } return { unit: unit.id, i, code: '', own: unit.name, q: x.q, why: x.why, c, a: c.indexOf(x.c[x.a]) }; }
   setR(rng);
   try {
     for (let k = 0; k < 40; k++) {
@@ -209,20 +211,21 @@ export function build(unit, i, rng = Math.random) {
 }
 
 // 글자만 있는 문제(가장 큰 수는?)는 보기까지 같아야 같은 문제로 본다. 손으로 쓴 과목은 물음과 답이 같으면 같은 문제다
-const keyOf = q => partOf(q.unit).sub ? q.q + q.c[q.a] + (q.say || '') + (q.pic || '') : /\d/.test(q.q) ? q.q : q.q + [...q.c].sort().join();
+const keyOf = q => q.own ? q.unit + ':' + q.i : partOf(q.unit).sub ? q.q + q.c[q.a] + (q.say || '') + (q.pic || '') : /\d/.test(q.q) ? q.q : q.q + [...q.c].sort().join();
 // listen 이 off 면 영어와 음악 듣기 유형(f.ear)을 빼고 뽑는다
-export function pickQuestions({ units, count, types, listen }, rng = Math.random) {
-  const can = ([u, i]) => listen !== 'off' || !UNIT_BY_ID[u].t[i].ear; types = types?.filter(can);
+// 직접 만든 퀴즈(own)의 문제는 한 번씩만 낸다. 그것만 골랐으면 문제 수만큼 내고 끝난다
+export function pickQuestions({ units, count, types, listen, own = [] }, rng = Math.random) {
+  const mine = Object.fromEntries(own.map(o => [o.id, ownUnit(o)])), at = u => mine[u] || UNIT_BY_ID[u], can = ([u, i]) => listen !== 'off' || !at(u).t[i].ear; types = types?.filter(can);
   const sh = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(rng() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; };
   const out = [], seen = new Set();
   if (types?.length) {                                  // 틀린 유형만, 숫자를 바꿔 다시 낸다
-    for (let n = 0; out.length < count; n++) { const [u, i] = types[n % types.length], q = build(UNIT_BY_ID[u], i, rng); if (seen.has(keyOf(q)) && n < count * 6) continue; seen.add(keyOf(q)); out.push(q); }
+    for (let n = 0; out.length < count; n++) { const [u, i] = types[n % types.length]; if (mine[u] && n >= types.length) { if (types.every(t => mine[t[0]])) break; continue; } const q = build(at(u), i, rng); if (seen.has(keyOf(q)) && n < count * 6) continue; seen.add(keyOf(q)); out.push(q); }
     return sh(out);
   }
-  const us = sh(units.map(u => UNIT_BY_ID[u]).filter(Boolean)); if (!us.length) return [];
-  const bags = us.map(u => []);
+  const us = sh(units.map(at).filter(Boolean)); if (!us.length) return [];
+  const bags = us.map(u => u.own ? sh(u.t.map((_, i) => i)) : []);
   for (let n = 0; out.length < count; n++) {           // 고른 단원을 돌아가며, 같은 유형이 몰리지 않게
-    const k = n % us.length; if (!bags[k].length) bags[k] = sh(us[k].t.map((_, i) => i).filter(i => can([us[k].id, i])));
+    const k = n % us.length; if (us[k].own && !bags[k].length) { us.splice(k, 1); bags.splice(k, 1); if (!us.length) break; continue; } if (!bags[k].length) bags[k] = sh(us[k].t.map((_, i) => i).filter(i => can([us[k].id, i])));
     const q = build(us[k], bags[k].pop(), rng); if (seen.has(keyOf(q)) && n < count * 40) continue; seen.add(keyOf(q)); out.push(q);
   }
   return out;
