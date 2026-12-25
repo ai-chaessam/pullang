@@ -1,6 +1,6 @@
 // 한 번 받은 파일을 기기에 두어, 인터넷이 느려도 빨리 연다.
 // 파일을 바꾸면 아래 숫자를 올린다. 코드(js) 목록은 배포할 때 tools/build.mjs 가 채운다.
-const CACHE = 'pullang-27';
+const CACHE = 'pullang-28';
 const FIRST = ['./', 'css/style.css', 'css/game.css', 'css/home.css', 'img/wear.webp', 'img/jelly.webp', 'fonts/jalnan-a.woff2', 'fonts/pretendard-medium-a.woff2', 'fonts/pretendard-bold-a.woff2'];
 self.addEventListener('install', e => { self.skipWaiting(); e.waitUntil(caches.open(CACHE).then(c => c.addAll(FIRST.map(u => new Request(u, { cache: 'reload' }))))); });
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(l => Promise.all(l.filter(k => k.startsWith('pullang-') && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
