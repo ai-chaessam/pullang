@@ -1,9 +1,9 @@
 // 촬영장: 진짜 게임(GameRoom + Play)을 가상 시계로 돌리고 영화 카메라로 찍는다
-import { T, U, clamp, lerp, damp } from '/js/view/kit.js'; import { Stage } from '/js/view/stage.js'; import { Play } from '/js/play.js'; import { GameRoom, KINDS, BEST_HUE } from '/js/core/game.js'; import { pickQuestions } from '/q/bank.js'; import { Post } from '/t/post.js'; import { SHOTS } from '/t/shots.js'; import * as KC from '/js/core/kart.js';
+import { T, U, clamp, lerp, damp } from '/js/view/kit.js'; import { Stage } from '/js/view/stage.js'; import { Play } from '/js/play.js'; import { GameRoom, KINDS, BEST_HUE } from '/js/core/game.js'; import { pickQuestions } from '/q/bank.js'; import { Post } from '/t/post.js'; import { SHOTS } from '/t/shots.js'; import { TALL } from '/t/tall.js'; import * as KC from '/js/core/kart.js';
 import { LEN as DL } from '/js/core/door.js';
 const q = Object.fromEntries(new URLSearchParams(location.search)), W = +q.w || 1280, H = +q.h || 720, c = document.getElementById('c');
 let sd = +q.seed || 7; const rnd = Math.random; const seed = n => { sd = n; Math.random = () => { sd |= 0; sd = sd + 0x6D2B79F5 | 0; let t = Math.imul(sd ^ sd >>> 15, 1 | sd); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; };
-const S = SHOTS[q.shot]; seed(S.seed || 7);
+const S = { ...SHOTS[q.shot] }; if (H > W && TALL[q.shot]) S.cam = TALL[q.shot]; seed(S.seed || 7);
 Object.defineProperty(window, 'innerWidth', { get: () => W }); Object.defineProperty(window, 'innerHeight', { get: () => H }); c.style.width = W + 'px'; c.style.height = H + 'px'; Object.defineProperty(window, 'devicePixelRatio', { get: () => 1 });
 await Promise.all(['400 40px Jalnan', '700 32px Pretendard'].map(f => document.fonts.load(f, '가나다풀랑말랑123').catch(() => 0)));
 const stage = await Stage.create(c, '/models/malang.glb'); stage.max = stage.q = 1; stage.resize(); const r = stage.r, raw = r.render.bind(r); r.toneMapping = 0; r.outputColorSpace = T.SRGBColorSpace; stage.world.sun.shadow.mapSize.set(4096, 4096);

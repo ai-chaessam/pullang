@@ -1,0 +1,31 @@
+// 세로 영상(릴스)용 카메라. shots.js, scenes.js 의 같은 장면을 세로 화면에 꽉 차게 다시 잡는다
+import { ease } from '/t/scenes.js';
+const V = (A, s, u, h) => { const p = A.KC.place(s, u, {}); return [p.x, A.KC.level(s, u) + h, p.z]; }, lead = A => A.av().filter(a => a.k).sort((a, b) => b.k.s - a.k.s);
+const follow = (A, key, a, t, r = 4) => { const m = (A.mm ||= {})[key] ||= { t: 0, u: a.u, sp: a.v, d: 0, s0: a.s }; const dt = Math.max(0, t - m.t); m.t = t; m.u += (a.u - m.u) * (1 - Math.exp(-r * dt)); m.s = m.s === undefined ? a.s : m.s + a.v * dt + (a.s - m.s - a.v * dt) * (1 - Math.exp(-r * dt)); return m; };
+const { sin, cos, PI } = Math, ZR = -2.6, SHUT = .92, RS = 34;
+export const TALL = {
+  k1: (t, A) => { const b = A.id(A.hero ||= lead(A)[0].id).k, k = t / 2, a = follow(A, 'k1', b, t); return { p: V(A, a.s + 7.2 - k * 2.6, a.u + 1.4 - k * 2.4, 1.0), l: V(A, a.s - 1, a.u, 1.45), fov: 56, dof: 6, warm: .6, shake: 1.4, mb: 1, f: V(A, a.s, a.u, 1) }; },
+  k2: (t, A) => { const b = A.id(A.hero ||= lead(A)[1].id).k, a = follow(A, 'k2', b, t); return { p: V(A, a.s + 6.6 - t * 1.8, a.u + 3.2 - t, 1.0), l: V(A, a.s - .4, a.u, 1.5), fov: 58, dof: 6, warm: .4, shake: 1, mb: 1.2, roll: -.07, f: V(A, a.s, a.u, 1) }; },
+  k3: (t, A) => { const k = ease(t / 2); return { p: V(A, 580, 15 - k * 1.5, -2 + k), l: V(A, 566 + k * 18, 0, 3.4), fov: 60, dof: 4, warm: .6, shake: .5, mb: .6 }; },
+  faces: (t, A) => { const a = lead(A)[0].k, k = ease(t / 2.4); return { p: V(A, a.s + 5.2, a.u + 2.4 - k * 3.6, 1.5), l: V(A, a.s - 1, a.u + .1, 1.35), fov: 50, dof: 9, sharp: .12, warm: 1, f: V(A, a.s, a.u, 1) }; },
+  o1: t => { const k = ease(t / 2); return { p: [.9 - k * 1.5, 1.0 + k * .5, 15.4 - k * 1.7], l: [-.1, 4.6, 0], fov: 64, dof: 4, bloom: .25, ex: .94, sat: 1.2, shake: t > .76 && t < 1.2 ? 2.4 : .3, f: [0, 2, 8] }; },
+  o2: t => { const k = ease(t / 1.9); return { p: [-4 + k * 2, 2.4 + k * .4, 17 - k * 2.4], l: [1.2 - k, 4.4, 0], fov: 66, ex: .94, sat: 1.2, dof: 4, bloom: .28, shake: t > .05 && t < 1.1 ? 1.5 : .4, f: [0, 3, 5] }; },
+  g1: t => ({ p: [13.4 + t * 4.4, 1.5 + t * .5, ZR + 1.5 - t * .8], l: [4 + t * 4.4, 1.7 + t * .5, ZR + .1], fov: 60, dof: 6, bloom: .2, mb: .6, shake: .3, f: [5.6 + t * 4.1, .7, ZR] }),
+  g2: t => { const k = ease(t / 1.7); return { p: [17.2 + k * .5, 1.1 + k * .3, ZR + .9 - k * .8], l: [4 + k * 2, 3.8 + k * .4, ZR], fov: 72, dof: 4, bloom: .2, mb: .6, shake: .5 + t, f: [11, 1, ZR] }; },
+  g3: t => ({ p: [21 - t * .6, 2.4, ZR + 1.6], l: [8, 4, ZR], fov: 66, dof: 3, bloom: .22, shake: t > .18 ? 2 : .5 }),
+  h2: t => { const k = ease(t / 1.9); return { p: [0, 3.5 - k * 1.5, 12.6 - k * 1.2], l: [0, 1.7, 0], fov: 60, dof: 4, bloom: .42, shake: t > .3 && t < .7 ? 1.4 : .4, f: [0, 1, 5 + k * 2], ex: 1.6, sat: 1.15 }; },
+  s1: t => { const k = ease(t / 1.9); return { p: [-.6 + k * 1.6, 3.0 - k * .9, 11.4 - k * 1.8], l: [-.8 + k * .6, 1.5, -3], fov: 62, dof: 4, bloom: .22, mb: .7, shake: .5, f: [0, 1, 0], ex: 1.02 }; },
+  s2: t => { const k = ease(t / 1.7); return { p: [9.4 + k * 4.4, 2.3 - k * .7, 1.8 - k * 1.2], l: [-3 + k * 5, 2.3 + k * .3, -.1], fov: 68, dof: 5, bloom: .22, mb: .7, shake: .5 + t * 1.4, f: [-1 + t * 5, 1, 0], ex: 1.02 }; },
+  mo1: t => { const k = ease(t / 1.8), a = -.85 + k * 1.5, e = .80 + k * .06, d = RS * (3.3 - k * .7); return { p: [sin(a) * cos(e) * d, sin(e) * d - RS, cos(a) * cos(e) * d], l: [sin(a - PI / 2) * 2, -RS * .62, cos(a - PI / 2) * 2], fov: 56, dof: 0, bloom: .35, earth: [sin(a + PI + .16), -.42, cos(a + PI + .16), .17], ring: [sin(a + PI - .22), -.30, cos(a + PI - .22), .05] }; },
+  mo2: t => { const k = ease(t / 1.8); return { near: true, mid: { x: 0, z: -4 }, p: [3.0 - k * 2.0, 2.9 + k * 1.0, 7.0 - k * .6], l: [.8 - k * .1, 1.2 + k * .5, -2.6], fov: 62, dof: 4, bloom: .35, shake: t > SHUT && t < SHUT + .2 ? 1 : .2, earth: [.10 - k * .1, .12, -1, .22], ring: [-.28, .32, -1, .045], f: [0, 1, 0] }; },
+  end: (t, A) => { if (t >= 26 / 30 && !A.pop) { A.pop = 1; for (const d of [-3, 0, 3]) A.stage.fx.confetti(A.cx + d, 5, A.cz, 70, 11); } const k = ease(t / 1.3), q = ease((t - 1.3) / 6); return { p: [A.cx + 2 - k * 2, 3.6 + k * .6, A.cz + 1.4 + k * 1.8 + q * .7], l: [A.cx, 3.6 + k * 1.9 + ease((t - .8) / .7) * .9, A.cz - 8], fov: 70, dof: 3, warm: .5, bloom: .3, ex: 1.12, f: [A.cx, 3, A.cz - 5], shake: t > .87 && t < 1.45 ? 1.6 : 0 }; },
+};
+
+// 릴스 첫 장면: 산만 한 말랑이가 카트들을 쫓아온다. 카트는 진짜 경주, 거대 말랑이와 카메라는 연출
+const HOP = 26 / 30 / 2 * 1.0; // 한 박에 한 번 쿵
+export const giant = (kart, s0, o) => ({ ...kart(s0, { warm: 1.2, go: A => { const l = lead(A).slice(0, 9); A.ks = l; A.big = A.stage.av.add({ id: 990, x: 0, y: 0, z: 0, r: 0, f: 0, name: '', kind: o.kind, hue: o.hue, score: 0 }); A.big.local = true; A.big.size = 1; A.bs = undefined; } }), dur: 3,
+  each: (A, h) => { const a = A.big; if (!a) return; const l = lead(A), t = (A.t || 0) + .0, m = l[3].k.s; A.bs = A.bs === undefined ? m - o.back : A.bs + ((m - o.back + t * o.gain) - A.bs) * Math.min(1, h * 5); const u = (t / HOP) % 1, y = 4 * o.hop * u * (1 - u), p = A.KC.place(A.bs, 0, {}), q = A.KC.place(A.bs + 6, 0, {}); a.size = o.size; a.x = p.x; a.z = p.z; a.y = A.KC.level(A.bs, 0) + 1.6 + y; a.vsq *= .72; if (a.sq !== undefined) a.sq = Math.max(.86, Math.min(1.14, a.sq)); a.r = Math.atan2(q.x - p.x, q.z - p.z); a.f = 64; if (Math.floor(t / HOP) !== A.bn) { A.bn = Math.floor(t / HOP); a.vsq *= .3; A.boom = t; for (const i of [-1, 1]) A.stage.fx.confetti?.(p.x + i * 3, a.y + .5, p.z, 6, 5); } },
+  cam: (t, A) => { const c = o.cam(t, A, V, lead); return { ...c, shake: .6 + 5 * Math.exp(-(t - (A.boom || 0)) * 9) }; } });
+export const GIANT = kart => ({
+  x1: giant(kart, 62, { kind: 'pudding', hue: 0, size: 9, back: 15, gain: 2.4, hop: 3.2, cam: (t, A) => { const a = follow(A, 'x1', lead(A)[1].k, t, 5); return { p: V(A, a.s + 8.4 - t * .8, a.u * .4 + 1.2 - t * .8, .9), l: V(A, a.s - 7, 0, 4.9), fov: 60, dof: 2.5, warm: .6, mb: .8, f: V(A, a.s, a.u, 1) }; } }),
+  x2: giant(kart, 90, { kind: 'pudding', hue: 0, size: 9, back: 13, gain: 3, hop: 3.4, cam: (t, A) => { const a = follow(A, 'x2', lead(A)[2].k, t, 5); return { p: V(A, a.s + 3 + t * 2, a.u + 9, 1.4), l: V(A, a.s - 5 + t, 0, 4.6), fov: 70, dof: 2.5, warm: .6, mb: .8, roll: -.08, f: V(A, a.s, a.u, 1) }; } }) });
