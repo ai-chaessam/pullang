@@ -6,7 +6,9 @@
   "description": "풀랑말랑: 말랑이가 되어 여러 맵에서 푸는 3D 퀴즈",
   "scripts": {
     "dev": "wrangler dev",
-    "test": "node --test \"test/*.test.mjs\"",
+    "test": "node --import ./test/setup.mjs --test \"test/*.test.mjs\"",
+    "build": "node tools/build.mjs",
+    "units": "node tools/units.mjs",
     "vendor": "node tools/vendor.mjs"
   },
   "devDependencies": {

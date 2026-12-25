@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { GameRoom, cleanSettings } from '../public/js/core/game.js';
-import { UNITS, build, pickQuestions } from '../public/js/core/bank.js';
+import { UNITS, build, pickQuestions } from '../src/quiz/bank.js';
 import { STANDARDS } from '../public/js/core/standards.js';
 import { questionStats, hardOnes, typesOf, standards, csvOf, mark } from '../public/js/core/report.js';
 import { verifyGoogle } from '../src/auth.js';

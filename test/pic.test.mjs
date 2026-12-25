@@ -1,6 +1,6 @@
 // 문제에 붙는 그림(악보, 색, 사진)과 악기 소리
 import test from 'node:test'; import assert from 'node:assert/strict'; import { existsSync, readFileSync, readdirSync } from 'node:fs';
-import { UNITS, UNIT_BY_ID, build, pickQuestions } from '../public/js/core/bank.js'; import { parse, said, isTune } from '../public/js/core/tune.js'; import { picHTML } from '../public/js/view/pic.js'; import { GameRoom } from '../public/js/core/game.js';
+import { UNITS, UNIT_BY_ID, build, pickQuestions } from '../src/quiz/bank.js'; import { parse, said, isTune } from '../public/js/core/tune.js'; import { picHTML } from '../public/js/view/pic.js'; import { GameRoom } from '../public/js/core/game.js';
 const all = UNITS.flatMap(u => u.t.flatMap((f, i) => f.rows ? f.rows.map(r => ({ ...r, id: u.id })) : [...Array(120)].map(() => ({ ...build(u, i), id: u.id }))));
 
 test('그림은 모두 그려지고, 그림 파일도 모두 있다', () => {

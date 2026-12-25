@@ -1,8 +1,9 @@
-import { GameRoom } from './core/game.js';
+import { GameRoom } from './core/game.js'; import { api } from './util.js';
 // 온라인 방과 혼자 하기가 같은 모양으로 움직인다: send(), onmsg, now(), close()
 export class SoloNet {
-  constructor(settings, onmsg) { this.onmsg = onmsg; this.g = new GameRoom({ solo: true, settings, send: (c, m) => { const s = JSON.parse(JSON.stringify(m)); queueMicrotask(() => !this.dead && this.onmsg(s)); } }); this.g.attach('me'); this.iv = setInterval(() => this.g.tick(), 100); }
-  send(m) { this.g.onMsg('me', m); }
+  constructor(settings, onmsg) { this.onmsg = onmsg; this.qs = []; this.g = new GameRoom({ solo: true, settings, deal: () => this.qs, send: (c, m) => { const s = JSON.parse(JSON.stringify(m)); queueMicrotask(() => !this.dead && this.onmsg(s)); } }); this.g.attach('me'); this.iv = setInterval(() => this.g.tick(), 100); }
+  // 문제는 서버가 한 판 치만 골라 준다. 게임은 이 기기에서 돈다
+  async send(m) { if (m.t !== 'start') return this.g.onMsg('me', m); if (this.busy) return; this.busy = true; try { const { qs } = await api('solo', 'POST', { settings: this.g.settings }); this.qs = qs; if (!this.dead) this.g.onMsg('me', m); } catch (e) { if (!this.dead) this.onmsg({ t: 'nopack', slow: e.message === 'slow' }); } this.busy = false; }
   now() { return Date.now(); }
   close() { this.dead = true; clearInterval(this.iv); }
 }

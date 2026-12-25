@@ -1,6 +1,6 @@
 // 수업 기록 계산. 서버와 브라우저가 함께 쓴다.
 // 답 하나는 [고른 보기, 걸린 밀리초]. 고르지 못했으면 보기가 -1, 그때 없었으면 null.
-import { UNIT_BY_ID, SUBS, partOf } from './bank.js'; import { said } from './tune.js'; import { isOwn } from './own.js';
+import { UNIT_BY_ID } from './units.js'; import { SUBS, partOf } from './subs.js'; import { said } from './tune.js'; import { isOwn } from './own.js';
 export const KIND = ['안전교육', '계기교육'];
 export const semName = s => { const p = partOf(s); if (p.sub === 'a') return `${p.grade}~${p.grade + 1}학년 ${KIND[p.sem - 1] || SUBS.a}`; return `${p.grade}학년${p.sem ? ` ${p.sem}학기` : ''}${p.sub ? ' ' + SUBS[p.sub] : ''}`; };
 // 고른 단원을 한 줄로: 5학년 2학기 분수의 곱셈 외 2개 단원

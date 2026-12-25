@@ -1,7 +1,8 @@
 // 홈페이지: 퀴즈 고르기, 맵 고르기, 방 열기, 코드로 들어가기
-import { UNITS, UNIT_BY_ID, SUBS, partOf, build } from './core/bank.js';
+import './here.js';
+import { UNITS, UNIT_BY_ID } from './core/units.js'; import { SUBS, partOf } from './core/subs.js';
 import { KINDS, KIND_NAMES, BEST_HUE as BEST, isArena } from './core/game.js';
-import { $, $$, store, math, esc, api, toast } from './util.js';
+import { $, $$, store, math, esc, api, toast, hold } from './util.js';
 import { visit } from './first.js';
 import * as Again from './again.js';
 import { home } from './home.js';
@@ -58,14 +59,18 @@ function units() {
   $('#grades').innerHTML = G6.map(n => `<button data-g="${n}" data-sem="${semOf(n, sub, cha ? sem : half)}" aria-pressed="${n === g}">${n}<span>학년</span></button>`).join('');
   $('#subs').innerHTML = TABS.map(([x, pic]) => `<button ${g < first(x) ? 'disabled' : `data-sem="${semOf(g, x, x === 'a' ? cha ? sem : 1 : half)}"`} aria-pressed="${x === sub}"><img src="img/c-${pic}.webp" alt="" width="360" height="276">${SUBS[x]}${g < first(x) ? `<small>${first(x)}학년<br>부터</small>` : ''}</button>`).join('');
   $('#sems').innerHTML = semBtns([1, 2].map(n => semOf(g, sub, n)), on, s => cha ? KIND[s.at(-1) - 1] : s.at(-1) + '학기');
-  $('#units').innerHTML = UNITS.filter(u => u.id.startsWith(st.sem + '-')).map(u => { const on = st.units.includes(u.id); return `<article class="${on ? 'on' : ''}"><h3>${u.no}. ${u.name}</h3><p class="ex">${math(build(u, 0, Math.random).q)}</p><div><button class="btn s ${on ? 'y' : ''}" data-u="${u.id}" aria-pressed="${on}">${on ? '골랐어요' : '고르기'}</button><button class="txt" data-see="${u.id}">문제 보기</button></div></article>`; }).join(''); bar();
+  $('#units').innerHTML = UNITS.filter(u => u.id.startsWith(st.sem + '-')).map(u => { const on = st.units.includes(u.id); return `<article class="${on ? 'on' : ''}"><h3>${u.no}. ${u.name}</h3><p class="ex">${math(u.ex)}</p><div><button class="btn s ${on ? 'y' : ''}" data-u="${u.id}" aria-pressed="${on}">${on ? '골랐어요' : '고르기'}</button><button class="txt" data-see="${u.id}">문제 보기</button></div></article>`; }).join(''); bar();
 }
 function bar() { const n = retry ? 1 : st.units.length, t = retry ? `${retry.title.replace(/ 다시 풀기$/, '')}에서 틀린 유형 ${retry.types.length}개` : n ? pickName(st.units, st.own) : '퀴즈를 하나 이상 골라 주세요'; $('#picked').textContent = t; $('#none').hidden = !n || !!retry; $('#toMaps').disabled = !n; $('#mPicked').textContent = t; $$('.forEar').forEach(e => e.hidden = !(retry ? retry.types.map(x => x[0]) : st.units).some(u => 'em'.includes(u[2]))); $('#open').disabled = $('#try').disabled = !n; }
 $('#subs').onclick = $('#grades').onclick = $('#sems').onclick = e => { const b = e.target.closest('button'), s = b?.dataset.sem, box = e.currentTarget; if (s) { st.sem = s; st.grade = +b.dataset.g || st.grade; save(); units(); box.querySelector('[aria-pressed=true]').focus({ preventScroll: true }); } };
-$('#units').onclick = e => { if (e.target.dataset.u) retry = null; const u = e.target.dataset.u, v = e.target.dataset.see; if (u) { st.units = st.units.includes(u) ? st.units.filter(x => x !== u) : [...st.units, u]; slow(); save(); units(); $(`[data-u="${u}"]`)?.focus(); } if (v) see(v); };
+$('#units').onclick = e => { if (e.target.dataset.u) retry = null; const u = e.target.dataset.u, v = e.target.dataset.see; if (u) { st.units = st.units.includes(u) ? st.units.filter(x => x !== u) : [...st.units, u]; slow(); save(); units(); $(`[data-u="${u}"]`)?.focus(); } if (v) hold(e.target, () => see(v)); };
 $('#all').onclick = () => { retry = null; const l = UNITS.filter(u => u.id.startsWith(st.sem + '-')).map(u => u.id), full = l.every(u => st.units.includes(u)); st.units = full ? st.units.filter(u => !l.includes(u)) : [...new Set([...st.units, ...l])]; slow(); save(); units(); };
-// 손으로 쓴 문제는 모두, 숫자가 바뀌는 문제는 유형마다 하나씩 보여 준다
-function see(id) { const u = UNIT_BY_ID[id], auto = u.t.some(f => !f.rows), l = u.t.flatMap((f, i) => f.rows ? f.rows.map(r => { const c = r.w.length ? [r.a, ...r.w.slice(0, 3)] : ['O', 'X']; return { q: r.q, say: r.say, pic: r.pic, c, a: c.indexOf(r.a), why: r.why, code: f.code }; }) : [build(u, i, Math.random)]); $('#seeT').textContent = u.name; $('#seeN').textContent = auto ? id[2] === 'm' ? '악보와 소리가 바뀌는 문제는 볼 때마다 달라져요.' : '숫자나 낱말이 바뀌는 문제는 볼 때마다 달라져요.' : `문제 ${l.length}개가 모두 나와 있어요. 게임에서는 섞여서 나와요.`; $('#seeR').hidden = !auto; $('#seeL').innerHTML = l.map(q => { return `<li>${picHTML(q.pic)}<p>${math(q.q)}</p>${q.say ? `<button type="button" class="txt" data-say="${esc(q.say)}">${isTune(q.say) ? '🎵 ' + esc(said(q.say)) : `“${esc(q.say)}”`} 들어 보기</button>` : ''}<div>${q.c.map((c, k) => `<span class="${k === q.a ? 'ok' : ''}">${math(c)}</span>`).join('')}</div><small>${math(q.why)} (${q.code})</small></li>`; }).join(''); $('#seeR').onclick = () => see(id); if (!$('#see').open) $('#see').showModal(); $('#seeL').scrollTop = 0; }
+// 문제와 정답은 서버에 있다. 한 번에 열두 문제씩만 받아 와서 보여 준다
+async function see(id) {
+  let r; try { r = await api('look/' + id); } catch (e) { return toast(e.message === 'slow' ? '문제를 많이 보셨어요. 1분 뒤에 다시 눌러 주세요' : '문제를 불러오지 못했어요. 인터넷을 확인해 주세요'); }
+  $('#seeT').textContent = r.name; $('#seeN').textContent = r.auto ? id[2] === 'm' ? '악보와 소리가 바뀌는 문제는 볼 때마다 달라져요.' : '숫자나 낱말이 바뀌는 문제는 볼 때마다 달라져요.' : `${r.n}문제 가운데 ${r.qs.length}문제예요. 게임에서는 섞여서 나와요.`; $('#seeR').hidden = !r.auto && r.n <= r.qs.length;
+  $('#seeL').innerHTML = r.qs.map(q => { return `<li>${picHTML(q.pic)}<p>${math(q.q)}</p>${q.say ? `<button type="button" class="txt" data-say="${esc(q.say)}">${isTune(q.say) ? '🎵 ' + esc(said(q.say)) : `“${esc(q.say)}”`} 들어 보기</button>` : ''}<div>${q.c.map((c, k) => `<span class="${k === q.a ? 'ok' : ''}">${math(c)}</span>`).join('')}</div><small>${math(q.why)} (${q.code})</small></li>`; }).join(''); $('#seeR').onclick = e => hold(e.target, () => see(id)); if (!$('#see').open) $('#see').showModal(); $('#seeL').scrollTop = 0;
+}
 $('#seeL').onclick = async e => { const t = e.target.dataset.say; if (!t) return; const { Sound } = await import('./audio.js'); if (isTune(t)) { Sound.unlock(); Sound.notes(t, () => toast('소리가 안 나와요. 한 번 더 눌러 주세요'), 1); } else Sound.english(t, () => toast('이 기기에서는 영어 소리가 안 나와요'), 1); };
 $('#none').onclick = () => { st.units = []; st.own = []; save(); units(); };
 $('#toMaps').onclick = () => location.hash = 'maps';

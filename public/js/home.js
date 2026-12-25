@@ -1,5 +1,5 @@
 // 처음 화면: 방 코드 넣기, 소개 영상, 시작하는 법, 맵 포스터, 혼자 해 보기 창
-import { partOf } from './core/bank.js';
+import { partOf } from './core/subs.js';
 import { soloSettings } from './core/solo.js';
 import { $, $$, store, esc } from './util.js';
 const POSTERS = ['moon', 'cook', 'gulp', 'hide', 'octo', 'snow', 'kart', 'tail', 'last', 'roll', 'door', 'floor'];

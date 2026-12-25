@@ -1,0 +1,12 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: frame-ancestors 'self' https://*.chaessam.com
+/js/*
+  Cross-Origin-Resource-Policy: same-origin
+/models/*
+  Cross-Origin-Resource-Policy: same-origin
+/audio/*
+  Cross-Origin-Resource-Policy: same-origin
+/img/q/*
+  Cross-Origin-Resource-Policy: same-origin

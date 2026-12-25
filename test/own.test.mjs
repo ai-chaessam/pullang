@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import { draft, ready, lack, cleanOwn, fromTable, revive, LIM, MAX_SUM } from '../public/js/core/own.js';
 import { cleanSettings, GameRoom } from '../public/js/core/game.js';
-import { pickQuestions } from '../public/js/core/bank.js';
+import { pickQuestions } from '../src/quiz/bank.js';
 import { titleOf, typesOf, standards, csvOf, questionStats, hardOnes } from '../public/js/core/report.js';
 
 const Q = (q, c = ['정답', '가', '나', '다'], a = 0) => ({ q, c, a, why: '풀이' }), quiz = (id, n) => ({ id, name: '퀴즈 ' + id, qs: Array.from({ length: n }, (_, i) => Q(id + ' 문제 ' + i)) });

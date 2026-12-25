@@ -4,6 +4,8 @@ import { db, saveLesson, sweep, LIFE } from './db.js';
 import { ban, json, readBody, classFor, setRoom, studentBy, lookNow, woodsFor } from './ban.js';
 export { Woods } from './woods.js';
 import { part } from './video.js';
+import { pickQuestions } from './quiz/bank.js';
+import { look, pack } from './quiz/serve.js';
 
 const kst = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10);
 
@@ -16,6 +18,11 @@ export default {
     const room = code => env.ROOM.get(env.ROOM.idFromName(code)), woods = id => env.WOODS.get(env.WOODS.idFromName('c' + id));
     try {
       if (p === '/api/visit' && req.method === 'POST') return await visit(env);
+      // 문제 보기와 혼자 하기. 문제를 통째로 긁어 가기 어렵게 한 번에 조금씩, 한 곳(IP)에서 잇달아 부르는 횟수를 막는다
+      const lk = p.match(/^\/api\/look\/([\w-]{4,12})$/); if (lk || p === '/api/solo' && req.method === 'POST') {
+        const ip = req.headers.get('cf-connecting-ip') || '-', lim = lk ? env.LOOKS : env.PACKS; if (lim && !(await lim.limit({ key: ip })).success) return json({ error: 'slow' }, 429);
+        if (lk) { const r = look(lk[1]); return r ? json(r) : json({ error: 'none' }, 404); } return json({ qs: pack((await readBody(req, 40000)).settings) });
+      }
       if (p === '/api/room' && req.method === 'POST') {
         const body = await readBody(req, 40000); let cls = null;       // 직접 만든 퀴즈는 문제까지 담겨 온다
         if (body.cls) { cls = await classFor(env, req, body.cls); if (!cls) return json({ error: 'login' }, 401); const { room: old, ...c } = cls; cls = c; if (old) await room(old).replace(c.id); }      // 한 반에 방은 하나
@@ -74,7 +81,7 @@ export class Room extends DurableObject {
   }
   async stop() { clearInterval(this.iv); this.iv = null; const g = this.game; this.game = null; g?.leave(); await this.saving; }
   start() {
-    this.game = new GameRoom({ settings: this.meta.settings, report: this.meta.cls ? r => { this.saving = this.save(r); this.ctx.waitUntil(this.saving); } : null, send: (cid, m) => { const s = JSON.stringify(m); if (cid) { this.out(this.socks.get(cid), s); if (m.t === 'moved') setTimeout(() => { try { this.socks.get(cid)?.close(4003, 'moved'); } catch {} }, 1000); } else for (const ws of this.socks.values()) this.out(ws, s); } });
+    this.game = new GameRoom({ settings: this.meta.settings, deal: pickQuestions, report: this.meta.cls ? r => { this.saving = this.save(r); this.ctx.waitUntil(this.saving); } : null, send: (cid, m) => { const s = JSON.stringify(m); if (cid) { this.out(this.socks.get(cid), s); if (m.t === 'moved') setTimeout(() => { try { this.socks.get(cid)?.close(4003, 'moved'); } catch {} }, 1000); } else for (const ws of this.socks.values()) this.out(ws, s); } });
     this.iv = setInterval(() => { try { this.game.tick(); if (['lobby', 'end'].includes(this.game.rd.phase) && Date.now() - Math.max(this.game.rd.at, this.at || 0) > IDLE) for (const ws of this.socks.values()) ws.close(4006, 'idle'); } catch (e) { console.error('tick', e.stack); } }, 100);
   }
   out(ws, s) { try { ws?.send(s); } catch {} }

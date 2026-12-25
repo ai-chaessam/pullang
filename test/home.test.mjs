@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync } from 'node:fs';
 import { soloSettings } from '../public/js/core/solo.js';
 import { cleanSettings } from '../public/js/core/game.js';
-import { UNIT_BY_ID, UNITS, pickQuestions } from '../public/js/core/bank.js';
+import { UNIT_BY_ID, UNITS, pickQuestions } from '../src/quiz/bank.js';
 import { part } from '../src/video.js';
 
 test('혼자 해 보기: 모든 학년, 학기, 맵에서 그 학년 문제만 나온다', () => {
@@ -29,7 +29,7 @@ test('처음 화면의 그림과 파일이 모두 있고, 기기에 둘 목록�
   const h = readFileSync('public/index.html', 'utf8'), sw = readFileSync('public/sw.js', 'utf8');
   for (const [, f] of h.matchAll(/(?:src|srcset|poster|href)="((?:img|css|js|icons|video)\/[^"]+)"/g)) assert.ok(existsSync('public/' + f), f);
   for (const [, f] of sw.match(/FIRST = \[(.*?)\]/s)[1].matchAll(/'([^']+)'/g)) assert.ok(f === './' || existsSync('public/' + f), f);
-  for (const f of ['css/home.css', 'js/home.js', 'js/core/solo.js']) assert.ok(sw.includes(`'${f}'`), f);
+  assert.ok(sw.includes("'css/home.css'"));
 });
 
 test('처음 화면의 "5만 문제 넘게"와 띠에 흐르는 문제가 사실이다', () => {

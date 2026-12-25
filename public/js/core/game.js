@@ -22,7 +22,7 @@ import * as Lunar from './lunar.js';
 import { KART_GIMMICKS } from './kart.js';
 import { titleOf } from './report.js';
 import { cleanWear, randomWear, jellyOf } from './wear.js';
-import { pickQuestions, UNIT_BY_ID } from './bank.js';
+import { UNIT_BY_ID } from './units.js';
 import { cleanOwn, isOwn } from './own.js';
 
 export const KINDS = ['star', 'flower', 'fish', 'mochi', 'glitter', 'cheese', 'pudding', 'slime'];
@@ -42,8 +42,8 @@ export const gimmickOf = rd => (GIMS[rd.map] || GIMMICKS)[rd.gimmick] || GIMMICK
 export function cleanSettings(s = {}) {
   const pick = (v, list, d) => list.includes(v) ? v : d;
   const want = [...new Set(Array.isArray(s.units) ? s.units : DEFAULTS.units)].filter(u => typeof u === 'string'), ty = (Array.isArray(s.types) ? s.types : []).filter(Array.isArray); let own = cleanOwn(s.own, ty.length ? ty.map(t => t[0]) : want);
-  const at = u => own.find(o => o.id === u)?.qs || (Object.hasOwn(UNIT_BY_ID, u) ? UNIT_BY_ID[u].t : null); let units = want.filter(at);
-  const types = ty.filter(t => Number.isInteger(t[1]) && at(t[0])?.[t[1]]).slice(0, 20).map(([u, i]) => [u, i]);
+  const len = u => own.find(o => o.id === u)?.qs.length || (Object.hasOwn(UNIT_BY_ID, u) ? UNIT_BY_ID[u].n : 0); let units = want.filter(len);
+  const types = ty.filter(t => Number.isInteger(t[1]) && t[1] >= 0 && t[1] < len(t[0])).slice(0, 20).map(([u, i]) => [u, i]);
   if (types.length) units = [...new Set(types.map(t => t[0]))];
   if (!units.length) units = [...DEFAULTS.units];
   own = own.filter(o => units.includes(o.id)); const sum = own.reduce((n, o) => n + o.qs.length, 0);
@@ -65,7 +65,8 @@ const pupils = l => { const h = l.filter(p => !p.bot), k = h.filter(p => !p.boss
 
 export class GameRoom {
   // send(clientId | null, message): null 이면 모두에게
-  constructor({ send, now = () => Date.now(), settings, solo = false, report = null }) {
+  constructor({ send, now = () => Date.now(), settings, solo = false, report = null, deal }) { if (deal) this.deal = deal;      // deal: 설정을 받아 이번 판의 문제를 내놓는다. 문제 은행은 서버에만 있다(src/quiz)
+   
     this.report = report; this.past = new Map(); this.chair = 'chair-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);      // 선생님 자리의 이름표. 학생은 알 수 없다
     this.send = send; this.now = now; this.solo = solo;
     this.settings = cleanSettings(settings);
@@ -243,7 +244,7 @@ export class GameRoom {
   fit() { if (this.rd.map === 'kart') return Race.board(this); for (const p of this.players.values()) if (p.wheels) { p.wheels = false; p.f &= F.AWAY; p.r = p.y = 0; [p.x, p.z] = this.spawnPoint(); if (this.rd.map === 'last') p.y = Cake.TOP; if (p.bot) { p.body = newBody(p.x, p.z); p.body.y = p.y; } p.dirty = true; } }
   resetScores() { for (const p of this.players.values()) { p.score = p.combo = p.best = p.correct = p.streak = p.ammo = 0; p.log = []; p.ans = -1; p.ghost = false; p.out = 0; p.f &= ~F.GHOST; p.dirty = true; if (p.bot && p.body.swim) respawn(p.body, this.rd, this.now()); } }
   start() {
-    this.qs = pickQuestions(this.settings); if (!this.qs.length) return;
+    this.qs = (this.deal || GameRoom.deal)(this.settings); if (!this.qs.length) return;
     this.qi = -1; this.hist = []; this.end = null; this.past.clear(); this.began = this.now(); this.gid = Math.random().toString(36).slice(2, 12); this.resetScores();
     // 특별 규칙은 처음 한 문제 쉬고, 같은 것이 이어지지 않게
     const all = Object.keys(GIMS[this.settings.map]).filter(g => g !== 'none'); let bag = []; let prev = null;

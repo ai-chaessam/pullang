@@ -1,5 +1,5 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
-import { UNITS as ALL, UNIT_BY_ID, build, pickQuestions } from '../public/js/core/bank.js';
+import { UNITS as ALL, UNIT_BY_ID, build, pickQuestions } from '../src/quiz/bank.js';
 import { STANDARDS } from '../public/js/core/standards.js'; import { pickName, semName } from '../public/js/core/report.js'; import { cleanSettings } from '../public/js/core/game.js';
 const UNITS = ALL.filter(u => u.sub === '수학'), KOR = ALL.filter(u => u.sub === '국어');
 

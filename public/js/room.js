@@ -6,7 +6,7 @@ import { Sound } from './audio.js';
 import { Play } from './play.js';
 import { Hud, sec } from './hud.js';
 import { SoloNet, RoomNet } from './net.js';
-import { UNIT_BY_ID } from './core/bank.js';
+import { UNIT_BY_ID } from './core/units.js';
 import { isTune, said } from './core/tune.js';
 import { picHTML } from './view/pic.js';
 import { gimmickOf, isArena } from './core/game.js';
@@ -201,7 +201,7 @@ const ui = {
     party = { phase: 'lobby', n2: 2 }; view('end'); stage.cut = false; const av = stage.av; av.clear(); end.rank.slice(0, 7).forEach((p, k) => { const a = av.add({ ...p, x: k ? (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 1.9 : 0, y: 0, z: k ? 1 : 2.2, r: 0 }, p.id === play.id); a.local = true; a.f = 0; }); play.leader = end.rank[0].id;
   },
   people() { this.count(); if (role === 'host') woodsN(); },
-  msg(m) { if (m.t === 'ans' && play.rd.phase === 'think' && (role === 'host' || !player())) $('#ask').textContent = `${m.of}명 가운데 ${m.n}명이 골랐어요`; if (m.t === 'moved') { Again.leave(); toast('다른 기기에서 들어와서 여기는 닫았어요'); exit(); } if (m.t === 'stranger') { toast('우리 반에 등록한 뒤에 들어올 수 있어요'); exit(); } if (m.t === 'jelly') { if (!key) Closet.earn(m.gid, m.n); toast(`여기까지 젤리 ${m.n}개를 받았어요`); } if (m.t === 'full') { toast('방이 가득 찼어요'); exit(); } if (m.t === 'kicked') { Again.forget(); toast('선생님이 방에서 내보냈어요'); exit(); } },
+  msg(m) { if (m.t === 'ans' && play.rd.phase === 'think' && (role === 'host' || !player())) $('#ask').textContent = `${m.of}명 가운데 ${m.n}명이 골랐어요`; if (m.t === 'nopack') { toast(m.slow ? '너무 자주 눌렀어요. 1분 뒤에 다시 해 주세요' : '문제를 불러오지 못했어요. 인터넷을 확인하고 다시 눌러 주세요'); if (play.rd.phase === 'lobby') exit(); } if (m.t === 'moved') { Again.leave(); toast('다른 기기에서 들어와서 여기는 닫았어요'); exit(); } if (m.t === 'stranger') { toast('우리 반에 등록한 뒤에 들어올 수 있어요'); exit(); } if (m.t === 'jelly') { if (!key) Closet.earn(m.gid, m.n); toast(`여기까지 젤리 ${m.n}개를 받았어요`); } if (m.t === 'full') { toast('방이 가득 찼어요'); exit(); } if (m.t === 'kicked') { Again.forget(); toast('선생님이 방에서 내보냈어요'); exit(); } },
 };
 
 async function boot() {

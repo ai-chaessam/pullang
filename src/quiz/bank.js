@@ -1,3 +1,4 @@
+// 이 폴더(src/quiz)의 문제와 정답은 서버만 읽는다. 브라우저에는 단원 이름표(public/js/core/units.js, tools/units.mjs 가 만든다)만 나간다.
 // 문제 은행: 2026학년도 1~6학년 수학과 국어. 수학 숫자는 뽑을 때마다 새로 만들어진다.
 // 국어는 단원이 아니라 주제로 나눈다. 번호는 5-k-1 처럼 가운데가 k 이고 kor-low.js, kor-mid.js, kor-high.js 에 있다.
 // 이 파일은 5~6학년과 뽑기, low.js 는 1~2학년, mid.js 는 3~4학년, kit.js 는 함께 쓰는 도구.
@@ -6,7 +7,7 @@
 // 단원 이름과 순서는 2026년판 문제집 목차와 학습 자료를 찾아 맞춘 것이다. 검정 교과서라 출판사마다 이름과 순서가 조금 다르다.
 // 6-1의 1단원과 3단원은 자료끼리 이름이 엇갈려 교과서로 확인해야 한다.
 export const YEAR = 2026;
-import { isOX, ownUnit } from './own.js';
+import { isOX, ownUnit } from '../../public/js/core/own.js'; import { SUBS, partOf } from '../../public/js/core/subs.js';
 import { KOR_LOW } from './kor-low.js'; import { KOR_MID } from './kor-mid.js'; import { KOR_HIGH } from './kor-high.js';
 import { SOC_MID } from './soc-mid.js'; import { SOC_HIGH } from './soc-high.js'; import { SCI_MID } from './sci-mid.js'; import { SCI_HIGH } from './sci-high.js';
 import { SAFE_LOW } from './safe-low.js'; import { SAFE_MID } from './safe-mid.js'; import { SAFE_HIGH } from './safe-high.js'; import { DAY_LOW } from './day-low.js'; import { DAY_MID } from './day-mid.js'; import { DAY_HIGH } from './day-high.js';
@@ -187,10 +188,6 @@ const MATH = [...LOW, ...MID,
     () => ask('6수03-07', [['위에서 보면 원, 앞에서 보면 삼각형인 도형은?', '원뿔', ['원기둥', '구', '삼각기둥'], '원뿔은 앞에서 보면 삼각형이에요.'], ['위에서 보면 원, 앞에서 보면 직사각형인 도형은?', '원기둥', ['원뿔', '구', '사각기둥'], '원기둥은 앞에서 보면 직사각형이에요.'], ['뾰족한 꼭짓점이 있고 밑면이 원인 도형은?', '원뿔', ['원기둥', '구', '삼각뿔'], '원뿔은 밑면이 원이고 꼭짓점이 1개예요.'], ['원뿔의 꼭짓점과 밑면 둘레의 한 점을 이은 선분은?', '모선', ['높이', '지름', '대각선'], '모선은 옆면을 따라 비스듬히 그은 선분이에요.'], ['원기둥에서 두 밑면에 수직인 선분의 길이는?', '높이', ['모선', '지름', '원주'], '두 밑면 사이의 거리가 높이예요.'], ['원기둥의 전개도에서 옆면의 모양은?', '직사각형', ['원', '삼각형', '사다리꼴'], '옆면을 펼치면 직사각형이에요.'], ['구의 중심과 겉면의 한 점을 이은 선분은?', '구의 반지름', ['구의 지름', '모선', '높이'], '구의 중심에서 겉면까지가 반지름이에요.'], ['통조림 캔과 닮은 도형은?', '원기둥', ['원뿔', '구', '사각기둥'], '위와 아래가 합동인 원이에요.'], ['고깔모자와 닮은 도형은?', '원뿔', ['원기둥', '구', '사각뿔'], '밑면이 원이고 위가 뾰족해요.'], ['위, 앞, 옆에서 보아도 모두 원인 도형은?', '구', ['원기둥', '원뿔', '원'], '구는 어느 쪽에서 보아도 원이에요.']]),
   ] },
 ];
-// 단원 번호의 가운데 칸이 과목을 알려 준다: 5-2-1 수학, 5-k-1 국어(학기 없음), 5-s2-1 사회, 5-c2-1 과학, 5-e-1 영어(학기 없음)
-// 창체는 두 학년씩 묶고(1, 3, 5), 학기 자리의 1은 안전교육, 2는 계기교육이다: 3-a1-5 = 3~4학년 안전교육 5번 주제
-export const SUBS = { '': '수학', k: '국어', s: '사회', c: '과학', e: '영어', m: '음악', r: '미술', p: '체육', h: '실과', a: '창체' };
-export const partOf = id => { const m = id.split('-')[1], sub = SUBS[m[0]] ? m[0] : ''; return { grade: +id[0], sub, sem: +m.at(-1) || 0 }; };
 export const UNITS = [...MATH, ...KOR_LOW, ...KOR_MID, ...KOR_HIGH, ...SOC_MID, ...SOC_HIGH, ...SCI_MID, ...SCI_HIGH, ...ENG_MID, ...ENG_HIGH, ...MUS_MID, ...MUS_HIGH, ...ART_MID, ...ART_HIGH, ...PE_MID, ...PE_HIGH, ...LIFE_HIGH, ...SAFE_LOW, ...SAFE_MID, ...SAFE_HIGH, ...DAY_LOW, ...DAY_MID, ...DAY_HIGH].map(u => { const p = partOf(u.id); return { ...u, ...p, sub: SUBS[p.sub], no: +u.id.split('-')[2] }; });
 export const UNIT_BY_ID = Object.fromEntries(UNITS.map(u => [u.id, u]));
 
