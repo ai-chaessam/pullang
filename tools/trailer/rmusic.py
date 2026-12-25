@@ -1,6 +1,6 @@
 # 릴스 음악: python3 rmusic.py a|b|c . 악기와 효과음은 music.py 의 것을 그대로 쓰고 곡 짜임만 새로 만든다 (모두 직접 만든 소리와 CC0 효과음)
 import sys,os,json
-R=sys.argv[1]; TOT=dict(a=68,b=63,c=56,d=60)[R]
+R=sys.argv[1]; TOT=dict(a=68,b=63,c=56,d=62)[R]
 src=open('music.py',encoding='utf8').read(); head=src[:src.index('# ==== 0~8 바다')].replace('BEATS=183',f'BEATS={TOT}'); exec(head)
 exec(src[src.index('def calm('):src.index("calm(96,")])
 def stop(at,all=False): # 여기서 음악을 뚝 끊는다 (뒤에 넣을 것은 그대로)
