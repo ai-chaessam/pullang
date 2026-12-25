@@ -117,9 +117,9 @@ function klass() {
 // 숲속 마을: 정한 시간이 지나면 저절로 닫힌다
 async function woods(min) {
   const id = cls.id, w = await api(`classes/${id}/woods`, ...(min === undefined ? [] : ['POST', { min }])), box = $('#wBtn'); if (!box || cls?.id !== id) return; const till = new Date(w.until).toLocaleTimeString('ko-KR', { hour: 'numeric', minute: '2-digit' });
-  $('#wSay').textContent = w.until ? `${till}까지 열려 있고, 그때 저절로 닫혀요. 지금 ${w.n ? `${w.n}명이 놀고 있어요.` : '아무도 없어요.'} 방을 열면 대기실에서 우리 반을 부를 수 있어요.` : '우리 반 학생끼리 만나 자유롭게 노는 곳이에요. 얼마 동안 열까요? 시간이 지나면 저절로 닫혀요.';
-  box.innerHTML = w.until ? '<button class="btn s" id="wSee">숲 구경하기</button><button class="btn w s" data-m="0">숲 닫기</button>' : [[20, '20분 열기'], [60, '1시간 열기'], [180, '3시간 열기']].map(([m, t], i) => `<button class="btn s ${i ? 'w' : ''}" data-m="${m}">${t}</button>`).join('');
-  act('#wBtn [data-m]', async b => { const m = +b.dataset.m; if (!m && w.n && !await sure('숲을 닫을까요?', '숲에서 놀던 학생이 모두 나오게 돼요.', '숲 닫기')) return; await woods(m); toast(m ? '숲을 열었어요. 학생은 반 코드나 반 QR로 들어와요' : '숲을 닫았어요'); }); act('#wSee', () => ctx.watch(cls));
+  $('#wSay').textContent = w.until ? `${till}까지 열려 있고, 그때 저절로 닫혀요. 지금 ${w.n ? `${w.n}명이 놀고 있어요.` : '아무도 없어요.'} 방을 열면 대기실에서 우리 반을 부를 수 있어요.` : '우리 반 학생끼리 만나 자유롭게 노는 곳이에요. 선생님도 들어가서 같이 놀 수 있어요.';
+  box.innerHTML = w.until ? '<button class="btn s" id="wIn">숲에 들어가기</button><button class="btn w s" id="wSee">구경하기</button><button class="btn w s" data-m="0">숲 닫기</button>' : '<button class="btn s" data-m="40">숲 열기</button><small>한 차시(40분) 동안 열리고 저절로 닫혀요</small>';
+  act('#wBtn [data-m]', async b => { const m = +b.dataset.m; if (!m && w.n && !await sure('숲을 닫을까요?', '숲에서 놀던 학생이 모두 나오게 돼요.', '숲 닫기')) return; await woods(m); toast(m ? '숲을 열었어요. 학생은 반 코드나 반 QR로 들어와요' : '숲을 닫았어요'); }); act('#wSee', () => ctx.watch(cls)); act('#wIn', () => ctx.watch(cls, true));
 }
 const reload = async () => { cls = await load(cls.id); klass(); }, link = () => HOME + '#ban-' + cls.code;
 function qr() {

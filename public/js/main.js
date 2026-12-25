@@ -21,7 +21,7 @@ const MAPS = [
   { id: 'cook', name: '말랑 분식집 대소동', say: '넘칠랑 말랑', tip: '밤의 도깨비 시장에서 모둠끼리 분식집을 열어요. 재료를 나르고, 보글보글 끓이고, 김밥을 말아 도깨비 손님에게 내요. 너무 늦으면 솥이 넘쳐요. 문제를 맞히면 황금 모자를 쓰고 더 빨라져요.', img: ['img/cook.webp', 1664, 936, '등불 켜진 밤 시장의 분식집에서 말랑이들이 커다란 떡볶이 솥을 둘러싸고 도깨비 손님에게 음식을 나르는 모습'] },
   { id: 'gulp', name: '꿀꺽 말랑이', say: '터질랑 말랑', tip: '장난감 도시를 굴러다니며 무엇이든 꿀꺽! 사과부터 자동차, 집, 대관람차까지 삼키며 점점 커져요. 나보다 큰 친구는 피하고, 작은 친구는 꿀꺽해요. 문제를 맞히면 더 큰 몸으로 시작해요.', img: ['img/gulp.webp', 1664, 936, '햇살 가득한 장난감 도시에서 집채만큼 커진 투명한 말랑이가 입을 크게 벌리고 자동차를 삼키는 모습'] },
 ];
-const st = { sem: '5-k', grade: 0, units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, listen: 'tv', map: 'floor', ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; st.units = st.units.filter(u => UNIT_BY_ID[u]);
+const st = { sem: '5-k', grade: 0, units: [], count: 10, time: 20, mode: 'score', bots: 0, first: 1, cls: 0, listen: 'tv', map: 'floor', ...store.get('malang.pick', {}) }; if (!MAPS.some(m => m.id === st.map && m.img)) st.map = 'floor'; st.units = st.units.filter(u => UNIT_BY_ID[u]); st.seat = 0;      // 선생님은 늘 관전으로 시작한다
 const look = { kind: 'star', hue: 4, name: '', ...store.get('malang.look', {}) }; const save = () => { const { ...s } = st; store.set('malang.pick', s); store.set('malang.look', look); };
 const room = () => import('./room.js'), our = () => import('./our.js'), ban = () => import('./ban.js');
 let R = null, retry = null;            // R: 불러온 3D 방, retry: 틀린 유형만 다시 풀기
@@ -39,7 +39,7 @@ function route() {
 }
 const enter = () => { document.body.dataset.page = 'room'; scrollTo(0, 0); }, back = () => { document.body.dataset.page = ''; route(); };
 const ctx = { look, go, looks: () => looks(), chosen(id) { st.cls = id; save(); }, retry(types, title) { retry = { types, title }; st.count = types.length > 5 ? 10 : 5; save(); counts(); }, enter: async (code, who, again) => { R = await room(); enter(); await R.student(code, who, back, again); },
-  woods: async (code, key) => { R = await room(); enter(); await R.woods(code, key, back, c => ctx.enter(c, { skey: key })); }, closet: async key => { R = await room(); enter(); await R.closet(key, back); }, watch: async cls => { R = await room(); enter(); await R.woodsTv(cls, back); } };
+  woods: async (code, key) => { R = await room(); enter(); await R.woods(code, key, back, c => ctx.enter(c, { skey: key })); }, closet: async key => { R = await room(); enter(); await R.closet(key, back); }, watch: async (cls, play) => { R = await room(); enter(); await R.woodsTv(cls, back, play); } };
 async function busy(b, f) { const t = b.textContent; b.disabled = true; b.textContent = '말랑이를 부르고 있어요'; try { await f(); } catch (e) { console.error(e); $('#toast').textContent = '3D 화면을 열지 못했어요. 다른 브라우저로 열어 주세요.'; $('#toast').classList.add('on'); setTimeout(() => $('#toast').classList.remove('on'), 4000); back(); } b.disabled = false; b.textContent = t; }
 
 // ---- 퀴즈 고르기
@@ -74,18 +74,18 @@ function maps() {
   seg('#sFirst', 'first', door ? [[1, '먼저 고르고 달리기'], [0, '바로 달리기']] : [[1, '먼저 고르고 뛰기'], [0, '바로 뛰기']]);
 }
 $('#mapList').onclick = e => { const m = e.target.closest('[data-m]')?.dataset.m; if (!m) return; st.map = m; save(); maps(); $(`[data-m=${m}]`).focus({ preventScroll: true }); };
-const counts = () => seg('#sCount', 'count', [5, 10, 15, 20].map(n => [n, n + '문제'])); counts(); const times = () => seg('#sTime', 'time', [12, 20, 30].map(n => [n, n + '초'])); times(); seg('#sMode', 'mode', [['score', '점수 모으기'], ['survive', '끝까지 살아남기']]); seg('#sListen', 'listen', [['tv', '큰 화면에서 듣기'], ['me', '각자 기기에서 듣기'], ['off', '듣기 빼기']]); seg('#sBots', 'bots', [[0, '없이'], [5, '5명'], [10, '10명'], [19, '19명']]); maps();
+const counts = () => seg('#sCount', 'count', [5, 10, 15, 20].map(n => [n, n + '문제'])); counts(); const times = () => seg('#sTime', 'time', [12, 20, 30].map(n => [n, n + '초'])); times(); seg('#sMode', 'mode', [['score', '점수 모으기'], ['survive', '끝까지 살아남기']]); seg('#sListen', 'listen', [['tv', '큰 화면에서 듣기'], ['me', '각자 기기에서 듣기'], ['off', '듣기 빼기']]); seg('#sBots', 'bots', [[0, '없이'], [5, '5명'], [10, '10명'], [19, '19명']]); const seats = () => seg('#sSeat', 'seat', [[0, '관전하기'], [1, '같이 참여하기']]); seats(); maps();
 // 로그인한 적이 있는 선생님에게만 반을 물어본다 (다른 사람은 서버를 부르지 않는다)
 let mine = [];
 async function classes() {
   const draw = () => { if (!mine.some(c => c.id === st.cls)) st.cls = 0; $$('.forCls').forEach(e => e.hidden = !mine.length); seg('#sCls', 'cls', [[0, '별명으로 누구나'], ...mine.map(c => [c.id, c.name.replace(/[<>&"]/g, '')])], tip); tip(); }, tip = () => { $$('.forFirst').forEach(e => e.hidden = !!st.cls || isArena(st.map)); $('#clsTip').textContent = st.cls ? '반에 등록한 학생이 들어오고, 혼자 고른 답이 리포트에 남아요.' : '기록은 남지 않아요.'; };
   if (store.get('malang.teacher', 0)) try { const t = await (await our()).teacher(true); mine = t.classes; } catch (e) { if (e.message !== 'off') console.error(e); } else mine = []; draw();
-  $('#open').textContent = R?.open() ? '이 퀴즈로 이어서 하기' : '방 열기';
+  if (R?.open()) st.seat = +R.sitting(); seats(); $('#open').textContent = R?.open() ? '이 퀴즈로 이어서 하기' : '방 열기';
 }
 const settings = () => ({ map: st.map, units: st.units, ...(retry && { types: retry.types }), first: !!st.first, count: st.count, time: st.time, mode: st.mode, listen: st.listen, bots: st.bots, gimmick: true });
-$('#open').onclick = e => R?.open() ? (R.resume(), R.go(settings())) : busy(e.target, async () => {
+$('#open').onclick = e => R?.open() ? (R.resume(), R.go(settings(), !!st.seat)) : busy(e.target, async () => {
   let r = null; try { r = await api('room', 'POST', { settings: settings(), cls: st.cls || undefined }); } catch (x) { if (x.message === 'login') { toast('다시 로그인한 뒤에 우리 반 방을 열 수 있어요'); return go('our'); } if (x.message !== 'off' && x.message !== 'not found') { toast('방을 열지 못했어요. 잠시 뒤에 다시 눌러 주세요'); return; } }
-  R = await room(); enter(); await R.host(r, settings(), back); });
+  R = await room(); enter(); await R.host(r, settings(), back, !!st.seat); });
 $('#try').onclick = e => busy(e.target, async () => { R = await room(); enter(); await R.solo(settings(), { ...look, name: look.name || '나' }, back); });
 
 const homeBans = home({ go, st, half: () => half, play: (b, set, done) => busy(b, async () => { R = await room(); done(); enter(); await R.solo(set, { ...look, name: look.name || '나' }, back); }) });
@@ -99,7 +99,7 @@ $('#joinF').onsubmit = e => { e.preventDefault(); const code = $('#codeIn').valu
 
 // ---- 열어 둔 방으로 돌아가기 (새로 고침해도 돌아갈 수 있다)
 $('#liveGo').onclick = () => { R.resume(); }; let kept = null; try { kept = JSON.parse(sessionStorage.getItem('malang.room')); } catch {}
-if (kept?.key) { document.body.classList.add('live'); $('#liveGo').onclick = e => R?.open() ? R.resume() : busy(e.target, async () => { let ok = false; try { ok = (await api('room/' + kept.code)).ok; } catch {} if (!ok) { document.body.classList.remove('live'); sessionStorage.removeItem('malang.room'); return toast('방이 이미 닫혔어요'); } document.body.classList.remove('live'); R = await room(); enter(); await R.host(kept, kept.settings, back); }); if (Again.hostBack()) setTimeout(() => $('#liveGo').click()); }
+if (kept?.key) { document.body.classList.add('live'); $('#liveGo').onclick = e => R?.open() ? R.resume() : busy(e.target, async () => { let ok = false; try { ok = (await api('room/' + kept.code)).ok; } catch {} if (!ok) { document.body.classList.remove('live'); sessionStorage.removeItem('malang.room'); return toast('방이 이미 닫혔어요'); } document.body.classList.remove('live'); R = await room(); enter(); await R.host(kept, kept.settings, back, !!kept.seat); }); if (Again.hostBack()) setTimeout(() => $('#liveGo').click()); }
 // 튕긴 학생: 탭이 되살아났으면 바로 돌아가고, 새로 열었으면 돌아가는 버튼을 보여 준다
 else { const now = Again.here(), again = r => ctx.enter(r.code, r.who, r), alive = async r => { try { return (await api('room/' + r.code)).ok ? r : (Again.forget(), null); } catch { return null; } }; const bar = r => { const b = $('#liveGo'); $('#livebar p').textContent = '하던 게임이 있어요'; b.textContent = '다시 들어가기'; document.body.classList.add('live'); b.onclick = () => busy(b, async () => { document.body.classList.remove('live'); if (await alive(r)) await again(r); else toast('방이 이미 닫혔어요'); }); };
   if (now) busy($('#liveGo'), () => again(now)); else Again.waiting().then(r => r && alive(r)).then(r => r && document.body.dataset.page !== 'room' && bar(r)); }

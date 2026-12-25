@@ -65,7 +65,7 @@
   <h1>어디에서 놀까요?</h1>
   <div id="mapList"></div>
   <section class="opts"><h2>이렇게 놀아요</h2>
-    <dl><dt>퀴즈</dt><dd><span id="mPicked"></span> <a href="#quiz">바꾸기</a></dd><dt class="forCls" hidden>누구와</dt><dd class="forCls" hidden><div id="sCls" class="seg"></div><p id="clsTip" class="hint"></p></dd><dt>문제 수</dt><dd id="sCount" class="seg"></dd><dt>한 문제 시간</dt><dd id="sTime" class="seg"></dd><dt class="forEar" hidden>영어 듣기</dt><dd class="forEar" hidden><div id="sListen" class="seg"></div><p class="hint">기기에 들어 있는 영어 목소리로 두 번 읽어 줘요.</p></dd><dt class="forFirst">답 고르기</dt><dd class="forFirst"><div id="sFirst" class="seg"></div></dd><dt>놀이 방식</dt><dd id="sMode" class="seg"></dd><dt>로봇 친구</dt><dd id="sBots" class="seg"></dd></dl>
+    <dl><dt>퀴즈</dt><dd><span id="mPicked"></span> <a href="#quiz">바꾸기</a></dd><dt class="forCls" hidden>누구와</dt><dd class="forCls" hidden><div id="sCls" class="seg"></div><p id="clsTip" class="hint"></p></dd><dt>문제 수</dt><dd id="sCount" class="seg"></dd><dt>한 문제 시간</dt><dd id="sTime" class="seg"></dd><dt class="forEar" hidden>영어 듣기</dt><dd class="forEar" hidden><div id="sListen" class="seg"></div><p class="hint">기기에 들어 있는 영어 목소리로 두 번 읽어 줘요.</p></dd><dt class="forFirst">답 고르기</dt><dd class="forFirst"><div id="sFirst" class="seg"></div></dd><dt>놀이 방식</dt><dd id="sMode" class="seg"></dd><dt>로봇 친구</dt><dd id="sBots" class="seg"></dd><dt>선생님</dt><dd><div id="sSeat" class="seg"></div><p class="hint">참여하면 이 화면이 선생님 말랑이를 따라가요. 문제를 푸는 동안 언제든 바꿀 수 있어요.</p></dd></dl>
   </section>
   <div class="dock"><button id="try" class="btn w">혼자 해 보기</button><button id="open" class="btn">방 열기</button></div>
 </main>
@@ -89,7 +89,7 @@
 
 <section id="room">
   <canvas id="gl" aria-label="뽑기 기계 안의 말랑이들"></canvas>
-  <div id="lobby" class="panel"><div id="qr"></div><div><p id="codeName">방 코드</p><strong id="code"></strong><p id="roomNote"></p><p id="inCount" role="status"></p><button id="start" class="btn l">시작하기</button><button id="callAll" class="btn y s" hidden>우리 반 부르기</button><button id="invite" class="btn w s">지금 같이 하기</button><button id="copy" class="txt">주소 복사하기</button></div></div>
+  <div id="lobby" class="panel"><div id="qr"></div><div><p id="codeName">방 코드</p><strong id="code"></strong><p id="roomNote"></p><p id="inCount" role="status"></p><button id="start" class="btn l">시작하기</button><button id="seatL" class="btn y s">선생님도 참여하기</button><button id="callAll" class="btn y s" hidden>우리 반 부르기</button><button id="invite" class="btn w s">지금 같이 하기</button><button id="copy" class="txt">주소 복사하기</button></div></div>
   <p id="wait">선생님이 시작하면 출발해요. 먼저 몸을 풀어 보세요!</p>
   <div id="inky" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 0H100V22C92 30 90 20 84 26 80 32 82 44 77 43 72 42 75 28 68 24 60 20 58 30 53 26 47 21 45 14 38 18 31 22 33 36 28 37 22 38 25 26 18 25 10 24 8 34 0 30Z"/><path d="M0 100V74C7 70 9 78 15 76 21 74 19 63 24 64 29 65 26 77 33 80 41 83 47 79 52 84 58 89 64 78 70 79 76 80 75 68 81 68 87 68 85 80 92 78 96 77 98 72 100 72V100Z"/><circle cx="14" cy="50" r="3.4"/><circle cx="88" cy="55" r="4.2"/><circle cx="70" cy="56" r="2"/><circle cx="33" cy="57" r="2.4"/></svg></div>
   <div id="dread" aria-hidden="true"></div><ol id="tops" hidden></ol><canvas id="globe" width="200" height="200" aria-hidden="true" hidden></canvas><div id="blind" aria-hidden="true"><b></b><p>눈을 감고 세고 있어요</p></div>
@@ -97,7 +97,7 @@
   <div id="big" aria-live="polite"></div>
   <div id="wood"><b id="wName"></b><p id="wInfo" role="status"></p></div><div id="says" class="panel" hidden></div>
   <div class="tools"><button id="bDress"><i class="wpic" style="background-position:20% 33.333%"></i>꾸미기</button><button id="snd">소리 끄기</button><button id="bSay">말하기</button><button id="lateQr">들어오기 QR 보기</button><button id="exit">그만하기</button></div>
-  <div class="ctl"><button id="hold" class="btn w s">잠깐 멈추기</button><button id="next" class="btn s">다음 문제로 가기</button></div>
+  <div class="ctl"><button id="seat" class="btn y s">참여하기</button><button id="hold" class="btn w s">잠깐 멈추기</button><button id="next" class="btn s">다음 문제로 가기</button></div>
   <div id="stick"><div class="base"><div class="nub"></div></div></div>
   <div class="kacts"><button id="kItem" hidden><img alt=""><span></span></button><button id="kBoost">부스터<em></em></button><button id="kDrift">드리프트</button></div>
   <div id="race"><canvas id="mini" width="260" height="260" aria-hidden="true"></canvas><p id="place" hidden><b></b>등 <small></small></p><ol id="ladder" hidden></ol></div><p id="load" hidden>섬을 불러오고 있어요</p>

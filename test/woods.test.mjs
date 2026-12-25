@@ -1,6 +1,6 @@
 import test from 'node:test'; import assert from 'node:assert/strict';
 import * as W from '../public/js/core/woods.js';
-import { Village, REST } from '../public/js/core/village.js';
+import { Village, teacher, REST } from '../public/js/core/village.js';
 import { newBody, step, respawn } from '../public/js/core/physics.js';
 const RD = { map: 'woods', phase: 'free', n: 1 }, walk = (b, to, sec, o = {}) => { for (let i = 0; i < sec * 60; i++) { const dx = to[0] - b.x, dz = to[1] - b.z, d = Math.hypot(dx, dz); step(b, d < .3 ? { x: 0, z: 0 } : { x: dx / d, z: dz / d, ...o }, RD, 1e6 + i * 1000 / 60, 1 / 60); if (d < .4 && !o.stay) return true; } return false; };
 test('숲의 물건들이 서로 겹치지 않고 울타리 안에 있다', () => {
@@ -33,5 +33,10 @@ test('마을: 만나고, 공을 차고, 부르면 모두에게 알리고, 오래
   v.onMsg('b', { t: 'kick', x: 0, z: 0, vx: 9, vz: 0 }); assert.equal(got('kick').length, 0, '멀면 못 찬다'); v.onMsg('a', { t: 'kick', x: 0, z: 0, vx: 900, vz: 0 }); const b = got('kick')[0][1].b; assert.equal(b.vx, W.BALL.max); assert.ok(b.goal); now = b.goal.at + 50; v.tick(); v.tick(); assert.deepEqual(got('goal').map(x => x[1].goals), [[0, 1]]); now += 3000; v.tick(); assert.equal(v.ball.vx, 0);
   v.onMsg('t', { t: 'kick', x: 0, z: 0, vx: 9, vz: 0 }); v.onMsg('a', { t: 'kick', vx: NaN }); v.onMsg('zz', { t: 'm', p: [1, 2, 3, 4, 5] }); assert.equal(v.call('12345'), 2); assert.deepEqual(got('call')[0], [null, { t: 'call', room: '12345' }]);
   v.join('c', kid(1)); assert.equal(v.size, 2); assert.deepEqual(gone[0], ['a', 'moved']); now += REST - 10; at('c', 1, 1); now += 20; v.tick(); assert.deepEqual(gone.at(-1), ['b', 'idle']); assert.equal(v.size, 1);
+});
+test('선생님도 말랑이로 숲에 들어가 놀고, 사람 수에는 안 세며, 다시 들어와도 하나다', () => {
+  let now = 1e6; const out = [], v = new Village({ now: () => now, send: (c, m) => out.push([c, JSON.parse(JSON.stringify(m))]) }), T = teacher({ kind: 'mochi', hue: 13, wear: [1, 'x', 99999], name: '가짜', id: 3 }); assert.deepEqual([T.name, T.kind, T.hue, T.boss], ['선생님', 'mochi', 3, true]); assert.equal(teacher({ kind: '??' }).kind, 'star'); assert.equal(teacher().name, '선생님');
+  v.join('a', { id: 1, no: 1, name: '별1', kind: 'star', hue: 1 }); v.join('t', T); assert.equal(v.size, 1); const w = out.at(-1)[1]; assert.equal(w.you, T.id); assert.equal(w.players.find(p => p.id === T.id).boss, 1); v.onMsg('t', { t: 'm', p: [-1700, 0, 750, 0, 0] }); v.onMsg('t', { t: 'kick', x: 0, z: 0, vx: 9, vz: 0 }); assert.ok(out.some(x => x[1].t === 'kick'), '공도 찬다');
+  v.join('t2', T); assert.equal([...v.kids.values()].filter(k => k.boss).length, 1); assert.ok(out.some(([c, m]) => c === 't' && m.t === 'moved')); v.dress('t2', teacher({ kind: 'slime', hue: 3 })); assert.equal(v.kids.get('t2').kind, 'slime'); assert.equal(v.kids.get('t2').name, '선생님');
 });
 test('다시 나타날 때는 가운데 풀밭에 내려앉는다', () => { for (let i = 0; i < 50; i++) { const b = newBody(); respawn(b, RD, 0); assert.ok(Math.hypot(b.x, b.z - 10) < 7); for (let k = 0; k < 120; k++) step(b, { x: 0, z: 0 }, RD, k * 17, 1 / 60); assert.ok(b.ground && !b.ride && b.y < 1); } });

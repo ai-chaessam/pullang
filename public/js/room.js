@@ -29,7 +29,7 @@ export { toast };
 const body = document.body;
 const html = (e, h) => { if (e._h !== h) e.innerHTML = e._h = h; };
 let stage, play, input, hud, party = null, role = null, leave = null, info = null, running = false, key = null, mine = -1, plain = 0;        // mine: 내가 먼저 고른 답, plain: 소리가 안 나와 글로 보여 준 문제 번호
-const player = () => role === 'student' || role === 'solo' || role === 'woods', wild = () => role === 'woods' || role === 'woodtv';
+const player = () => role === 'student' || role === 'solo' || role === 'woods' || (role === 'host' && !!play.id), wild = () => role === 'woods' || role === 'woodtv';
 const big = (t, s = '', c = '') => { const b = $('#big'); b.className = c; b.innerHTML = `<b>${t}</b>${s ? `<span>${s}</span>` : ''}`; void b.offsetWidth; b.classList.add('on'); };
 const view = v => { body.dataset.room = v; };          // lobby, play, end
 
@@ -49,17 +49,17 @@ const SAY = {
   gulp: { run: '', any: '', go: '꿀꺽꿀꺽 커지기!', lock: '', late: '', none: '답을 못 골랐어요', keys: '방향키로 굴러다니며 먹고, J로 돌진해요', wait: '', bad: '아쉬워요!', win: '' },
 }, name = p => String(p?.name || '').replace(/[<>&"]/g, ''), say = () => SAY[play.rd.map] || SAY.floor;
 // 영어 듣기: 큰 화면에서 듣기로 했으면 선생님 화면이, 각자 듣기로 했으면 학생 기기가 읽는다
-const reads = rd => rd.say && (rd.listen === 'me') === player(), heard = rd => `<span class="heard">“${mathHTML(rd.say)}”</span>`;
+const reads = rd => rd.say && (rd.listen === 'me' ? player() : role === 'host' || role === 'demo'), heard = rd => `<span class="heard">“${mathHTML(rd.say)}”</span>`;
 const read = rd => Sound.english(rd.say, () => { if (play.rd.n !== rd.n) return; if (!reads(rd)) return toast(Sound.on ? '이 기기에는 영어 목소리가 없어요. 큰 화면 소리를 들어 주세요' : '소리 켜기를 누르면 들을 수 있어요'); plain = rd.n; ui.quiz(play.rd); });
 const ui = {
-  welcome(m) { mine = m.ans; plain = 0; if (m.rd.say && m.rd.answer === undefined && reads(m.rd)) read(m.rd); if (m.rd.phase === 'end') this.result(m.end); this.count(); if (m.rd.phase === 'think') this.ask(m.rd); if (m.rd.phase === 'decide' || m.rd.phase === 'lock') { play.stage.setChoices(m.rd.c); this.ask(m.rd); } },
-  count() { if (wild()) return this.wood(); const n = [...play.people.values()].filter(p => !p.bot).length, b = play.people.size - n; html($('#inCount'), role === 'demo' ? `로봇 친구 ${b}명이 놀고 있어요` : n ? `${n}명이 들어왔어요` : '학생이 들어오면 말랑이가 나타나요'); },
+  welcome(m) { if (role === 'host') seated(); mine = m.ans; plain = 0; if (m.rd.say && m.rd.answer === undefined && reads(m.rd)) read(m.rd); if (m.rd.phase === 'end') this.result(m.end); this.count(); if (m.rd.phase === 'think') this.ask(m.rd); if (m.rd.phase === 'decide' || m.rd.phase === 'lock') { play.stage.setChoices(m.rd.c); this.ask(m.rd); } },
+  count() { if (wild()) return this.wood(); const n = [...play.people.values()].filter(p => !p.bot && !p.boss).length, b = play.people.size - n; html($('#inCount'), role === 'demo' ? `로봇 친구 ${b}명이 놀고 있어요` : n ? `${n}명이 들어왔어요` : '학생이 들어오면 말랑이가 나타나요'); },
   // 숲속 마을의 위쪽 알림판
   wood() { const n = play.people.size, g = play.rd.goals || [0, 0], f = stage.woods.found.size; html($('#wInfo'), `<span>지금 <b>${n}</b>명</span><span>축구 <b>${g[1]} 대 ${g[0]}</b></span>${role === 'woods' ? `<span>도토리 <b>${f}</b> / ${ACORNS}</span>` : ''}`); },
   goal(m) { this.wood(); big('골!', name(play.people.get(m.by)), 'good mini'); },
   acorn(n) { this.wood(); big(n === ACORNS ? '모두 찾았어요!' : '도토리 찾았다!', n === ACORNS ? '내일은 다른 곳에 숨어 있어요' : `${ACORNS - n}개 남았어요`, 'good mini'); },
   // 선생님이 부르면 빛을 타고 떠올라 방으로 간다
-  call(m) { Closet.shut(); big('선생님이 불러요!', role === 'woods' ? '모두 방으로 슝!' : '숲에 있던 친구들이 방으로 가요', 'good up'); Sound.play('fanfare'); $('#says').hidden = true; const go = info?.go; setTimeout(() => { if (role === 'woods' && go && info?.go === go) { body.classList.add('fly'); setTimeout(() => { go(m.room); setTimeout(() => body.classList.remove('fly'), 900); }, 420); } else if (role === 'woodtv') stage.woods.calling = 0; }, 1900); },
+  call(m) { Closet.shut(); big('선생님이 불러요!', role === 'woods' && info?.go ? '모두 방으로 슝!' : '숲에 있던 친구들이 방으로 가요', 'good up'); Sound.play('fanfare'); $('#says').hidden = true; const go = info?.go; setTimeout(() => { if (role === 'woods' && go && info?.go === go) { body.classList.add('fly'); setTimeout(() => { go(m.room); setTimeout(() => body.classList.remove('fly'), 900); }, 420); } else if (wild()) stage.woods.calling = 0; }, 1900); },
   quiz(rd) { html($('#qText'), mathHTML(rd.q) + (!rd.say ? '' : rd.answer !== undefined || plain === rd.n ? heard(rd) : '<button id="hear" type="button">다시 듣기</button>')); },
   ask(rd) { this.quiz(rd); html($('#qNo'), `${rd.n} / ${rd.total} <em>${UNIT_BY_ID[rd.unit].name}</em>`); $('#choices').innerHTML = rd.c.map((c, i) => `<li style="--c:${CHOICE[i]}" class="${i === 1 ? 'dk' : ''}${i === mine ? ' mine' : ''}">${rd.phase === 'think' && player() ? `<button data-i="${i}" aria-pressed="${i === mine}">${mathHTML(c)}</button>` : mathHTML(c)}</li>`).join(''); $('#choices').className = 'n' + rd.c.length; $('#why').hidden = true; this.s = null;
     $('#ask').hidden = !rd.thinkAt || rd.phase === 'reveal'; if (rd.phase === 'run') return this.left(rd); $('#ask').textContent = rd.phase === 'think' ? (player() ? '먼저 혼자 답을 골라요' : '각자 기기에서 답을 골라요') : player() && mine < 0 ? say().any : say().run; },
@@ -191,7 +191,7 @@ const ui = {
   tick(now, rd, me) { if (rd.map === 'last' || this.pool) this.dip(rd, now, player() ? me : null); if (rd.map === 'kart') hud.tick(now, rd, player() ? me : null); if (rd.map === 'hide' || rd.map === 'gulp' || rd.map === 'moon' || this.dread || this.eye) this.haunt(now, rd, me); if (rd.map === 'moon' || this.lot) { this.lots(rd); if (rd.map === 'moon') $('#bDash').classList.toggle('hot', rd.phase === 'run' && !!me && !(me.dashCd > 0) && !me.fly); } if (rd.map === 'gulp') { this.table(rd); $('#bDash').classList.toggle('hot', rd.phase === 'run' && !!me && !(me.dashCd > 0) && !me.fly); } const wet = rd.map === 'octo' && rd.phase === 'run' && player() && me?.ink > 0; if (wet !== this.wet) { this.wet = wet; $('#inky').classList.toggle('on', !!wet); } if (rd.map === 'octo') $('#bDash').classList.toggle('hot', !!play.aimed && !me?.held); if (rd.phase === 'run' && rd.map === 'snow' && me) { const n = Math.floor(play.war.ammo); if (n !== this.am) { this.am = n; $('#ammo').textContent = n; $('#bBall').classList.toggle('no', n < 1); } } if (rd.phase === 'run') { const race = rd.map === 'kart', k = clamp(race ? hud.left ?? 1 : (rd.runEnd - now) / (rd.runEnd - rd.runAt)); $('#bar').style.transform = `scaleX(${k})`; $('#bar').classList.toggle('hurry', race ? !!hud.hurry : k < .25); return; } const th = rd.phase === 'think'; if (th || rd.phase === 'decide') { const bar = $('#bar'), k = Math.min(1, Math.max(0, th ? (rd.thinkEnd - now) / (this.len ??= rd.thinkEnd - rd.thinkAt) : (rd.lockAt - now) / (rd.lockAt - rd.decideAt))); bar.style.transform = `scaleX(${k})`; bar.classList.toggle('hurry', k < .25); const s = me && !th ? me.side : -1; if (!th) this.len = undefined; if (s !== this.s) { this.s = s; [...$('#choices').children].forEach((e, i) => e.classList.toggle('me', i === s)); } } else this.s = null; },
   result(end) {
     if (!end || !end.rank.length) return play.net.send({ t: 'lobby' }); const i = play.id ? end.rank.findIndex(p => p.id === play.id) : -1, me = end.rank[i], l = [...end.rank.slice(0, 5).map((p, k) => [p, k + 1]), ...(i > 4 ? [[me, i + 1]] : [])];
-    $('#rTitle').textContent = !me ? '모두 잘 뛰었어요!' : i < 5 ? `${i + 1}등이에요!` : '끝까지 뛰었어요!'; $('#rSub').textContent = me && !me.correct ? '다음 판에는 더 잘할 수 있어요' : me ? `${end.total}문제 가운데 ${me.correct}개를 ${end.first ? '혼자 힘으로 ' : ''}맞혔어요` : end.acc === null ? `${end.total}문제를 함께 풀었어요` : `우리 반 정답률은 ${end.acc}%예요`;
+    $('#rTitle').textContent = !me ? '모두 잘 뛰었어요!' : i < 5 ? `${i + 1}등이에요!` : '끝까지 뛰었어요!'; $('#rSub').textContent = me && !me.correct && role !== 'host' ? '다음 판에는 더 잘할 수 있어요' : me ? `${end.total}문제 가운데 ${me.correct}개를 ${end.first ? '혼자 힘으로 ' : ''}맞혔어요${role === 'host' && end.acc !== null ? `. 우리 반 정답률은 ${end.acc}%예요` : ''}` : end.acc === null ? `${end.total}문제를 함께 풀었어요` : `우리 반 정답률은 ${end.acc}%예요`;
     $('#rank').innerHTML = l.map(([p, n]) => `<li class="${me && p.id === play.id ? 'me' : ''}"><i>${n}</i><b></b><span>${p.score}점</span></li>`).join(''); [...$('#rank').querySelectorAll('b')].forEach((e, k) => e.textContent = l[k][0].name);
     const hard = role === 'student' ? [] : end.hist.map(h => ({ ...h, r: h.n ? h.ok / h.n : h.okAll / Math.max(1, h.nAll) })).filter(h => h.r < .7).sort((a, b) => a.r - b.r).slice(0, 3); $('#hard').hidden = !hard.length; html($('#hard'), hard.length ? '<h3>다시 보면 좋은 문제</h3>' + hard.map(h => `<p><span>${mathHTML(h.q)}${h.say ? heard(h) : ''}</span><b>${mathHTML(h.c[h.a])}</b><small>${h.r ? `${Math.round(h.r * 100)}%만 맞혔어요` : '아무도 못 맞혔어요'}</small></p>`).join('') : '');
     { const n = me?.jelly || 0; $('#rJelly').hidden = !n; $('#rJelly span').textContent = `젤리 ${n}개를 받았어요!`; if (n && !key) Closet.earn(end.gid, n); }
@@ -199,16 +199,16 @@ const ui = {
     party = { phase: 'lobby', n2: 2 }; view('end'); stage.cut = false; const av = stage.av; av.clear(); end.rank.slice(0, 7).forEach((p, k) => { const a = av.add({ ...p, x: k ? (k % 2 ? -1 : 1) * Math.ceil(k / 2) * 1.9 : 0, y: 0, z: k ? 1 : 2.2, r: 0 }, p.id === play.id); a.local = true; a.f = 0; }); play.leader = end.rank[0].id;
   },
   people() { this.count(); if (role === 'host') woodsN(); },
-  msg(m) { if (m.t === 'ans' && play.rd.phase === 'think' && !player()) $('#ask').textContent = `${m.of}명 가운데 ${m.n}명이 골랐어요`; if (m.t === 'moved') { Again.leave(); toast('다른 기기에서 들어와서 여기는 닫았어요'); exit(); } if (m.t === 'stranger') { toast('우리 반에 등록한 뒤에 들어올 수 있어요'); exit(); } if (m.t === 'jelly') { if (!key) Closet.earn(m.gid, m.n); toast(`여기까지 젤리 ${m.n}개를 받았어요`); } if (m.t === 'full') { toast('방이 가득 찼어요'); exit(); } if (m.t === 'kicked') { Again.forget(); toast('선생님이 방에서 내보냈어요'); exit(); } },
+  msg(m) { if (m.t === 'ans' && play.rd.phase === 'think' && (role === 'host' || !player())) $('#ask').textContent = `${m.of}명 가운데 ${m.n}명이 골랐어요`; if (m.t === 'moved') { Again.leave(); toast('다른 기기에서 들어와서 여기는 닫았어요'); exit(); } if (m.t === 'stranger') { toast('우리 반에 등록한 뒤에 들어올 수 있어요'); exit(); } if (m.t === 'jelly') { if (!key) Closet.earn(m.gid, m.n); toast(`여기까지 젤리 ${m.n}개를 받았어요`); } if (m.t === 'full') { toast('방이 가득 찼어요'); exit(); } if (m.t === 'kicked') { Again.forget(); toast('선생님이 방에서 내보냈어요'); exit(); } },
 };
 
 async function boot() {
   if (stage) return; stage = await Stage.create($('#gl'), undefined, Again.lite()); $('#gl').addEventListener('webglcontextlost', () => { if (running && !Again.reopen()) sheet('<h2>기기가 힘들어해요</h2><p>쓰지 않는 앱이나 탭을 닫고 다시 들어와 주세요. 그래도 안 되면 다른 기기로 해 볼 수 있어요.</p><div class="row"><button class="btn s" id="reOpen">다시 들어가기</button></div>'), $('#reOpen').onclick = () => location.reload(); }); input = new Input(body); play = new Play(stage, input, Sound, ui); hud = new Hud(play, big);
   $('#snd').onclick = () => { Sound.unlock(); Sound.toggle(); $('#snd').textContent = Sound.label(); }; Sound.fetch('sfx.json').catch(() => {}); Sound.fetch('sfx').catch(() => {});
-  $('#exit').onclick = () => player() || wild() || play.rd.phase === 'lobby' ? shut() : play.net.send({ t: 'lobby' }); $('#toHome').onclick = shut; $('#choices').onclick = e => { const b = e.target.closest('button'); if (b) ui.pick(+b.dataset.i); };
+  $('#exit').onclick = () => (player() && role !== 'host') || wild() || play.rd.phase === 'lobby' ? shut() : play.net.send({ t: 'lobby' }); $('#toHome').onclick = shut; $('#choices').onclick = e => { const b = e.target.closest('button'); if (b) ui.pick(+b.dataset.i); };
   $('#qText').onclick = e => { if (e.target.id === 'hear') read(play.rd); }; for (const e of ['click', 'touchend']) addEventListener(e, () => Sound.prime(), { once: true });
   $('#other').onclick = () => location.hash = 'quiz'; $('#toReport').onclick = () => location.hash = 'our-' + info.cls.id; $('#retry').onclick = () => { const l = hardOnes(play.end.hist, 20), types = typesOf(l); go({ types, count: types.length > 5 ? 10 : 5 }); };
-  $('#start').onclick = $('#again').onclick = () => { Sound.unlock(); if (role === 'host' && !play.people.size) return empty(); play.net.send({ t: 'start' }); }; $('#hold').onclick = () => play.net.send({ t: 'hold' }); $('#next').onclick = () => play.net.send({ t: 'next' });
+  $('#start').onclick = $('#again').onclick = () => { Sound.unlock(); if (role === 'host' && !play.people.size) return empty(); play.net.send({ t: 'start' }); }; $('#seat').onclick = $('#seatL').onclick = e => { e.target.blur(); sit(!play.id); }; $('#hold').onclick = () => play.net.send({ t: 'hold' }); $('#next').onclick = () => play.net.send({ t: 'next' });
   $('#says').innerHTML = EMOTE_TEXT.map((s, i) => `<button type="button" data-e="${i}">${s}</button>`).join(''); $('#bSay').onclick = () => { $('#says').hidden = !$('#says').hidden; }; $('#says').onclick = e => { const i = e.target.dataset.e; if (i !== undefined) { play.net?.send({ t: 'emote', e: +i }); $('#says').hidden = true; } };
   $('#callAll').onclick = e => hold(e.target, async () => { try { const { n } = await api(`classes/${info.cls.id}/call`, 'POST'); toast(n ? `숲에서 놀던 ${n}명을 불렀어요` : '지금은 숲에 아무도 없어요'); } catch (x) { toast(x.message === 'login' ? '다시 로그인한 뒤에 부를 수 있어요' : '부르지 못했어요. 잠시 뒤에 다시 눌러 주세요'); } woodsN(true); });
   $('#bDress').onclick = $('#dressE').onclick = () => dress();
@@ -216,7 +216,7 @@ async function boot() {
   $('#lateQr').onclick = () => { sheet(`<h2>중간에 들어와도 돼요</h2><div class="bigqr late">${qrSvg(info.url, '방에 들어오는 QR 코드')}<div><p class="lateCode">${info.cls ? '우리 반 코드' : '방 코드'}<b>${info.cls?.code || info.code}</b></p><p>튕긴 친구는 같은 기기로 이 QR을 찍으면 하던 점수로 이어서 해요.</p></div></div><div class="row"><button class="btn s" data-x>닫기</button></div>`); };
   $('#invite').onclick = () => share(info.cls ? `${info.cls.name}, 풀랑말랑 방이 열렸어요! 지금 들어와요` : '풀랑말랑 방이 열렸어요! 지금 같이 해요', info.url); $('#copy').onclick = () => copy(info.url, '들어오는 주소를 복사했어요');
   await document.fonts.load('40px Jalnan', '정답 12').catch(() => {}); stage.av.redraw();
-  let last = performance.now(); const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000); last = t; if (!running) return; const v = body.dataset.room; if (Closet.on()) return Closet.frame(dt); if (v === 'end') stage.frame(dt, Date.now(), { rd: party, view: 'party', leader: play.leader }); else play.frame(dt, player() ? 'me' : v === 'lobby' ? 'lobby' : 'tv'); }; requestAnimationFrame(loop); window.__t = { stage, play, ui };
+  let last = performance.now(); const loop = t => { requestAnimationFrame(loop); const dt = Math.min(.1, (t - last) / 1000); last = t; if (!running) return; const v = body.dataset.room; if (Closet.on()) return Closet.frame(dt); if (v === 'end') stage.frame(dt, Date.now(), { rd: party, view: 'party', leader: play.leader }); else play.frame(dt, v === 'lobby' && role === 'host' ? 'lobby' : player() ? 'me' : v === 'lobby' ? 'lobby' : 'tv'); }; requestAnimationFrame(loop); window.__t = { stage, play, ui };
 }
 // 옷장을 연다. 우리 반 학생(key)이 바꾼 것은 서버가 저장해 두었으니, 방에는 바뀌었다고만 알린다
 function dress(done) {
@@ -233,7 +233,7 @@ function empty() { sheet('<h2>아직 아무도 들어오지 않았어요</h2><p>
 export const open = () => role === 'host' && !!leave;
 export function pause() { if (!open()) return exit(); running = false; Sound.hush(); Sound.scene(null); body.classList.add('live'); }
 export function resume() { running = true; stage.cut = true; body.classList.remove('live'); Sound.scene(play.rd); Sound.go(); body.dataset.page = 'room'; }
-export function go(s) { const r = play.net, now = play.rd.phase; if (now !== 'lobby' && now !== 'end') r.send({ t: 'lobby' }); r.send({ t: 'settings', s: { ...info.settings, types: undefined, ...s } }); info.settings = { ...info.settings, types: undefined, ...s }; r.send({ t: 'start' }); }
+export function go(s, on) { const r = play.net, now = play.rd.phase; if (now !== 'lobby' && now !== 'end') r.send({ t: 'lobby' }); r.send({ t: 'settings', s: { ...info.settings, types: undefined, ...s } }); info.settings = { ...info.settings, types: undefined, ...s }; if (on !== undefined && on !== !!play.id) sit(on); r.send({ t: 'start' }); }
 // 인터넷이 끊겼을 때: 잠깐이면 조용히 잇고, 1초가 넘으면 알리는 창을 띄운다. 오래 걸려도 내보내지 않고 기다린다
 let awayT = 0; function away(on, wait) { clearTimeout(awayT); const e = $('#away'); if (!on) { if (!e.hidden) { e.hidden = true; toast(wild() ? '숲으로 돌아왔어요' : '다시 들어왔어요'); } return; } $('#awayP').textContent = wait ? '아직 이어지지 않아요. 와이파이가 켜져 있는지 보고 버튼을 눌러 주세요.' : wild() ? '숲으로 돌아가는 중이에요. 조금만 기다려 주세요.' : player() ? '하던 게임으로 돌아가는 중이에요. 내 점수는 방이 기억하고 있어요.' : '방으로 돌아가는 중이에요. 조금만 기다려 주세요.'; if (wait) e.hidden = false; else awayT = setTimeout(() => { e.hidden = false; }, 1000); }
 const state = s => {
@@ -241,17 +241,24 @@ const state = s => {
   toast(s === 'closed' ? (wild() ? '숲속 마을이 문을 닫았어요. 다음에 또 만나요' : '선생님이 방을 닫았어요') : s === 'idle' ? (wild() ? '오래 쉬어서 숲에서 나왔어요. 다시 들어갈 수 있어요' : '오래 쉬어서 방을 닫았어요') : s === 'none' ? '방을 찾지 못했어요. 코드를 다시 봐 주세요' : '연결이 끊어졌어요'); exit();
 };
 
+// 선생님이 말랑이로 끼어들거나 구경으로 돌아간다. 서버가 정하고 welcome 으로 알려 준다
+const face = () => ({ kind: 'glitter', hue: 8, ...Closet.now() }), sit = on => { play.net.send({ t: 'seat', on, ...(on && face()) }); };
+function seated() {
+  const on = !!play.id, was = body.dataset.role === 'seat', p = play.people.get(play.id); body.dataset.role = on ? 'seat' : 'host'; input.on = on; stage.cut = true; $('#score').textContent = on ? p.score + '점' : ''; $('#seat').textContent = on ? '관전하기' : '참여하기'; $('#seatL').textContent = on ? '관전으로 바꾸기' : '선생님도 참여하기'; for (const e of [$('#seat'), $('#seatL')]) { e.classList.toggle('y', !on); e.classList.toggle('w', on); }
+  if (play.net?.hello) Object.assign(play.net.hello, { seat: on }, on && face()); try { const k = JSON.parse(sessionStorage.getItem('malang.room')); if (k) sessionStorage.setItem('malang.room', JSON.stringify({ ...k, seat: on })); } catch {} if (on !== was) toast(on ? '선생님도 말랑이가 되었어요!' : '이제 구경해요');
+}
+export const sitting = () => role === 'host' && !!play.id;
 // 선생님이 방을 연다. room 이 없으면(서버가 없는 둘러보기) 로봇들로 보여 준다
-export async function host(room, settings, back) {
-  await boot(); begin(room ? 'host' : 'demo', back); info = { code: room?.code, url: HOME + (room ? room.cls ? '#ban-' + room.cls.code : '#join-' + room.code : ''), cls: room?.cls, settings }; if (room) sessionStorage.setItem('malang.room', JSON.stringify({ ...room, settings }));
+export async function host(room, settings, back, seat = false) {
+  await boot(); begin(room ? 'host' : 'demo', back); info = { code: room?.code, url: HOME + (room ? room.cls ? '#ban-' + room.cls.code : '#join-' + room.code : ''), cls: room?.cls, settings }; if (room) sessionStorage.setItem('malang.room', JSON.stringify({ ...room, settings, seat }));
   $('#codeName').textContent = room?.cls ? `${room.cls.name} 코드` : '방 코드'; $('#invite').hidden = !room; $('#code').textContent = room ? room.cls?.code || room.code : '둘러보기'; $('#roomNote').textContent = !room ? '지금은 화면을 둘러보는 시험판이에요. 학생은 아직 못 들어오고 로봇 친구들이 대신 뛰어요' : room.cls ? '우리 반 코드는 늘 같아요. 반에 등록한 학생이 들어와요' : '카메라로 QR을 찍거나, 이 사이트에서 코드를 넣어요';
   $('#qr').innerHTML = room ? qrSvg(info.url, '방에 들어오는 QR 코드') : '<img src="img/star.webp" alt="">';
-  play.open(room ? new RoomNet(room.code, { key: room.key }, m => play.on(m), state) : new SoloNet({ ...settings, bots: Math.max(settings.bots, 15) }, m => play.on(m))); if (!room) play.net.send({ t: 'join', host: true }); woodsN(true);
+  play.open(room ? new RoomNet(room.code, { key: room.key, ...(seat && { seat, ...face() }) }, m => play.on(m), state) : new SoloNet({ ...settings, bots: Math.max(settings.bots, 15) }, m => play.on(m))); if (!room) play.net.send({ t: 'join', host: true }); woodsN(true);
 }
 // 우리 반 숲속 마을에 들어간다. goRoom(방 코드)은 선생님이 불렀을 때 부른다
 export async function woods(code, key, back, goRoom) { await boot(); begin('woods', back, key); info = { go: goRoom }; $('#wName').textContent = '우리 반'; html($('#wInfo'), ''); play.open(new RoomNet(code, { key }, m => play.on(m), state, `woods/${code}/ws`)); }
-// 선생님이 큰 화면으로 숲을 구경한다
-export async function woodsTv(cls, back) { await boot(); begin('woodtv', back); info = {}; $('#wName').textContent = cls.name; html($('#wInfo'), ''); play.open(new RoomNet(cls.code, {}, m => play.on(m), state, `woods/${cls.id}/watch`)); }
+// 선생님이 큰 화면으로 숲을 구경하거나(play 없음), 말랑이가 되어 들어간다
+export async function woodsTv(cls, back, join) { await boot(); begin(join ? 'woods' : 'woodtv', back); info = {}; $('#wName').textContent = cls.name; html($('#wInfo'), ''); play.open(new RoomNet(cls.code, join ? { play: true, ...face() } : {}, m => play.on(m), state, `woods/${cls.id}/watch`)); }
 export async function student(code, look, back, again) { await boot(); begin('student', back, look.skey || null); const token = await Again.enter(code, look, again); if (!leave) return; play.open(new RoomNet(code, { play: true, token, ...look, ...(!look.skey && Closet.now()) }, m => play.on(m), state)); }
 // 방에 들어가지 않고 옷장만 연다 (우리 반 화면에서)
 export async function closet(k, back) { await boot(); begin('closet', back, k); view('closet'); dress(exit); }

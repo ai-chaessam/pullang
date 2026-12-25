@@ -56,10 +56,15 @@ export function cleanName(n, kind) {
 const INTRO = 3600, LOCK = 2600, REVEAL = 7200, GRACE = 380, RUN = { floor: 12000, door: 14000, roll: 16000, last: 0, tail: 0, kart: 0, snow: 0, octo: 0, hide: 0, gulp: 0, cook: 0, moon: 0 };       // RUN: 답을 고른 뒤 섬이나 문으로 뛰는 시간
 const SHOW = 6500, REST = 4300;                     // 마지막 한 마리와 꼬리 뺏기: 정답을 보여 주는 시간, 결과를 보여 주는 시간
 
+const SEAT = ['lobby', 'end', 'intro', 'think', 'reveal'];
+// 답을 고른 수와 정답률은 학생으로만 센다. 학생이 하나도 없으면 선생님이라도 센다
+const pupils = l => { const h = l.filter(p => !p.bot), k = h.filter(p => !p.boss); return k.length ? k : h; };
+
 export class GameRoom {
   // send(clientId | null, message): null 이면 모두에게
   constructor({ send, now = () => Date.now(), settings, solo = false, report = null }) {
-    this.report = report; this.past = new Map(); this.send = send; this.now = now; this.solo = solo;
+    this.report = report; this.past = new Map(); this.chair = 'chair-' + Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);      // 선생님 자리의 이름표. 학생은 알 수 없다
+    this.send = send; this.now = now; this.solo = solo;
     this.settings = cleanSettings(settings);
     this.clients = new Map(); this.players = new Map(); this.nextId = 1;
     this.rd = { phase: 'lobby', map: this.settings.map, at: now() }; this.last = now(); this.balls = []; this.gifts = []; this.hist = []; this.qs = []; this.qi = 0;
@@ -95,24 +100,27 @@ export class GameRoom {
     } else if (rd.map === 'cook') Diner.back(this, p);
     p.dirty = true; this.sendRd();
   }
-  pub(p) { return { id: p.id, name: p.name, kind: p.kind, hue: p.hue, x: p.x, y: p.y, z: p.z, r: p.r, f: p.f, score: p.score, combo: p.combo, ghost: p.ghost, bot: p.bot, ...(p.wear && { wear: p.wear }), ...(p.team !== undefined && this.rd.map === 'snow' && { team: p.team }) }; }
+  pub(p) { return { id: p.id, name: p.name, kind: p.kind, hue: p.hue, x: p.x, y: p.y, z: p.z, r: p.r, f: p.f, score: p.score, combo: p.combo, ghost: p.ghost, bot: p.bot, ...(p.boss && { boss: 1 }), ...(p.wear && { wear: p.wear }), ...(p.team !== undefined && this.rd.map === 'snow' && { team: p.team }) }; }
 
   join(cid, m) {
     const c = this.clients.get(cid); if (!c) return;
-    c.host = !!m.host;
-    if (m.play) {
+    c.host = !!m.host; const boss = c.host && !!m.seat; if (boss) m = { ...m, token: this.chair, name: '선생님' };      // 선생님이 말랑이로 함께 논다
+    if (m.play || boss) {
       let p = m.token && [...this.players.values()].find(p => p.token === m.token);
-      if (p) { if (p.cid !== cid && this.clients.has(p.cid)) { this.clients.get(p.cid).pid = null; this.send(p.cid, { t: 'moved' }); } const left = p.gone; p.cid = cid; p.gone = 0; p.f &= ~F.AWAY; if (left) this.comeBack(p, left); }
+      if (p) { if (p.cid !== cid && this.clients.has(p.cid)) { this.clients.get(p.cid).pid = null; if (boss) this.greet(p.cid); else this.send(p.cid, { t: 'moved' }); } const left = p.gone; p.cid = cid; p.gone = 0; p.f &= ~F.AWAY; if (left) this.comeBack(p, left); }
       else {
-        if (this.humans >= MAX_PLAYERS) return this.send(cid, { t: 'full' });
+        if (!boss && this.humans >= MAX_PLAYERS) return this.send(cid, { t: 'full' });
         const kind = KINDS.includes(m.kind) ? m.kind : KINDS[0];
-        p = this.makePlayer({ cid, ...(this.playing && m.token && ((o) => o && { home: o.home, team: o.team })(this.past.get(m.token))), token: String(m.token || ''), kind, hue: Math.abs(m.hue | 0) % HUES, name: cleanName(m.name, kind), wear: cleanWear(m.wear), sid: m.sid ?? null, no: m.no ?? 0 });
+        p = this.makePlayer({ cid, ...(this.playing && m.token && ((o) => o && { home: o.home, team: o.team })(this.past.get(m.token))), token: String(m.token || ''), kind, hue: Math.abs(m.hue | 0) % HUES, name: cleanName(m.name, kind), wear: cleanWear(m.wear), sid: boss ? null : m.sid ?? null, no: m.no ?? 0, ...(boss && { boss: true }) });
         const old = p.token && this.past.get(p.token); if (old && this.playing) for (const k of ['score', 'combo', 'best', 'correct', 'ghost', 'streak', 'log']) p[k] = old[k]; this.past.delete(p.token);
         this.send(null, { t: 'join', p: this.pub(p) });
       }
       c.pid = p.id;
     }
-    this.send(cid, { t: 'welcome', you: c.pid, host: c.host, now: this.now(), players: [...this.players.values()].map(p => this.pub(p)), settings: this.settings, rd: this.pubRd(), gifts: this.gifts, melt: this.rd.melt, fix: this.rd.fix, end: this.end, ans: this.players.get(c.pid)?.ans ?? -1 });
+    this.greet(cid);
+  }
+  greet(cid) {
+    const c = this.clients.get(cid); this.send(cid, { t: 'welcome', you: c.pid, host: c.host, now: this.now(), players: [...this.players.values()].map(p => this.pub(p)), settings: this.settings, rd: this.pubRd(), gifts: this.gifts, melt: this.rd.melt, fix: this.rd.fix, end: this.end, ans: this.players.get(c.pid)?.ans ?? -1 });
   }
 
   // least: 눈싸움은 두 편이, 숨바꼭질은 술래가 있어야 해서, 사람이 적으면 노는 동안만 로봇 친구를 채운다
@@ -147,7 +155,7 @@ export class GameRoom {
       }
       case 'ans': {                          // 섬으로 뛰기 전에 각자 고른 답. 시간 안에는 바꿀 수 있다
         if (!p || rd.phase !== 'think' || !Number.isInteger(m.i) || m.i < 0 || m.i >= this.qs[this.qi].c.length) return;
-        p.ans = m.i; p.ms = now - rd.thinkAt; const l = [...this.players.values()].filter(p => !p.bot && !p.gone), n = l.filter(p => p.ans >= 0).length;
+        p.ans = m.i; p.ms = now - rd.thinkAt; const l = pupils([...this.players.values()].filter(p => !p.gone)), n = l.filter(p => p.ans >= 0).length;
         this.send(null, { t: 'ans', n, of: l.length }); if (n === l.length && rd.thinkEnd > now + 1200) { rd.thinkEnd = now + 1200; this.sendRd(); } return;
       }
       case 'fix': return p && Dodge.patch(this, p, m.l);
@@ -177,6 +185,8 @@ export class GameRoom {
     if (!c.host) return;
     switch (m.t) {
       case 'settings': if (rd.phase === 'lobby' || rd.phase === 'end') { this.settings = cleanSettings(this.report ? { ...m.s, first: true } : m.s); if (rd.phase === 'lobby' && rd.map !== this.settings.map) { rd.map = this.settings.map; this.fit(); this.sendRd(); } this.syncBots(); this.send(cid, { t: 'settings', s: this.settings }); } return;
+      // 선생님이 끼어들거나 구경으로 돌아간다. 문제를 푸는 동안과 놀이가 멈춘 때에만 된다
+      case 'seat': if (!SEAT.includes(rd.phase)) return; if (m.on) return this.join(cid, { ...m, host: true, seat: true, play: false }); for (const q of [...this.players.values()]) if (q.boss) { const o = this.clients.get(q.cid); if (o) o.pid = null; this.remove(q.id); } return this.greet(cid);
       case 'start': if (rd.phase === 'lobby' || rd.phase === 'end') this.start(); return;
       case 'lobby': return this.toLobby();
       case 'next': if (rd.phase === 'reveal' || rd.phase === 'rest') { rd.hold = false; rd.nextAt = now; } return;
@@ -287,7 +297,7 @@ export class GameRoom {
       this.res[p.id] = [p.side, d, p.score, p.combo, p.ghost ? 1 : 0, back, p.ans];
     }
     this.count = { by: q.c.map((_, i) => ps.filter(p => p.side === i).length), ok: right.length, n: ps.length, rare: rare && right.length > 0, saveAll };
-    const hum = ps.filter(p => !p.bot);
+    const hum = pupils(ps);
     this.hist.push({ q: q.q, c: q.c, a: q.a, why: q.why, unit: q.unit, i: q.i, code: q.code, ...(q.say && { say: q.say }), by: q.c.map((_, i) => hum.filter(p => p.ans === i).length), ok: hum.filter(p => p.ans === ans).length, n: hum.length, okAll: right.length, nAll: ps.length });
   }
   // 우리 반 수업이면 학생마다 처음 고른 답을 모아 넘긴다. 못 푼 문제는 null

@@ -91,7 +91,7 @@ export class Room extends DurableObject {
       if (typeof e.data !== 'string' || e.data.length > 24000) return;
       let m; try { m = JSON.parse(e.data); } catch { return; }
       if (m?.t === 'join') { m.host = m.key === this.meta?.key; delete m.sid; if (this.meta?.cls && m.play) return this.enter(cid, m); }
-      if (m?.t === 'look' && this.meta?.cls) return this.dress(cid);
+      if (m?.t === 'look' && this.meta?.cls && !this.game?.clients.get(cid)?.host) return this.dress(cid);
       if (m?.t === 'close') return this.game?.clients.get(cid)?.host ? this.shut() : null;
       try { this.game?.onMsg(cid, m); } catch (err) { console.error('msg', err.stack); }
       if (m?.t === 'settings' && this.game?.clients.get(cid)?.host) { this.meta.settings = this.game.settings; this.ctx.storage.put('meta', this.meta); }

@@ -1,0 +1,25 @@
+import test from 'node:test'; import assert from 'node:assert/strict';
+import { GameRoom, isArena } from '../public/js/core/game.js';
+const MAPS = ['floor', 'door', 'roll', 'last', 'tail', 'kart', 'snow', 'octo', 'hide', 'gulp', 'cook', 'moon'];
+const mk = (map, more = {}) => { let now = 1e6; const out = [], reports = [], g = new GameRoom({ send: (c, m) => out.push([c, JSON.parse(JSON.stringify(m))]), now: () => now, settings: { map, count: 5, bots: 0, time: 12 }, ...(more.report && { report: r => reports.push(r) }) }); return { g, out, reports, host: () => { g.attach('t'); g.onMsg('t', { t: 'join', host: true }); }, kid: (c, sid) => { g.attach(c); g.onMsg(c, { t: 'join', play: true, token: c, name: '학생' + c, ...(sid && { sid }) }); }, run(ms) { for (let i = 0; i < ms; i += 100) { now += 100; g.tick(); } } }; };
+const until = (r, f) => { let n = 0; while (!f(r.g.rd)) { r.run(100); assert.ok(++n < 9000); } }, boss = g => [...g.players.values()].filter(p => p.boss), hello = r => r.out.filter(([c, m]) => c === 't' && m.t === 'welcome').at(-1)[1], sit = (r, on) => r.g.onMsg('t', { t: 'seat', on, kind: 'cheese', hue: 3 });
+
+for (const map of MAPS) test(`선생님이 끼어들고 빠지기: ${map}`, () => {
+  const play = isArena(map) ? 'run' : 'decide', r = mk(map), { g } = r; r.host(); r.kid('a'); r.kid('b'); r.kid('c');
+  assert.equal(boss(g).length, 0, '기본은 관전'); assert.equal(hello(r).you, null); g.onMsg('t', { t: 'start' });
+  until(r, d => d.phase === 'think'); sit(r, true); const p = boss(g)[0]; assert.ok(p); assert.equal(hello(r).you, p.id); assert.equal(hello(r).host, true); assert.equal(p.name, '선생님'); assert.equal(p.kind, 'cheese'); assert.equal(g.pub(p).boss, 1);
+  sit(r, true); assert.equal(boss(g).length, 1, '두 번 눌러도 하나'); g.onMsg('t', { t: 'ans', i: g.qs[0].a });
+  for (const c of ['a', 'b', 'c']) g.onMsg(c, { t: 'ans', i: g.qs[0].a }); const n = r.out.filter(x => x[1].t === 'ans').at(-1)[1]; assert.deepEqual([n.n, n.of], [3, 3], '고른 수는 학생만');
+  until(r, d => d.phase === play); r.run(1500); sit(r, false); assert.equal(boss(g).length, 1, '노는 동안에는 못 바꾼다'); p.score = 555; until(r, d => d.phase === 'think' && d.n === 2);
+  assert.equal(g.hist[0].n, 3, '정답률은 학생만'); sit(r, false); assert.equal(boss(g).length, 0); assert.equal(hello(r).you, null); assert.equal(hello(r).players.length, g.players.size);
+  until(r, d => d.phase === 'reveal' && d.n === 2); sit(r, true); assert.equal(boss(g)[0].score >= 555, true, '점수를 돌려받는다'); until(r, d => d.phase === (isArena(map) ? 'rest' : 'think') && d.n >= 2 && d.phase !== 'reveal');
+  until(r, d => d.phase === 'reveal' && d.n === 3); sit(r, false); until(r, d => d.phase === 'intro' && d.n === 4); sit(r, true); until(r, d => d.phase === play && d.n === 4); r.run(4000); const q = boss(g)[0]; assert.ok([q.x, q.y, q.z].every(Number.isFinite));
+  if (map === 'cook') assert.ok(g.rd.crew[q.kit].includes(q.id)); if (map === 'snow') assert.ok(q.team === 0 || q.team === 1);
+  // 선생님 인터넷이 끊겼다 이어져도 그대로 앉아 있다
+  g.detach('t'); r.run(2000); g.attach('t2'); g.onMsg('t2', { t: 'join', host: true, seat: true, kind: 'cheese', hue: 3 }); assert.equal(boss(g).length, 1); assert.equal(boss(g)[0].id, q.id); assert.equal(boss(g)[0].gone, 0);
+  until(r, d => d.phase === 'end'); assert.ok(g.end.rank.some(x => x.id === q.id)); assert.equal(g.end.hist.length, 5); for (const h of g.end.hist) assert.equal(h.n, 3); g.onMsg('t2', { t: 'seat', on: false }); g.onMsg('t2', { t: 'lobby' }); assert.equal(g.rd.phase, 'lobby'); assert.equal(boss(g).length, 0);
+});
+test('학생은 선생님 자리에 앉을 수 없다', () => { const r = mk('floor'), { g } = r; r.host(); r.kid('a'); g.onMsg('a', { t: 'seat', on: true }); assert.equal(boss(g).length, 0); g.attach('x'); g.onMsg('x', { t: 'join', play: true, seat: true, token: 'x', name: '가짜' }); assert.equal(boss(g).length, 0); sit(r, true); assert.ok(!JSON.stringify(r.out).includes(g.chair), '이름표는 밖으로 안 나간다'); g.onMsg('a', { t: 'seat', on: false }); assert.equal(boss(g).length, 1); });
+test('두 창에서 연 선생님은 나중 창에만 앉는다', () => { const r = mk('floor'), { g } = r; r.host(); sit(r, true); g.attach('t2'); r.out.length = 0; g.onMsg('t2', { t: 'join', host: true, seat: true }); assert.equal(boss(g).length, 1); assert.equal(r.out.find(([c, m]) => c === 't' && m.t === 'welcome')[1].you, null); assert.ok(!r.out.some(([, m]) => m.t === 'moved')); g.detach('t'); assert.equal(boss(g).length, 1); });
+test('선생님 혼자 있으면 선생님이 고르자마자 넘어간다', () => { const r = mk('floor'), { g } = r; r.host(); sit(r, true); g.onMsg('t', { t: 'start' }); until(r, d => d.phase === 'think'); const end = g.rd.thinkEnd; g.onMsg('t', { t: 'ans', i: 0 }); assert.ok(g.rd.thinkEnd < end); });
+test('우리 반 리포트에는 선생님이 안 남는다', () => { const r = mk('floor', { report: true }), { g } = r; r.host(); r.kid('a', 11); r.kid('b', 12); sit(r, true); g.onMsg('t', { t: 'start' }); until(r, d => d.phase === 'think'); for (const c of ['t', 'a', 'b']) g.onMsg(c, { t: 'ans', i: 0 }); until(r, d => d.phase === 'end'); assert.deepEqual(r.reports[0].rows.map(x => x.sid).sort(), [11, 12]); });
