@@ -81,6 +81,11 @@ export function drawMath(g, text, cx, cy, size, maxW, font) {
   let z = size, W; const F = k => g.font = `${k}px ${font}`;
   const measure = () => parts.reduce((a, p) => { if (p.s) { F(z); return a + (p.width = g.measureText(p.s).width); } F(z); p.ww = p.w ? g.measureText(p.w).width + z * .12 : 0; F(z * .68); p.fw = Math.max(g.measureText(p.n).width, g.measureText(p.d).width) + z * .16; return a + (p.width = p.ww + p.fw); }, 0);
   while ((W = measure()) > maxW && z > 14) z *= .92;
+  const w = String(text).split(' ');       // 한 줄로는 너무 작아지는 긴 글은 두 줄로
+  if (z < size * .55 && w.length > 1 && parts.every(p => p.s)) {
+    F(size); const two = w.slice(1).map((_, i) => [w.slice(0, i + 1).join(' '), w.slice(i + 1).join(' ')]).map(l => [Math.max(...l.map(s => g.measureText(s).width)), l]).sort((a, b) => a[0] - b[0])[0], y = Math.min(size * .6, size * maxW * .99 / two[0]);
+    if (y > z) return two[1].forEach((s, i) => drawMath(g, s, cx, cy + (i - .5) * y * 1.18, y, maxW, font));
+  }
   let x = cx - W / 2; g.textBaseline = 'middle'; g.textAlign = 'left';
   for (const p of parts) { if (p.s) { F(z); g.fillText(p.s, x, cy); } else { if (p.w) { F(z); g.fillText(p.w, x, cy); } const fx = x + p.ww + p.fw / 2; g.textAlign = 'center'; F(z * .68); g.fillText(p.n, fx, cy - z * .4); g.fillText(p.d, fx, cy + z * .44); g.fillRect(fx - p.fw / 2 + z * .04, cy - z * .035, p.fw - z * .08, z * .075); g.textAlign = 'left'; } x += p.width; }
 }

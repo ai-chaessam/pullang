@@ -54,7 +54,7 @@ body:is([data-role=host],[data-role=demo]) #card,body[data-role=seat]:not([data-
 
 @media (max-height:640px){#qr{padding:0}#qr :is(img,canvas,svg){width:36vh;height:36vh;max-width:none;max-height:none;object-fit:contain;margin:auto}}@media(max-height:480px){#qr :is(img,canvas,svg){width:min(52vh,24vw);height:min(52vh,24vw)}}@media(min-aspect-ratio:1/1) and (min-height:641px) and (max-height:760px){#qr svg{max-width:35vh}}
 /* 섬으로 뛰기 전에 혼자 답을 고르는 시간 */
-#ask{font-weight:700;font-size:15px;margin-bottom:2px}#choices li:has(button){padding:0}#choices button{width:100%;min-height:64px;padding:8px 6px;border-radius:16px;font:inherit;color:inherit}#choices li.mine::before{content:"내 답";font:700 13px Pretendard;background:#fff;color:var(--ink);border-radius:99px;padding:2px 9px;white-space:nowrap;position:absolute;left:-7px;top:-9px;border:2px solid var(--ink)}#choices li{position:relative}
+#ask{font-weight:700;font-size:15px;margin-bottom:2px}#choices li:has(button){padding:0}#choices button{width:100%;min-height:64px;padding:8px 6px;border-radius:16px;font:inherit;color:inherit}#choices li.mine::before{content:"내 답";font:700 13px Pretendard;background:#fff;color:var(--ink);border-radius:99px;padding:2px 9px;white-space:nowrap;position:absolute;left:-7px;top:-15px;border:2px solid var(--ink)}#choices li{position:relative}
 #choices li.mine:has(button){box-shadow:0 0 0 4px #fff,0 0 0 8px var(--ink)}body:is([data-role=host],[data-role=demo],[data-role=seat]) #ask{font-size:20px}
 #end .row .btn{flex:1 1 auto}body:is([data-role=student],[data-role=solo]) :is(#other,#toReport,#retry){display:none}
 /* 말랑 카트 */
