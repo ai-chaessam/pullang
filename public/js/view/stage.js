@@ -55,7 +55,7 @@ export class Stage {
   // 그린다. 맵 모형이 다 지어지면 아직 안 나온 것까지 그리는 법(셰이더)을 미리 준비해서, 노는 도중에 걸리지 않게 한다
   draw(dt, tune) {
     const k = this.map, O = this[PART[k] || k]; if (O?.g && this.primed !== k && (!O.load || O.ready)) { this.primed = k; this.r.compile(O.g, this.cam, this.scene); this.rest = 1; }
-    this.r.render(this.scene, this.cam); if (this.rest) { this.rest = 0; const G = Object.values(this).map(o => o?.g); for (const c of [...this.scene.children]) if (!G.includes(c)) this.r.compile(c, this.cam, this.scene); } if (tune) this.tune(dt);
+    this.r.render(this.scene, this.cam); if (this.rest) { this.rest = 0; const G = Object.values(this).map(o => o?.g); for (const c of [...this.scene.children]) if (!G.includes(c)) this.r.compile(c, this.cam, this.scene); } const w = this.av.wear; if (w.fresh) { for (const m of w.fresh) this.r.compile(m, this.cam, this.scene); w.fresh = null; } if (tune) this.tune(dt);
   }
   // view: 'me' 따라가기, 'tv' 전체, 'home' 처음 화면, 'party' 결과
   frame(dt, now, { rd, gifts = [], balls = [], view, me, leader, cb, tails, race = {}, war = PEACE, tune = true, tips, lob, land }) {

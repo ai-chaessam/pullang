@@ -38,7 +38,7 @@ function page(p) { document.body.dataset.page = p; $$('header a[data-p]').forEac
 function route() {
   const h = location.hash.slice(1), m = h.match(/^join-(\d{5})$/), b = h.match(/^ban-(\d{6})$/), k = h.match(/^me-([\w-]{8,40})$/), o = h.match(/^our(-.*)?$/), mk = h.match(/^make(-(new|my-\w{1,16}))?$/), lb = h.match(/^lib(-(\w{1,12}))?$/); const p = m ? 'join' : b || k ? 'ban' : o ? 'our' : mk ? 'make' : lb ? 'lib' : PAGES.includes(h) ? h : 'home';
   if (document.body.dataset.page === 'room') { if (R?.open()) R.pause(); else if (R) { R.exit(); return; } }
-  $('#dlg').close(); if (m) $('#codeIn').value = m[1]; page(p); if (p === 'home') { visit(); homeBans(); } scrollTo(0, 0); if (p === 'maps' || m || b || k) ahead(); if (p === 'maps') { counts(); bar(); classes(); } if (p === 'quiz') bar(); if (p === 'join') { $('#joinF .look').append($('#looks')); $('#looks').hidden = false; (m ? $('#nameIn') : $('#codeIn')).focus({ preventScroll: true }); }
+  $('#dlg').close(); if (m) $('#codeIn').value = m[1]; page(p); if (p === 'home') { $('#tr').poster = 'img/poster.webp'; visit(); homeBans(); } scrollTo(0, 0); if (p === 'maps' || m || b || k) ahead(); if (p === 'maps') { counts(); bar(); classes(); } if (p === 'quiz') bar(); if (p === 'join') { $('#joinF .look').append($('#looks')); $('#looks').hidden = false; (m ? $('#nameIn') : $('#codeIn')).focus({ preventScroll: true }); }
   if (p === 'ban') { $('#p-ban .look').append($('#looks')); $('#looks').hidden = true; $('#banGo').hidden = true; ban().then(x => b ? x.show(ctx, b[1]) : x.byKey(ctx, k[1])); }
   if (o) our().then(x => x.show(ctx, o[1] || '')); if (mk) make().then(x => x.show(ctx, mk[2] || '')); if (lb) lib().then(x => x.show(ctx, lb[2] || ''));
 }
