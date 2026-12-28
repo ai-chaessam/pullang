@@ -26,8 +26,8 @@ def cutto(at): # 뒤에서 자른다
 # ==== 0~4 책상 위 학습지: 시계 째깍, 연필 사각, 쿵 쿵 쿵
 for i in range(8): put(fx,filt(noise(.03),[2600+900*(i%2),9000],'band')*np.exp(-T(.03)*160),b(i/2),.55,.3*(-1)**i)
 for i in range(5): d=.10+.03*(i%2); t=T(d); put(fx,filt(noise(d),[2500,6500],'band')*np.sin(np.pi*t/d),b(.18+i*.17),.16,-.3)
-put(mu,pad([38,45,50],4*B,420,.15),0,.42); put(dr,boom(.9),.0,.55); put(fx,paperhit(),.0,.3)
-for q,g in ((1,.62),(2,.85),(3,1.05)): thud(q,g); put(dr,paperhit(),b(q),.42*g); put(fx,boing(70+q*12,150+q*20,.26),b(q)+.02,.20*g); put(mu,stab([26+q,38+q,45+q],.4,1500),b(q),.34*g)
+put(mu,pad([38,45,50],4*B,420,.3),0,.20); put(dr,boom(.9),.0,.34); put(fx,paperhit(),.0,.3)
+for q,g in ((1,.46),(2,.68),(3,.95)): thud(q,g); put(dr,paperhit(),b(q),.42*g); put(fx,boing(70+q*12,150+q*20,.26),b(q)+.02,.20*g); put(mu,stab([26+q,38+q,45+q],.4,1500),b(q),.34*g)
 rise(1.5,4,.42)
 for i in range(8): put(dr,snare(1+i*.05),b(3+i/8),.05+.03*i)
 # ==== 4~6 북! 찢고 나온다. 느린 시간
@@ -37,7 +37,8 @@ put(fx,boing(160,560,.5),b(4.1),.26);
 for k,n in enumerate((74,78,81,86,90,93)): put(le,box(n,.8),b(4.35+k*.14),.16,.5*np.sin(k*2))
 rise(4.4,6,.55); 
 for i in range(10): put(dr,snare(1+i*.05),b(4.75+i/8),.05+.024*i)
-# ==== 6~11 카트
+# ==== 6~11 카트 (터지기 직전에 숨을 멈춘다)
+stop(5.78)
 put(dr,crash(),b(6),1.0); put(dr,boom(),b(6),.85); club(6,('Bm','G')); G('loops.e3',6,.11,cut=5); G('kart.boost',6.02,.36); G('kart.horn',7.3,.16,.4); zap(8); G('kart.trick',8.4,.36); G('kart.boost',8.8,.3,-.3); G('loops.wind',8.2,.09,cut=1.8); zap(10,.45); G('kart.boost',10,.34)
 K(b(10)); K(b(10.5)); put(bs,bass(33,.9*B),b(10),.4); put(mu,stab([45,57,61,64],.3),b(10),.4); fill(10.25,3,.3); rise(9.4,11,.45); G('loops.skid',10,.12,cut=.9)
 # ==== 11~19 단원 사이를 날아서 고르기
@@ -50,6 +51,7 @@ for q in (17,18): put(dr,clap(),b(q),.55)
 for k in range(4): G('sfx.boing',16.4+k*.12,.10,.5*(-1)**k,sp=1+.1*k)
 rise(17.4,19,.5); fill(18.25,6,.2); zap(18.6,.5,1500)
 # ==== 19~33 열두 가지 맵
+stop(18.76)
 put(dr,crash(),b(19),1.0); put(dr,boom(),b(19),.8); club(19,('Bm','G')); club(23,('D','A')); club(27,('Bm','G'))
 for q,ns in ((20,[47,59,62,66]),(21,[43,55,59,62]),(22,[42,54,57,61]),(23,[50,62,66,69]),(24,[45,57,61,64]),(25.75,[45,57,61,64]),(26.75,[50,62,66,69]),(27.75,[47,59,62,66]),(28.75,[43,55,59,62]),(29.75,[43,55,59,62]),(30.75,[45,57,61,64])): put(mu,stab(ns,.22,3400),b(q),.34); put(dr,crash(.9),b(q),.26)
 G('loops.e3',19,.10,cut=1); G('kart.horn',19.3,.26)
@@ -82,7 +84,7 @@ G('sfx.boing',45.5,.24)
 rise(48.9,51.6,.6); put(fx,whoosh(1.3,900),b(49.2),.5); put(fx,whoosh(1.0,2000),b(50.2),.45)
 for k in range(9): put(le,marimba(69+k*2,.2),b(50+k*.17),.2,.6*(-1)**k)
 G('octo.slam',51.6,.42,pk=True); thud(51.62,.6)
-stop(51.98); thud(52,1.1); G('sfx.tap',52,.6); G('sfx.good',52.05,.5); put(dr,crash(),b(52),1.0); club(52,('D','A'))
+stop(51.72); thud(52,1.1); G('sfx.tap',52,.6); G('sfx.good',52.05,.5); put(dr,crash(),b(52),1.0); club(52,('D','A'))
 for k in range(8): G('sfx.pick',52.4+k*.16,.12,.6*(-1)**k,sp=1+.05*k)
 rise(53.6,55,.45); zap(55,.5); G('kart.boost',55,.4); G('kart.trick',55.3,.3); G('loops.e3',55,.1,cut=1)
 # ==== 56~63 라이브러리
