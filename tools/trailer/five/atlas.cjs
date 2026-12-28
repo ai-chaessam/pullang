@@ -1,0 +1,3 @@
+// 단원 이름 카드 그림 한 장(진짜 단원 320개)과 주인공 카드
+const { chromium } = require('playwright'), fs = require('fs'); (async () => { const b = await chromium.launch(), p = await b.newPage({ viewport: { width: 4096, height: 3400 } }); p.on('pageerror', e => console.log('ERR', e.message)); await p.goto('http://127.0.0.1:8797/t/five/atlas.html'); await p.waitForFunction('window.ready'); await p.waitForTimeout(300); const O = __dirname + '/../out/five/'; fs.mkdirSync(O, { recursive: true });
+  await p.locator('#g').screenshot({ path: O + 'units.png', omitBackground: true }); await p.locator('#h').screenshot({ path: O + 'hero.png', omitBackground: true }); fs.writeFileSync(O + 'units.json', JSON.stringify(await p.evaluate('meta'))); await b.close(); })();

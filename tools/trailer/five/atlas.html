@@ -1,0 +1,11 @@
+<!doctype html><meta charset=utf-8><base href="/"><link rel=stylesheet href="/css/style.css"><style>
+@font-face{font-family:Tenada;src:url(/t/five/tenada.woff2)}
+*{box-sizing:border-box;margin:0}html,body{background:transparent!important}#g{display:grid;grid-template-columns:repeat(16,256px);width:4096px}.c{width:256px;height:160px;padding:4px}.k{height:152px;border-radius:26px;background:#fff;padding:16px 16px 0 26px;position:relative;overflow:hidden}
+.k i{position:absolute;left:0;top:0;bottom:0;width:14px;background:var(--c)}.k small{font:700 23px Pretendard;color:var(--c);display:block;white-space:nowrap}.k b{display:block;font:400 34px/1.14 Tenada;color:#123a44;margin:8px 0 0;word-break:keep-all;letter-spacing:-.03em}.k b.s{font-size:28px}.k b.t{font-size:23px}
+#h{width:256px;zoom:4}
+</style><div id=g></div><div id=h></div><script type=module>
+const { UNITS } = await import('/js/core/units.js'); const COL = { 국어: '#0f8a8d', 수학: '#8a4fe0', 사회: '#ef3f36', 과학: '#2f7ff0', 영어: '#e79a00', 음악: '#19b97a', 미술: '#f2790f', 체육: '#1487d8', 실과: '#c98a00', 창체: '#5fae1b' };
+const S = Object.keys(COL), L = [...UNITS].sort((a, b) => S.indexOf(a.sub) - S.indexOf(b.sub)); const one = u => { const n = u.name; return `<div class=c><div class=k style="--c:${COL[u.sub]}"><i></i><small>${u.sub === '창체' ? u.grade + '~' + (u.grade + 1) : u.grade}학년 ${u.sub}</small><b class="${n.length > 15 ? 't' : n.length > 10 ? 's' : ''}">${n}</b></div></div>`; };
+document.querySelector('#g').innerHTML = L.map(one).join(''); document.querySelector('#h').innerHTML = one(L.find(u => u.id === '5-2-2'));
+await Promise.all([document.fonts.load('33px Tenada', '가'), document.fonts.load('700 23px Pretendard', '가')]); await document.fonts.ready; window.meta = { subs: L.map(u => S.indexOf(u.sub)), hero: L.findIndex(u => u.id === '5-2-2') }; window.ready = 1;
+</script>

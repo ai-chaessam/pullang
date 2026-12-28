@@ -1,0 +1,26 @@
+<meta charset=utf-8><link rel=stylesheet href="../out/np/package/400.css"><style>
+@font-face{font-family:KB;src:url(../../../public/fonts/pretendard-bold-a.woff2)}
+@font-face{font-family:KB;src:url(../../../public/fonts/pretendard-bold-b.woff2)}
+@font-face{font-family:KM;src:url(../../../public/fonts/pretendard-medium-a.woff2)}
+@font-face{font-family:KM;src:url(../../../public/fonts/pretendard-medium-b.woff2)}
+*{box-sizing:border-box}body{margin:0;width:1240px;height:1754px;background:#f7f6f1;font-family:KM;color:#1c1c1e;padding:70px 78px;position:relative}
+.h{border:4px solid #222;border-radius:14px;display:flex;align-items:center;justify-content:space-between;padding:14px 30px}.h b{font:800 62px KB}.h span{font-size:30px}
+.n{font-size:32px;text-align:right;margin:20px 6px 6px}.n u{display:inline-block;width:150px;border-bottom:3px solid #222;text-decoration:none;height:34px}
+.g{display:grid;grid-template-columns:1fr 1fr;gap:0;border-top:3px solid #333}.g div{height:236px;border-bottom:2px solid #999;padding:22px 14px;font-size:52px;position:relative}.g div:nth-child(odd){border-right:2px solid #999}.g i{font:800 34px KB;margin-right:16px;font-style:normal}
+.g s{position:absolute;right:24px;bottom:20px;font-size:28px;text-decoration:none;color:#333}
+svg{position:absolute;left:0;top:0}</style>
+<div class=h><b>수학 학습지</b><span>5학년 2학기 · 2. 분수의 곱셈</span></div>
+<div class=n>5학년 <u style="width:70px"></u>반 &nbsp; 이름 <u></u></div>
+<div class=g id=g></div>
+<script>
+const Q=[['1/4','× 8 ='],['5/6','× 9 ='],['2 2/3','× 2 ='],['7','× 3/14 ='],['3/5','× 2/9 ='],['1 1/8','× 4 ='],['4/7','× 21 ='],['10','× 5/6 ='],['2/3','× 3/8 ='],['3 1/2','× 6 ='],['5/12','× 18 ='],['1/6','× 1/5 =']];
+const F=s=>s.replace(/(\d+)\/(\d+)/g,'<span style="display:inline-block;vertical-align:middle;text-align:center;line-height:1.02;margin:0 4px"><span style="display:block;border-bottom:4px solid #222;padding:0 8px">$1</span><span style="display:block">$2</span></span>');
+g.innerHTML=Q.map((q,i)=>`<div><i>${i+1}.</i>${F(q[0])} ${F(q[1])}<s>답 : ________</s></div>`).join('');
+</script>
+<svg width=1240 height=1754 viewBox="0 0 1240 1754" fill=none stroke="#4a4a50" stroke-width=5 stroke-linecap=round><defs><filter id=p x=-5% y=-5% width=110% height=110%><feTurbulence baseFrequency=".9" numOctaves=2 result=n /><feDisplacementMap in=SourceGraphic in2=n scale=5 /><feComponentTransfer><feFuncA type=linear slope=.86 /></feComponentTransfer></filter></defs>
+<g filter=url(#p) font-family="Nanum Pen Script" fill="#4a4a50" stroke-width=1.5>
+<text x=1015 y=226 font-size=74>김○○</text><text x=520 y=454 font-size=86>2</text>
+<g transform="rotate(-7 900 930)"><text x=770 y=935 font-size=132 stroke-width=2>아 졸려...</text></g>
+</g>
+<g filter=url(#p) stroke-width=6><circle cx=960 cy=1120 r=92 /><path d="M905 1105q22 20 44 0M980 1105q22 20 44 0"/><ellipse cx=962 cy=1158 rx=17 ry=22 /><path d="M985 1160q30 10 26 44q-8 16 -16 0q2-22-14-30"/><path d="M1060 1020h44l-42 46h46M1118 960h30l-30 34h34" /></g>
+</svg>

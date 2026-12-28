@@ -17,7 +17,7 @@
 - 찍는 동안 코드를 고치면 장면마다 달라질 수 있으니 `public` 과 `tools/trailer` 를 다른 곳에 베껴 두고 찍는다.
 - 사이트에는 `public/video/trailer.mp4`(1080)와 `trailer-s.mp4`(휴대폰)를 둔다. 파일 하나는 25MB 를 넘으면 안 된다.
 
-## 릴스(세로 1080×1920) 세 편
+## 릴스(세로 1080×1920) 앞의 네 편
 같은 무대를 세로 카메라(`tall.js`)로 다시 찍는다. 첫 장면의 거대 말랑이 추격(`x1`, `x2`)은 릴스에만 있는 장면이다. 첫 3초에 가장 센 그림과 말을 두고, 가운데에서 한 번 더 붙잡는다.
 1. `srv.cjs` 를 켜 두고 `tall.sh` (장면, `out/v`), `x1 8-56`, `x2 6-62` 는 `shoot.cjs` 로 따로 찍는다.
 2. `npx wrangler dev --port 8799` 와 `seed.mjs` 뒤에 `tallui.cjs` (사이트 화면, `out/tu`. `qr.png` 는 홈 주소 QR), `ui.cjs` (`out/phone`).
@@ -25,3 +25,14 @@
 4. 합치기 `rc.cjs a|b|c 1080 fin_a 0-900`, 파일 만들기 `renc.sh a 이름`. 구성은 `reel.html` 의 `REEL`(박 수), `CAP`(자막).
 화면 아래 17% 는 인스타 글과 단추가 가리니 중요한 글을 두지 않는다.
 네 번째(`d`)는 앞 5박(65장)이 실사 느낌의 교실이다. `live/` 의 사진 세 장은 Canva 로 만든 가상의 교실이고(진짜 학생이 아니다, 얼굴이 안 보인다), 초록 화면에 우리 게임을 끼워 넣는다. 가로 장면(`shoot.cjs k3|x1|x2 1280 720 30 w/…`)과 `fin_c` 를 먼저 만든 뒤 `python live.py live 100 138` 을 돌리면 `out/live` 가 생긴다. 진짜 영상으로 바꾸려면 1080×1920 30fps 로 잘라 `out/live/0000.jpg`~`0064.jpg` 에 둔다. `LIVE=0` 은 실사 대신 거대 말랑이로 시작한다. AI 로 만든 실사 장면이 있으니 인스타에 올릴 때 "AI로 만듦" 표시를 켠다(안 켜면 추천에서 빠진다).
+
+## 다섯째 릴스 (`five/`, 150박자, 74박, 29.6초)
+앞의 네 편과 달리 장면마다 새 3D 세트를 만들고 WebGL 합성기로 전환을 건다. 이야기: 학습지를 찢고 나옴 → 카트 → 단원 벽에서 고르기 → 맵 12개 → QR 로 우르르 → 리포트 ✕ 가 솟음 → 모아서 다시 게임으로 → 라이브러리 → 댓글 안내. 마지막 장면이 첫 장면으로 이어져 되풀이된다. 결과는 모두 `out/` 에 생긴다. 아래는 `tools/trailer` 안에서 돌린다.
+- 글꼴은 태나다체(산돌구름 무료, https://www.sandollcloud.com/free-font/17912/Tenada). 글꼴 파일을 다시 나눠 주면 안 되니 저장소에 넣지 않는다. 받아서 `five/tenada.woff2` 로 둔다. 작은 글씨는 Pretendard, 학습지 손글씨는 나눔펜(`npm pack @fontsource/nanum-pen-script` 를 `out/np/` 에 푼다).
+1. `srv.cjs` 를 켠다. 게임 장면(`out/v`)은 세 편을 만들 때 찍은 것을 쓴다(`tall.sh`, `shoot.cjs`).
+2. 첫 장면과 끝 장면(블렌더 Cycles, 한 장에 20~40초): `node five/sheet.cjs` → `python five/hook.py out/hook/f 100 16 0-73` → `MODE=end python five/hook.py out/hook/end 92 16 0-24`. 교실 배경(`room.jpg`)과 책상 결(`desk.jpg`)은 Codex 로 그린 그림이다.
+3. 화면 그림: `npx wrangler dev --port 8799` 와 `seed.mjs` 뒤에 `node five/cap.cjs`(`out/five/ui`), `node five/atlas.cjs`(진짜 단원 이름 320개 카드). 세트는 `out/five/` 의 `k1.png`, `r0.png`, `qr.png`, 라이브러리 카드 `lib0~8.png`, 만든 문제 카드 `make_card.png` 를 읽는다(`ui/` 의 그림에서 `pos.json` 자리대로 잘라 낸 것).
+4. 세트: `five/look.sh rep:20,60 lib:40` 으로 작게 보고 `five/all.sh` 로 모두 찍는다(`set.js`). 다시 찍은 뒤에는 `node five/max.mjs`.
+5. 합치기: `five/peek.sh 100,200,300 360 8` 로 몇 장만 보고, `node five/mix.cjs 1080 fin_five 0-888` (`mix.js` 의 `CUT` 이 박 수, `cap` 이 자막).
+6. 소리: `python fit.py <모델 폴더> f1,…,f15` → `python five/song.py`(`VO` 가 말의 시각) → `renc.sh five 이름`.
+첫 장면은 실사처럼 보이는 3D 이고 배경에 AI 그림이 있으니, 올릴 때 "AI로 만듦" 표시를 켠다.

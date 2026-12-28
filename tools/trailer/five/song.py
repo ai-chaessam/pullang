@@ -1,0 +1,107 @@
+# 다섯째 릴스 음악과 효과음 (150BPM, 74박 = 29.6초). tools/trailer 에서: python3 five/song.py . 악기와 효과음은 music.py 의 것을 쓴다 (모두 직접 만든 소리와 CC0 효과음)
+import sys,os,json
+R='five'; src=open('music.py',encoding='utf8').read(); head=src[:src.index('# ==== 0~8 바다')].replace('B=13/30; BEATS=183','B=0.4; BEATS=74'); assert 'B=0.4' in head; exec(head)
+exec(src[src.index('def calm('):src.index("calm(96,")])
+def stop(at,all=False):
+    i=int(b(at)*SR); m=int(.03*SR)
+    for x in (dr,mu,le,bs)+((gm,fx) if all else ()): x[i-m:i]*=np.linspace(1,0,m)[:,None]; x[i:]=0
+    duck[i:]=1
+def rise(a,z,g=.32): put(fx,riser((z-a)*B,300,9000),b(a),g)
+def thud(t,g=.6): put(dr,boom(.8),b(t),g); put(dr,kick(),b(t),g*.8)
+def rip(d=.34): # 종이가 북 찢어지는 소리: 잘게 끊기는 잡음
+    t=T(d); n=filt(noise(d),[1500,12000],'band'); g=np.interp(t,np.linspace(0,d,int(d*170)),rng.random(int(d*170))**1.6); return np.stack([n*g*np.linspace(1,.3,len(t)),n*g*np.linspace(.3,1,len(t))],1)*np.minimum(1,(d-t)/.05)[:,None]*1.5
+def paperhit(): t=T(.2); return filt(noise(.2),[500,5200],'band')*np.exp(-t*26)
+def glitch(d=.28): t=T(d); s=np.floor(t*46)/46; return np.sign(np.sin(2*np.pi*(220+900*((s*97.3)%1))*t))*(((s*57.1)%1)>.4)*.5
+def scratch(d=.36): t=T(d); f=900*np.exp(-t*5)*(1+.5*np.sin(2*np.pi*7*t)); return (np.sin(2*np.pi*np.cumsum(f)/SR)*.6+filt(noise(d),[600,4000],'band')*.6)*np.sin(np.pi*np.minimum(1,t/d))**.5
+def zap(t,g=.4,c=2200): put(fx,whoosh(.42,c),b(t)-.21,g)
+# 저지 클럽 장단: 쿵 쿵 쿵 쿵쿵, 사이사이 말랑이 삑삑
+def club(at,ch,n=4,g=1.0,hook=1,sq=1,hg=1,**o):
+    bar(at,ch,drum=0,hook=hook,hg=hg,**o)
+    for q in (0,1,2,2.75,3.5): K(b(at+q),(.98 if q<2.5 else .82)*g)
+    for q in (1,3): put(dr,clap(),b(at+q),.6*g)
+    if sq:
+        for q,f in ((.5,520),(1.5,620),(2.5,520),(3.25,700)): put(fx,boing(f,f*1.5,.11),b(at+q),.055*sq,.5*(-1)**int(q))
+def cutto(at): # 뒤에서 자른다
+    stop(at)
+# ==== 0~4 책상 위 학습지: 시계 째깍, 연필 사각, 쿵 쿵 쿵
+for i in range(8): put(fx,filt(noise(.03),[2600+900*(i%2),9000],'band')*np.exp(-T(.03)*160),b(i/2),.55,.3*(-1)**i)
+for i in range(5): d=.10+.03*(i%2); t=T(d); put(fx,filt(noise(d),[2500,6500],'band')*np.sin(np.pi*t/d),b(.18+i*.17),.16,-.3)
+put(mu,pad([38,45,50],4*B,420,.15),0,.42); put(dr,boom(.9),.0,.55); put(fx,paperhit(),.0,.3)
+for q,g in ((1,.62),(2,.85),(3,1.05)): thud(q,g); put(dr,paperhit(),b(q),.42*g); put(fx,boing(70+q*12,150+q*20,.26),b(q)+.02,.20*g); put(mu,stab([26+q,38+q,45+q],.4,1500),b(q),.34*g)
+rise(1.5,4,.42)
+for i in range(8): put(dr,snare(1+i*.05),b(3+i/8),.05+.03*i)
+# ==== 4~6 북! 찢고 나온다. 느린 시간
+i=int(b(3.93)*SR); mu[i:]=0
+put(fx,rip(),b(3.98),1.0); put(dr,boom(1.8),b(4),1.0); put(dr,crash(2),b(4),.85); G('sfx.burst',4.0,.42,pk=True); G('gulp.pop',4.05,.35,sp=.8); put(fx,rip(.5),b(4.35),.35); put(mu,pad([50,57,62,66,69],1.9*B,2600,.02),b(4.05),.5)
+put(fx,boing(160,560,.5),b(4.1),.26); 
+for k,n in enumerate((74,78,81,86,90,93)): put(le,box(n,.8),b(4.35+k*.14),.16,.5*np.sin(k*2))
+rise(4.4,6,.55); 
+for i in range(10): put(dr,snare(1+i*.05),b(4.75+i/8),.05+.024*i)
+# ==== 6~11 카트
+put(dr,crash(),b(6),1.0); put(dr,boom(),b(6),.85); club(6,('Bm','G')); G('loops.e3',6,.11,cut=5); G('kart.boost',6.02,.36); G('kart.horn',7.3,.16,.4); zap(8); G('kart.trick',8.4,.36); G('kart.boost',8.8,.3,-.3); G('loops.wind',8.2,.09,cut=1.8); zap(10,.45); G('kart.boost',10,.34)
+K(b(10)); K(b(10.5)); put(bs,bass(33,.9*B),b(10),.4); put(mu,stab([45,57,61,64],.3),b(10),.4); fill(10.25,3,.3); rise(9.4,11,.45); G('loops.skid',10,.12,cut=.9)
+# ==== 11~19 단원 사이를 날아서 고르기
+put(dr,crash(),b(11),.75); put(dr,boom(1),b(11),.6); club(11,('G','A'),hook=0,sq=0,arp=1.6)
+for k in range(10): q=11.35+k*.335; put(fx,whoosh(.26,1500+k*230),b(q)-.13,.34); put(le,marimba([74,76,78,81,83,86,88,90,93,95][k],.3),b(q),.30,.5*(-1)**k); G('sfx.card',q,.24,.5*(-1)**k)
+bar(15,('Bm','A'),drum=0,hook=0,hats=.5,chug=0,arp=.6); K(b(15)); G('sfx.pick',15.35,.4); rise(15,16,.36); fill(15.5,4,.18)
+thud(16,1.0); put(dr,crash(1.6),b(16),.7); G('sfx.good',16.02,.46); G('sfx.plop',16,.4); put(mu,stab([50,57,62,66],.5),b(16),.5)
+for q in (17,18,18.5): K(b(q),.9)
+for q in (17,18): put(dr,clap(),b(q),.55)
+for k in range(4): G('sfx.boing',16.4+k*.12,.10,.5*(-1)**k,sp=1+.1*k)
+rise(17.4,19,.5); fill(18.25,6,.2); zap(18.6,.5,1500)
+# ==== 19~33 열두 가지 맵
+put(dr,crash(),b(19),1.0); put(dr,boom(),b(19),.8); club(19,('Bm','G')); club(23,('D','A')); club(27,('Bm','G'))
+for q,ns in ((20,[47,59,62,66]),(21,[43,55,59,62]),(22,[42,54,57,61]),(23,[50,62,66,69]),(24,[45,57,61,64]),(25.75,[45,57,61,64]),(26.75,[50,62,66,69]),(27.75,[47,59,62,66]),(28.75,[43,55,59,62]),(29.75,[43,55,59,62]),(30.75,[45,57,61,64])): put(mu,stab(ns,.22,3400),b(q),.34); put(dr,crash(.9),b(q),.26)
+G('loops.e3',19,.10,cut=1); G('kart.horn',19.3,.26)
+G('octo.slam',20.45,.5,pk=True); G('octo.octoko',20.1,.24,sp=1.4); G('octo.ink',20.75,.4); G('octo.splot',20.9,.35)
+G('gulp.honk',21.2,.16,.5); G('gulp.chomp',21.85,.6,pk=True); G('gulp.swallow',21.95,.35,sp=1.1)
+G('hide.swoop',22.2,.3,-.4); G('hide.morph',22.5,.32,.3); G('hide.thunder',22.05,.26,cut=.9)
+G('snow.fling',23.1,.3,-.5); G('snow.pow',23.45,.36,.4); G('snow.rumble',23.3,.3,cut=1); G('snow.crash',23.85,.42,pk=True)
+G('moon.zip',24.15,.3); G('moon.claim2',24.95,.42); G('moon.bloom',25.3,.34,.4)
+G('sfx.plop',25.95,.3,-.4); G('sfx.crumble',26.2,.36); G('sfx.pluck',26.4,.28,.4)
+G('cook.sizzle',26.8,.3,cut=.8); G('cook.king',27.0,.26); G('cook.coin',27.35,.34)
+G('sfx.burst',27.95,.42,pk=True); G('sfx.dash',28.3,.28); G('sfx.pluck',29.1,.36); G('hide.swoop',29.3,.22); G('loops.wind',29.75,.10,cut=1); G('sfx.jump',29.95,.3,-.4); G('sfx.jump',30.25,.3,.4); G('sfx.crumble',30.95,.42); G('sfx.drop',31.1,.34)
+for q in (20,21,24,26.75,28.75,30.75): zap(q,.40,1700+300*(q%3))
+stop(31.72); put(dr,crash(2),b(31.75),1.0); put(dr,boom(1.4),b(31.75),.95); K(b(31.75)); put(mu,stab([45,57,61,64,69],1.0,4200),b(31.75),.6); G('sfx.fanfare',31.85,.16)
+for k in range(12): put(le,marimba(69+[0,2,4,7,9,12,14,16,19,21,24,26][k],.25),b(31.8+k*.06),.2,.6*(-1)**k)
+fill(32.5,4,.22); zap(33,.55,1300)
+# ==== 33~38 QR: 쿵 떨어지고 우르르
+thud(33.28,1.0); put(dr,crash(1.6),b(33.28),.6); G('sfx.tick',33.6,.4); G('sfx.tick',33.75,.4)
+club(34,('G','A'),sq=0,hg=.9); put(dr,crash(),b(34),.8)
+G('sfx.good',34.0,.32)
+for k in range(24): q=34+k*.085; put(fx,boing(230+(k*53)%260,560+(k*71)%400,.2),b(q),.12,.7*np.sin(k*1.9)); put(fx,plop(420+(k*97)%420),b(q+.95),.15,.7*np.sin(k*1.9))
+# ==== 38~40 음악이 뚝
+stop(38.0,True); put(fx,scratch(),b(37.92),.75); put(fx,glitch(.2),b(37.9),.18); put(fx,boing(420,130,.5),b(38.35),.34); put(le,marimba(74,.4),b(38.95),.34); put(le,marimba(68,.5),b(39.35),.34)
+for q in (38.6,39.1,39.6): put(fx,filt(noise(.03),[3000,9000],'band')*np.exp(-T(.03)*160),b(q),.3)
+put(fx,rip(.4),b(39.55),.85); rise(38.9,40,.4)
+# ==== 40~52 리포트
+put(dr,crash(),b(40),.8); put(dr,boom(1.2),b(40),.7); zap(40.4,.4,900); club(40,('G','A'),hook=0,arp=1.5,sq=.6); club(44,('Bm','D'),hg=.75); club(48,('G','A'),hook=0,arp=1.2,sq=0,n=4)
+for q in (41.2,41.6,42,42.3): G('sfx.tick',q,.26)
+for k in range(14): q=43+k*.135; put(fx,plop(330+k*42),b(q),.34,.6*np.sin(k*2.3)); G('sfx.drop' if k%4==0 else 'sfx.tap',q,.24,.6*np.sin(k*2.3))
+G('sfx.boing',45.5,.24)
+rise(48.9,51.6,.6); put(fx,whoosh(1.3,900),b(49.2),.5); put(fx,whoosh(1.0,2000),b(50.2),.45)
+for k in range(9): put(le,marimba(69+k*2,.2),b(50+k*.17),.2,.6*(-1)**k)
+G('octo.slam',51.6,.42,pk=True); thud(51.62,.6)
+stop(51.98); thud(52,1.1); G('sfx.tap',52,.6); G('sfx.good',52.05,.5); put(dr,crash(),b(52),1.0); club(52,('D','A'))
+for k in range(8): G('sfx.pick',52.4+k*.16,.12,.6*(-1)**k,sp=1+.05*k)
+rise(53.6,55,.45); zap(55,.5); G('kart.boost',55,.4); G('kart.trick',55.3,.3); G('loops.e3',55,.1,cut=1)
+# ==== 56~63 라이브러리
+zap(56,.5); put(dr,crash(1.4),b(56),.5); club(56,('Bm','G'),hg=.8); bar(60,('D','A'),hook=1,drum=0)
+for q in (60,61,62,62.5): K(b(q),.9)
+for q in (61,): put(dr,clap(),b(q),.55)
+for q in (56.15,56.3,56.42,56.55): G('sfx.tap',q,.34)
+G('sfx.card',56.6,.44); put(fx,whoosh(.8,1300),b(57.2),.6); put(fx,boing(200,760,.7),b(57.3),.16); G('sfx.good',59.0,.46); thud(59,.85); put(dr,crash(1.5),b(59),.6); G('sfx.pick',59.05,.4)
+for k in range(12): G('sfx.card',60+k*.12,.26,.7*np.sin(k*2.1),sp=1+.03*k)
+stop(62.95); put(fx,rip(.42),b(62.6),.9); rise(61.6,63.2,.45)
+# ==== 63~74 이름과 할 일
+put(dr,crash(3),b(63.4),1.0); put(dr,boom(2),b(63.4),.95); G('sfx.fanfare',63.45,.16); put(mu,stab([50,57,62,66,69],.8,4200),b(63.4),.5)
+club(63.4+.6,('D','G'),sq=.8); club(68,('Bm','A'),hook=.8,sq=.6)
+for i,q in enumerate((64.4,64.9,65.4,65.9)): put(fx,plop(460+i*110),b(q)+.03,.4,-.4+.27*i); G('sfx.pick',q+.05,.22,-.4+.27*i)
+G('sfx.card',67.05,.3); put(fx,whoosh(.4,1800),b(67.6),.34)
+for q in (68.3,68.62,68.94,69.26): G('sfx.tap',q,.55); put(fx,plop(700),b(q),.12)
+G('sfx.tap',70,.6); G('sfx.good',70.05,.5); put(fx,whoosh(.5,2600),b(70.1),.4)
+stop(71.98); put(dr,crash(2),b(72),.7); K(b(72)); put(dr,boom(1.2),b(72),.6); put(mu,pad([50,57,62,66,69,74],1.6*B,5200,.004),b(72),.46); put(bs,bass(38,.6),b(72),.4)
+for i,nn in enumerate((74,78,81,86,90)): put(le,box(nn,.8),b(72)+i*.045,.15,.5*np.sin(i*2))
+put(fx,whoosh(.55,1200),b(73.2),.6)
+VO=[('f1',0.05),('f2',5.9),('f3',8.8),('f4',11.7),('f5',15.3),('f6',19.2),('f7',22.3),('f8',26.1),('f9',33.4),('f10',38.15),('f11',40.9),('f12',49.2),('f13',56.3),('f14',64.0),('f15',66.9)]
+exec(open('rmusic.py',encoding='utf8').read().split('# ==== 섞기')[1])

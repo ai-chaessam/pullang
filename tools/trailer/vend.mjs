@@ -3,7 +3,7 @@ const three = `export {
   Scene, PerspectiveCamera, WebGLRenderer, Color, Vector2, Vector3, Vector4, Matrix4, Quaternion, Euler, Object3D, Group, Mesh,
   InstancedMesh, InstancedBufferAttribute, DynamicDrawUsage, BufferGeometry, BufferAttribute, Float32BufferAttribute,
   SphereGeometry, CylinderGeometry, ConeGeometry, BoxGeometry, PlaneGeometry, CircleGeometry, RingGeometry, TorusGeometry,
-  LatheGeometry, CapsuleGeometry, IcosahedronGeometry, ExtrudeGeometry, Shape, CatmullRomCurve3, TubeGeometry,
+  TextureLoader, ShapeGeometry, MeshPhysicalMaterial, LatheGeometry, CapsuleGeometry, IcosahedronGeometry, ExtrudeGeometry, Shape, CatmullRomCurve3, TubeGeometry,
   MeshStandardMaterial, MeshBasicMaterial, MeshLambertMaterial, ShaderMaterial, Points, CanvasTexture, Texture, DataTexture, DataUtils, WebGLRenderTarget, DepthTexture, UnsignedIntType, NearestFilter, GLSL3, OrthographicCamera, HalfFloatType, RGFormat,
   HemisphereLight, DirectionalLight, PointLight, PMREMGenerator, Fog,
   PCFSoftShadowMap, PCFShadowMap, SRGBColorSpace, NeutralToneMapping, ACESFilmicToneMapping, NoToneMapping,
