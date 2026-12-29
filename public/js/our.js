@@ -82,11 +82,11 @@ function gate() {
   if (me.gid) google(() => location.hash === '#our' && list());
 }
 let gsi = null;
-// 구글 로그인 단추를 #gbtn 에 그린다. 직접 만들기 화면도 함께 쓴다
+// 구글 로그인 단추를 #gbtn 에 그린다. 직접 만들기 화면도 함께 쓴다. 이 함수와 구글 도구의 이름이 같으니, 구글 것은 꼭 window.google 로 부른다(그냥 부르다가 로그인이 막힌 적이 있다)
 export function google(done, fail = toast) {
-  const draw = () => { google.accounts.id.initialize({ client_id: me.gid, callback: async r => { try { await api('login', 'POST', { credential: r.credential }); await teacher(true); done(); } catch (e) { toast(e.message === 'login' ? '로그인하지 못했어요. 다시 해 주세요' : WHY[e.message] || '잘 안 됐어요. 잠시 뒤에 다시 해 주세요'); } } }); if ($('#gbtn')) google.accounts.id.renderButton($('#gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', locale: 'ko', width: 280 }); };
+  const draw = () => { const G = window.google.accounts.id; G.initialize({ client_id: me.gid, callback: async r => { try { await api('login', 'POST', { credential: r.credential }); await teacher(true); done(); } catch (e) { toast(e.message === 'login' ? '로그인하지 못했어요. 다시 해 주세요' : WHY[e.message] || '잘 안 됐어요. 잠시 뒤에 다시 해 주세요'); } } }); if ($('#gbtn')) G.renderButton($('#gbtn'), { theme: 'filled_blue', size: 'large', shape: 'pill', text: 'continue_with', locale: 'ko', width: 280 }); };
   gsi ??= new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'https://accounts.google.com/gsi/client'; s.async = true; s.onload = () => window.google?.accounts?.id ? ok() : no(); s.onerror = no; document.head.append(s); });
-  gsi.then(draw).catch(() => { gsi = null; fail('구글 로그인을 불러오지 못했어요. 학교 인터넷이 막았을 수 있어요'); });
+  gsi.then(draw).catch(e => { if (e) console.error('gsi', e); gsi = null; fail('구글 로그인을 불러오지 못했어요. 학교 인터넷이 막았을 수 있어요'); });
 }
 
 // ---- 반 목록
