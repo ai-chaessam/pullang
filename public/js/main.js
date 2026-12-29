@@ -1,13 +1,12 @@
 // 홈페이지: 퀴즈 고르기, 맵 고르기, 방 열기, 코드로 들어가기
 import './here.js';
 import { UNITS, UNIT_BY_ID } from './core/units.js'; import { SUBS, partOf } from './core/subs.js';
-import { KINDS, KIND_NAMES, BEST_HUE as BEST, isArena } from './core/game.js';
+import { KINDS, KIND_NAMES, BEST_HUE as BEST, isArena } from './core/game.js'; import { COLORS, coat, face } from './core/coat.js';
 import { $, $$, store, math, esc, api, toast, hold } from './util.js';
 import { visit } from './first.js';
 import * as Again from './again.js';
 import { home } from './home.js';
 import { pickName, semName, KIND } from './core/report.js'; import { isOwn, revive, ready } from './core/own.js'; import * as Picks from './core/picks.js'; import { isTune, said } from './core/tune.js'; import { picHTML } from './view/pic.js';
-const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
 const MAPS = [
   { id: 'moon', name: '달나라 땅따먹기', say: '끊길랑 말랑', tip: '작고 둥근 달 위를 달려 선을 긋고, 한 바퀴 돌아오면 그 안이 모두 내 땅! 땅에는 내 색깔 젤리 꽃이 피어나요. 선을 긋는 동안 친구가 밟으면 뚝 끊겨요. 문제를 맞히면 더 빨라지고 보호막도 생겨요.', img: ['img/moon.webp', 1536, 864, '까만 우주에 뜬 작은 달 위에서 청록 말랑이가 빛나는 젤리 선을 길게 그으며 달리고, 차지한 땅마다 색색의 젤리 꽃이 피어난 모습'] },
   { id: 'floor', name: '바닥 무너지기', say: '떨어질랑 말랑', tip: '정답 섬으로 뛰어가요. 틀린 섬은 볼풀로 와르르 떨어져요.', img: ['img/floor.webp', 1664, 936, '뽑기 기계 안에서 노란 젤리 섬이 무너지고 말랑이들이 떨어지는 모습'] },
@@ -120,8 +119,13 @@ $('#try').onclick = e => busy(e.target, async () => { ours = true; R = await roo
 const homeBans = home({ go, st, half: () => half, play: (b, set, done) => busy(b, async () => { ours = false; R = await room(); done(); enter(); await R.solo(set, { ...look, name: look.name || '나' }, back); }) });
 
 // ---- 코드로 들어가기
-function looks() { $('#kinds').innerHTML = KINDS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k === look.kind}"><img src="img/k-${k}.webp" loading="lazy" alt="" width="360" height="264">${KIND_NAMES[k]}</button>`).join(''); $('#hues').innerHTML = COLORS.map((c, i) => `<button type="button" data-h="${i}" style="--c:${c}" aria-label="색 ${i + 1}" aria-pressed="${i === look.hue}"></button>`).join(''); }
-$('#kinds').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k) { look.kind = k; look.hue = BEST[k]; save(); looks(); } }; $('#hues').onclick = e => { const h = e.target.dataset.h; if (h) { look.hue = +h; save(); looks(); } };
+// 고른 말랑이는 고른 색을 입은 그림으로 보여 준다
+function looks() {
+  if (!$('#kinds').firstChild) { $('#kinds').innerHTML = KINDS.map(k => `<button type="button" data-k="${k}"><img loading="lazy" alt="" width="360" height="264">${KIND_NAMES[k]}</button>`).join(''); $('#hues').innerHTML = COLORS.map((c, i) => `<button type="button" data-h="${i}" aria-label="색 ${i + 1}"></button>`).join('') + '<span>색을 누르면 말랑이 색이 바뀌어요</span>'; }
+  for (const b of $('#kinds').children) { const k = b.dataset.k, on = k === look.kind, im = b.firstChild, to = face(k, on ? look.hue : BEST[k]); b.setAttribute('aria-pressed', on); if (im.getAttribute('src') !== to) im.src = to; }
+  for (const b of $$('#hues button')) { b.style.setProperty('--c', coat(look.kind, +b.dataset.h)); b.setAttribute('aria-pressed', +b.dataset.h === look.hue); }
+}
+$('#kinds').onclick = e => { const k = e.target.closest('button')?.dataset.k; if (k && k !== look.kind) { look.kind = k; look.hue = BEST[k]; save(); looks(); } }; $('#hues').onclick = e => { const h = e.target.dataset.h; if (h) { look.hue = +h; save(); looks(); } };
 $('#nameIn').value = look.name; $('#codeIn').oninput = e => e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
 $('#joinF').onsubmit = e => { e.preventDefault(); const code = $('#codeIn').value, say = t => $('#joinMsg').textContent = t; if (code.length === 6) return go('ban-' + code); if (code.length !== 5) { say('숫자 다섯 자리나 여섯 자리를 넣어 주세요'); return $('#codeIn').focus(); }
   say(''); look.name = $('#nameIn').value.trim(); save(); busy($('#joinGo'), async () => { let r; try { r = await api('room/' + code); } catch { return say('지금은 방에 들어갈 수 없어요'); } if (!r.ok) return say('그런 방이 없어요. 선생님 화면의 코드를 다시 봐 주세요'); if (r.cls) return go('ban-' + r.cls); await ctx.enter(code, { ...look }); }); };

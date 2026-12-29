@@ -1,5 +1,5 @@
 // 우리 반(학생 화면): 반 QR이나 코드로 와서 번호만 누르면 들어온다. 선생님이 부르기 전에는 숲속 마을에서 논다
-import { $, $$, api, store, esc, toast, hold, qrSvg, HOME } from './util.js';
+import { $, $$, api, store, esc, toast, hold, qrSvg, HOME } from './util.js'; import { face } from './core/coat.js';
 const box = $('#ban'), mine = () => store.get('malang.bans', {}), keep = (code, v) => { const a = mine(); if (v) a[code] = v; else delete a[code]; if (!store.set('malang.bans', a) && v) toast('이 기기는 기억하지 못해요. 내 QR을 저장해 두세요'); };
 const WHY = { off: '지금은 반에 들어갈 수 없어요', none: '그런 반이 없어요. 코드를 다시 봐 주세요', closed: '선생님이 새 학생 등록을 막아 두었어요. 선생님께 말해 주세요', taken: '방금 다른 친구가 고른 번호예요. 내 번호를 다시 눌러 주세요', no: '번호를 골라 주세요' };
 const say = e => { $('#banMsg').textContent = WHY[e.message] || '잘 안 됐어요. 다시 눌러 주세요'; if (!WHY[e.message]) console.error(e); };
@@ -12,7 +12,7 @@ export async function show(ctx, code) {
 // 이 기기로 처음 온 학생: 번호만 누르면 들어온다. 처음 쓰는 번호일 때만 말랑이를 고른다
 function join(ctx, code, c) {
   const kid = Object.fromEntries(c.kids.map(k => [k.no, k])), max = Math.max(30, ...c.kids.map(k => Math.ceil(k.no / 10) * 10)), go = $('#banGo'); go.hidden = true; $('#looks').hidden = true;
-  const cell = n => { const k = kid[n]; return `<button type="button" data-n="${n}" ${!k && !c.open ? 'disabled' : ''} class="${k ? 'in' : ''}">${k ? `<img src="img/k-${esc(k.kind)}.webp" alt="" width="360" height="264">` : ''}<b>${n}</b>${k ? `<small>${esc(k.nick)}</small>` : ''}</button>`; }, cells = (a, n) => Array.from({ length: n }, (_, i) => cell(a + i + 1)).join('');
+  const cell = n => { const k = kid[n]; return `<button type="button" data-n="${n}" ${!k && !c.open ? 'disabled' : ''} class="${k ? 'in' : ''}">${k ? `<img src="${face(k.kind, k.hue)}" alt="" width="360" height="264">` : ''}<b>${n}</b>${k ? `<small>${esc(k.nick)}</small>` : ''}</button>`; }, cells = (a, n) => Array.from({ length: n }, (_, i) => cell(a + i + 1)).join('');
   box.innerHTML = `<h1>${esc(c.name)}에 들어가요</h1><h2>내 번호를 눌러요</h2><div class="nos kidsNo" role="group" aria-label="번호">${cells(0, max)}</div>${c.open && max < 60 ? '<button type="button" class="txt" id="moreNo">번호 더 보기</button>' : ''}${c.open ? '' : '<p class="hint">새 학생 등록은 끝났어요. 내 번호가 안 눌리면 선생님께 말해 주세요.</p>'}`;
   const nos = $('.nos'), more = $('#moreNo'); if (more) more.onclick = () => { const k = nos.children.length; nos.insertAdjacentHTML('beforeend', cells(k, 10)); more.hidden = k + 10 >= 60; };
   nos.onclick = e => { const b = e.target.closest('button'), n = +b?.dataset.n; if (!n) return; if (!kid[n]) return fresh(ctx, code, c, n); hold(b, async () => { const r = await api('class/' + code, 'POST', { no: n, back: true }); inside(ctx, code, c, r); }).catch(say); };
@@ -27,7 +27,7 @@ function fresh(ctx, code, c, no) {
 // 들어온 학생: 선생님이 연 방이나 숲속 마을로 간다
 function home(ctx, code, c, m) {
   $('#banMsg').textContent = ''; const go = $('#banGo'); go.hidden = false; if (m.cls !== c.name) { m.cls = c.name; keep(code, m); }
-  box.innerHTML = `<div class="hello"><img src="img/k-${esc(m.kind)}.webp" alt="" width="360" height="264"><div><h1>${m.no}번 ${esc(m.nick)}</h1><p>${esc(c.name)}, ${c.room ? '퀴즈 방이 열려 있어요!' : c.woods ? '숲속 마을이 열려 있어요!' : '아직 열린 곳이 없어요. 선생님이 열면 아래 버튼을 눌러요.'}</p></div></div><div id="redoB"></div><button type="button" class="btn y s dressB" id="chg"><i class="wpic" style="background-position:20% 33.333%"></i>말랑이 꾸미기</button>${c.woods ? `<button type="button" class="toWoods" id="toW"><img src="img/woods.webp" alt="" width="1280" height="720"><span>숲속 마을로 들어가기</span></button>` : ''}<p class="foot"><button type="button" class="txt" id="mq">내 QR 보기</button><button type="button" class="txt" id="not">나는 ${m.no}번이 아니에요</button></p><div id="mqb" class="bigqr" hidden></div>`;
+  box.innerHTML = `<div class="hello"><img src="${face(m.kind, m.hue)}" alt="" width="360" height="264"><div><h1>${m.no}번 ${esc(m.nick)}</h1><p>${esc(c.name)}, ${c.room ? '퀴즈 방이 열려 있어요!' : c.woods ? '숲속 마을이 열려 있어요!' : '아직 열린 곳이 없어요. 선생님이 열면 아래 버튼을 눌러요.'}</p></div></div><div id="redoB"></div><button type="button" class="btn y s dressB" id="chg"><i class="wpic" style="background-position:20% 33.333%"></i>말랑이 꾸미기</button>${c.woods ? `<button type="button" class="toWoods" id="toW"><img src="img/woods.webp" alt="" width="1280" height="720"><span>숲속 마을로 들어가기</span></button>` : ''}<p class="foot"><button type="button" class="txt" id="mq">내 QR 보기</button><button type="button" class="txt" id="not">나는 ${m.no}번이 아니에요</button></p><div id="mqb" class="bigqr" hidden></div>`;
   go.textContent = c.room ? '퀴즈 방으로 들어가기' : '열렸는지 다시 보기'; go.hidden = !c.room && c.woods;
   import('./redo.js').then(x => x.card($('#redoB'), m, () => x.show(ctx, box, m, () => show(ctx, code)).catch(fail)));
   $('#chg').onclick = () => hold($('#chg'), () => ctx.closet(m.key)).catch(fail);

@@ -1,11 +1,11 @@
 <!doctype html><meta charset=utf-8><base href="/"><script type=module>
-// 말랑이 그림(public/img/k-*.webp)을 게임에서 쓰는 모형과 재질 그대로 찍는다. 배경은 투명하다. kinds.mjs 가 연다
+// 말랑이 그림(public/img/k-*.webp)을 게임에서 쓰는 모형과 재질 그대로 찍는다. 배경은 투명하다. kinds.mjs 가 연다. hues=0,1 처럼 주면 그 색을 입은 그림(img/h/종류-색.webp)도 찍는다
 import {T,U,loadShapes} from '/js/view/kit.js';import {Malangs} from '/js/view/malang.js';import {loadWear} from '/js/view/wear.js';import {KINDS,BEST_HUE} from '/js/core/game.js';
 const W=720,H=528,r=new T.WebGLRenderer({antialias:true,alpha:true,preserveDrawingBuffer:true});r.setSize(W,H);r.setClearColor(0,0);r.outputColorSpace=T.SRGBColorSpace;r.toneMapping=T.NeutralToneMapping;
 const S=new T.Scene(),es=new T.Scene();es.background=new T.Color('#cfe8ff');const lamp=new T.Mesh(new T.SphereGeometry(16,16,12),new T.MeshBasicMaterial({color:new T.Color(7,6.8,6.2)}));lamp.position.set(-40,70,40);es.add(lamp);const pm=new T.PMREMGenerator(r);S.environment=pm.fromScene(es,0,.1,300).texture;
 S.add(new T.HemisphereLight('#fff','#ffe0b0',1.1));const sun=new T.DirectionalLight('#fff4e0',2.2);sun.position.set(-4,8,7);S.add(sun);const rim=new T.DirectionalLight('#bfefff',1);rim.position.set(4,3,-5);S.add(rim);
 await loadWear();const M=new Malangs(S,await loadShapes('/models/malang.glb')),cam=new T.PerspectiveCamera(12.4,W/H,.1,60);cam.position.set(1.0,2.2,8.6);cam.lookAt(0,.74,0);U.time.value=2;
-const q=new URLSearchParams(location.search),yaw=+(q.get('yaw')||.12),l=q.get('k')?.split(',')||KINDS;window.out={};
-for(const k of l){M.clear();const a=M.add({id:1,name:'',kind:k,hue:+(q.get('hue')??BEST_HUE[k]??0),x:0,y:0,z:0,r:yaw,f:0});a.seed=0;for(let i=0;i<40;i++)M.update(.016,i*16,{names:false});M.shade.visible=false;r.render(S,cam);
- const c=document.createElement('canvas');c.width=360;c.height=264;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(r.domElement,0,0,360,264);window.out[k]=c.toDataURL('image/webp',.86)}
+const q=new URLSearchParams(location.search),yaw=k=>+(q.get('yaw')||(k==='shark'?.55:.12)),l=q.get('k')?.split(',')||KINDS,hs=q.get('hues')?.split(',').map(Number);window.out={};
+for(const k of l)for(const h of hs||[+(q.get('hue')??BEST_HUE[k]??0)]){M.clear();const a=M.add({id:1,name:'',kind:k,hue:h,x:0,y:0,z:0,r:yaw(k),f:0});a.seed=0;for(let i=0;i<40;i++)M.update(.016,i*16,{names:false});M.shade.visible=false;r.render(S,cam);
+ const c=document.createElement('canvas');c.width=360;c.height=264;const g=c.getContext('2d');g.imageSmoothingQuality='high';g.drawImage(r.domElement,0,0,360,264);window.out[hs&&h!==BEST_HUE[k]?`h/${k}-${h}`:'k-'+k]=c.toDataURL('image/webp',.86)}
 document.title='ok'</script>

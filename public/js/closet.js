@@ -2,7 +2,7 @@
 import { $, store, api, toast } from './util.js';
 import { ITEMS, ITEM, SLOTS, GIFT, PER, cleanWear } from './core/wear.js';
 import { KINDS, KIND_NAMES, BEST_HUE, HUES } from './core/game.js';
-import { COLORS } from './view/malang.js';
+import { coat, face } from './core/coat.js';
 import { Closet } from './view/closet.js';
 const KEY = 'malang.closet', bare = [0, 0, 0, 0], body = document.body;
 const own = () => { const v = store.get(KEY, {}) || {}, got = Array.isArray(v.got) ? v.got.filter(i => ITEM[i]) : []; return { jelly: Number.isInteger(v.jelly) && v.jelly >= 0 ? v.jelly : GIFT, got, wear: cleanWear(v.wear, got), last: Array.isArray(v.last) ? v.last : [] }; };
@@ -43,9 +43,15 @@ async function buy(id) {
 const TABS = [...SLOTS, '말랑이'], ORDER = [4, 0, 1, 2, 3];      // 말랑이 바꾸기를 맨 앞에 두고, 열면 그것부터 보여 준다
 const tabs = () => { $('#cTabs').innerHTML = ORDER.map(i => `<button type="button" role="tab" data-t="${i}" aria-selected="${i === C.slot}">${TABS[i]}</button>`).join(''); };
 const pic = id => `<i class="wpic" style="background-position:${(id - 1) % 6 * 20}% ${((id - 1) / 6 | 0) * 100 / 3}%"></i>`;
+// 말랑이와 색. 고른 말랑이는 고른 색을 입은 그림으로 보여 준다. 다시 만들지 않고 바뀐 것만 고쳐서 깜빡이지 않는다
+function looks(L, s) {
+  const first = !L.querySelector('.dots'); if (first) L.innerHTML = `<div class="dots" role="group" aria-label="색">${Array.from({ length: HUES }, (_, i) => `<button type="button" data-h="${i}" aria-label="색 ${i + 1}"></button>`).join('')}</div>` + KINDS.map(k => `<button type="button" data-k="${k}"><img alt="" width="360" height="264"><b>${KIND_NAMES[k]}</b></button>`).join('');
+  for (const b of L.querySelectorAll('[data-h]')) { b.style.setProperty('--c', coat(s.kind, +b.dataset.h)); b.setAttribute('aria-pressed', +b.dataset.h === s.hue); }
+  for (const b of L.querySelectorAll('[data-k]')) { const k = b.dataset.k, on = k === s.kind, im = b.firstChild, to = face(k, on ? s.hue : BEST_HUE[k]); b.setAttribute('aria-pressed', on); if (im.getAttribute('src') !== to) im.src = to; if (on && first) requestAnimationFrame(() => { const o = b.offsetTop + b.offsetHeight - L.offsetTop - L.clientHeight + 10; if (o > 0) L.scrollTop = o; }); }
+}
 function draw() {
   const { s, slot, pick } = C, L = $('#cList'); $('#cJelly b').textContent = s.jelly;
-  if (slot === 4) L.innerHTML = `<div class="dots" role="group" aria-label="색">${Array.from({ length: HUES }, (_, i) => `<button type="button" data-h="${i}" style="--c:${COLORS[i]}" aria-label="색 ${i + 1}" aria-pressed="${i === s.hue}"></button>`).join('')}</div>` + KINDS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k === s.kind}"><img src="img/k-${k}.webp" alt="" width="360" height="264"><b>${KIND_NAMES[k]}</b></button>`).join('');
+  if (slot === 4) looks(L, s);
   else L.innerHTML = ITEMS.filter(i => i.slot === slot).map(i => { const got = s.got.includes(i.id), on = s.wear[slot] === i.id; return `<button type="button" data-i="${i.id}" aria-pressed="${on}" class="${got ? '' : 'yet'} ${pick === i.id ? 'pick' : ''}">${pic(i.id)}<b>${i.name}</b><small>${on ? '입고 있어요' : got ? '가지고 있어요' : `<img src="img/jelly.webp" alt="젤리">${i.cost}`}</small></button>`; }).join('');
   bar();
 }

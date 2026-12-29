@@ -25,11 +25,11 @@ import { cleanWear, randomWear, jellyOf } from './wear.js';
 import { UNIT_BY_ID } from './units.js';
 import { cleanOwn, isOwn } from './own.js';
 
-export const KINDS = ['star', 'flower', 'fish', 'mochi', 'glitter', 'cheese', 'pudding', 'slime'];
-export const KIND_NAMES = { star: '별젤리', flower: '꽃젤리', fish: '물고기젤리', mochi: '찹쌀떡', glitter: '반짝이', cheese: '치즈', pudding: '푸딩', slime: '슬라임' };
+export const KINDS = ['star', 'flower', 'fish', 'mochi', 'glitter', 'cheese', 'pudding', 'slime', 'galaxy', 'cloud', 'dino', 'unicorn', 'melon', 'fox', 'axol', 'capy', 'panda', 'bee', 'shark', 'cat'];      // 저장되는 이름이라 바꾸지 않고 뒤에 잇는다
+export const KIND_NAMES = { star: '별젤리', flower: '꽃젤리', fish: '물고기젤리', mochi: '찹쌀떡', glitter: '반짝이', cheese: '치즈', pudding: '푸딩', slime: '슬라임', galaxy: '은하수', cloud: '구름', dino: '아기 공룡', unicorn: '유니콘', melon: '수박', fox: '구미호', axol: '우파루파', capy: '카피바라', panda: '판다', bee: '꿀벌', shark: '상어', cat: '고양이' };
 const ADJ = ['용감한', '신나는', '졸린', '배고픈', '번개', '반짝', '포근한', '씩씩한', '느긋한', '수줍은', '엉뚱한', '날쌘', '말랑한', '든든한', '웃는', '춤추는'];
 export const randomName = (kind, rnd = Math.random) => `${ADJ[Math.floor(rnd() * ADJ.length)]} ${KIND_NAMES[kind]}`;
-export const BEST_HUE = { star: 4, flower: 2, fish: 5, mochi: 9, glitter: 8, cheese: 1, pudding: 0, slime: 3 };   // 원화에 그린 색
+export const BEST_HUE = { star: 4, flower: 2, fish: 5, mochi: 9, glitter: 8, cheese: 1, pudding: 0, slime: 3, galaxy: 7, cloud: 5, dino: 6, unicorn: 9, melon: 0, fox: 1, axol: 7, capy: 1, panda: 9, bee: 2, shark: 5, cat: 9 };   // 원화에 그린 색
 export const HUES = 10, EMOTES = 6, MAX_PLAYERS = 45;
 const BAD = /시발|씨발|씨바|ㅅㅂ|ㅂㅅ|병신|개새|새끼|ㅈㄴ|존나|좆|지랄|닥쳐|꺼져|미친|fuck|shit|sex|섹스|보지|자지|느금|엠창|한남|한녀|장애인/i;
 

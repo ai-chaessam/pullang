@@ -2,7 +2,7 @@
 import { $, $$, api, store, esc, math, toast, hold, qrSvg, copy, HOME } from './util.js';
 import { mark, pct, questionStats, hardOnes, typesOf, standards, csvOf } from './core/report.js';
 import { STANDARDS } from './core/standards.js'; import { isTune, said } from './core/tune.js'; import { picHTML } from './view/pic.js';
-import { demoApi } from './demo.js';
+import { demoApi } from './demo.js'; import { face } from './core/coat.js';
 
 const box = $('#p-our'), day = t => new Date(t).toLocaleString('ko-KR', { month: 'long', day: 'numeric', weekday: 'short', hour: 'numeric', minute: '2-digit' });
 let ctx, me = null, call = api, cls = null, tab = 'students';
@@ -77,7 +77,7 @@ function klass() {
     <section class="wood" id="wood1"><img src="img/woods.webp" alt="" width="1280" height="720"><div><h2>우리 반 숲속 마을</h2><p id="wSay">${demo ? '우리 반 학생끼리 만나 자유롭게 노는 곳이에요. 내 반을 만들면 열 수 있어요.' : '우리 반 학생끼리 만나 자유롭게 노는 곳이에요.'}</p><div class="row" id="wBtn"></div></div></section>
     <div class="acts2">${[['qr', '반 QR 띄우기'], ['roster', c.students.some(s => s.name) ? '명렬표 고치기' : '명렬표 넣기'], ['print', '학생 QR 인쇄하기'], ['set', '반 설정 바꾸기']].map(([k, t]) => `<button class="btn w s" data-a="${k}">${t}</button>`).join('')}</div>
     <div class="seg tabs" role="group" aria-label="보기"><button data-t="students" aria-pressed="${tab === 'students'}">학생 ${c.students.length}명</button><button data-t="lessons" aria-pressed="${tab === 'lessons'}">수업 기록 ${c.lessons.length}개</button></div>
-    ${tab === 'students' ? c.students.length ? `<ul class="kids">${c.students.map(s => `<li><a href="#our-${c.id}-s-${s.id}" class="${s.nick ? '' : 'empty'}">${s.nick ? `<img src="img/k-${s.kind}.webp" alt="" width="360" height="264">` : ''}<b>${who(s)}</b>${s.nick && nameOf(s.no) ? `<span>${esc(s.nick)}</span>` : ''}</a></li>`).join('')}</ul>` : '<div class="none"><h2>아직 학생이 없어요</h2><p>반 QR을 띄우면 학생이 찍고 들어와 번호를 눌러요. 명렬표를 먼저 넣고 QR을 나눠 줘도 돼요.</p></div>'
+    ${tab === 'students' ? c.students.length ? `<ul class="kids">${c.students.map(s => `<li><a href="#our-${c.id}-s-${s.id}" class="${s.nick ? '' : 'empty'}">${s.nick ? `<img src="${face(s.kind, s.hue)}" alt="" width="360" height="264">` : ''}<b>${who(s)}</b>${s.nick && nameOf(s.no) ? `<span>${esc(s.nick)}</span>` : ''}</a></li>`).join('')}</ul>` : '<div class="none"><h2>아직 학생이 없어요</h2><p>반 QR을 띄우면 학생이 찍고 들어와 번호를 눌러요. 명렬표를 먼저 넣고 QR을 나눠 줘도 돼요.</p></div>'
     : c.lessons.length ? `<ul class="days">${c.lessons.map(l => `<li><a href="#our-${c.id}-l-${l.id}"><b>${esc(l.title)}</b><span>${day(l.at)}</span><span>${l.n}명이 ${l.total}문제를 풀어 평균 ${pct(l.ok, l.n * l.total)}%를 맞혔어요</span></a></li>`).join('')}</ul>` : '<div class="none"><h2>아직 수업 기록이 없어요</h2><p>이 반과 퀴즈를 한 판 하면 여기에 저절로 남아요.</p></div>'}`;
   $$('[data-t]').forEach(b => b.onclick = () => { tab = b.dataset.t; klass(); });
   if (!demo) woods().catch(e => e.message === 'off' || oops(e));
@@ -144,7 +144,7 @@ async function lesson(id) {
 async function student(id) {
   const s = cls.students.find(s => s.id === id); if (!s) throw new Error('none'); const { rows } = await call('students/' + id), std = standards(rows), demo = cls.id === 'demo';
   const n = std.reduce((a, x) => a + x.n, 0), ok = std.reduce((a, x) => a + x.ok, 0), t = rows.flatMap(r => r.ans).filter(x => x && x[0] >= 0), weak = std.filter(x => x.n >= 2 && x.ok / x.n < .6), good = std.filter(x => x.n >= 2 && x.ok / x.n >= .8), nm = std => names2(std.slice(0, 3).map(x => `<b>${stdOf(x) || x.code}</b>`));
-  box.innerHTML = `${back('our-' + cls.id, esc(cls.name) + ' 보기')}<div class="head kid">${s.nick ? `<img src="img/k-${s.kind}.webp" alt="" width="360" height="264">` : ''}<div><h1>${who(s)}</h1>${nameOf(s.no) && s.nick ? `<p>별명은 ${esc(s.nick)}</p>` : ''}</div></div>
+  box.innerHTML = `${back('our-' + cls.id, esc(cls.name) + ' 보기')}<div class="head kid">${s.nick ? `<img src="${face(s.kind, s.hue)}" alt="" width="360" height="264">` : ''}<div><h1>${who(s)}</h1>${nameOf(s.no) && s.nick ? `<p>별명은 ${esc(s.nick)}</p>` : ''}</div></div>
     ${n ? `<p class="lead">수업 ${rows.length}번에서 ${n}문제를 풀어 <b>${pct(ok, n)}%</b>를 맞혔어요. 답을 고르는 데 평균 ${sec(t.reduce((a, x) => a + x[1], 0) / Math.max(1, t.length))} 걸렸어요.</p>${weak.length ? `<p class="lead weak">${nm(weak)}, 여기를 더 살펴봐 주세요.</p>` : ''}${good.length ? `<p class="lead">${nm([...good].reverse())}, 여기는 잘해요.</p>` : ''}
     <h2>배운 내용마다 이렇게 풀었어요</h2><ul class="stds">${std.map(x => `<li><b>${stdOf(x)}</b><small>${x.code}</small><span>${x.n}문제 가운데 ${x.ok}개 맞힘</span><i>${'○'.repeat(x.ok)}<em>${'✕'.repeat(x.n - x.ok)}</em></i></li>`).join('')}</ul>
     <h2>틀린 문제</h2>${std.some(x => x.wrong.length) ? `<ol class="allq">${rows.flatMap(r => r.qs.map((q, k) => [q, r.ans[k], r.done?.includes(k)])).filter(([q, x]) => x && x[0] !== q.a).slice(0, 30).map(([q, x, re]) => `<li>${qHtml(q)}${re ? '<small class="redo1">나중에 다시 풀어서 맞혔어요</small> ' : ''}<small>${x[0] < 0 ? '답을 고르지 못했어요' : `고른 답 ${math(q.c[x[0]])}`}</small></li>`).join('')}</ol>` : '<p>틀린 문제가 없어요.</p>'}
