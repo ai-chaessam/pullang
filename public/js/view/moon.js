@@ -1,7 +1,7 @@
 // 달나라 땅따먹기의 화면: 까만 우주에 뜬 작고 둥근 달. 차지한 땅은 젤리처럼 도톰하게 번지고 그 위에 꽃이 핀다. 모양은 블렌더에서 만든 models/moon.glb, 규칙은 core/moon.js
 // (three 를 줄여 써서 이름이 빠진 것은 숫자로 적는다: 1002 거울 반복, 1003 가장 가까운 점, 1015 실수, 1023 RGBA)
 // 규칙은 평평한 (x, z) 로 셈하고, 여기서 bend 로 둥근 달 위에 올린다. 말랑이와 먼지, 카메라도 모두 같은 bend 를 쓴다
-import { T, U, mat, colored, loadShapes, clamp, damp, lerp, backOut, mtx } from './kit.js';
+import { T, U, mat, colored, loadShapes, clamp, damp, lerp, backOut, mtx, print, tile } from './kit.js';
 import { lit, Glow } from './yard.js';
 import { Kart } from './kart.js';
 import { Hide } from './hide.js';
@@ -22,15 +22,13 @@ const CELLS = `void cell(vec4 t, float w, bool old, out float id, out float ln, 
   void rank(float id, vec3 v, inout float o1, inout vec3 A, inout vec3 S){ if (v.x > A.x) { S = A; A = v; o1 = id; } else if (v.x > S.x) S = v; }`;
 const ball = { vertexShader: 'varying vec3 n; varying vec3 v; varying vec3 o; void main(){ o = normalize(position); n = normalize(normalMatrix * normal); vec4 e = modelViewMatrix * vec4(position, 1.); v = normalize(-e.xyz); gl_Position = projectionMatrix * e; }' };
 
-// 이어 붙는 잡음 한 장: r 은 구름 무늬(32 칸마다 되풀이), g 는 흙먼지(64 칸마다 되풀이). 바닥이 점마다 셈하지 않고 읽어 쓴다
-const TILE = `varying vec2 q; ${HASH} float vt(vec2 p, float n){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 a = mod(i, n), b = mod(i + 1., n); return mix(mix(h2(a), h2(vec2(b.x, a.y)), f.x), mix(h2(vec2(a.x, b.y)), h2(b), f.x), f.y); } void main(){ vec2 p = q * .5 + .5; gl_FragColor = vec4(vt(p * 32., 32.) * .55 + vt(p * 64. + 7., 64.) * .28 + vt(p * 128. + 3., 128.) * .17, vt(p * 64. + 11., 64.), 0., 1.); }`;
 // 은하수 한 장(위도와 경도로 편 그림). 별만 그때그때 그려 반짝인다
 const HAZE = `varying vec2 q; ${SKY} void main(){ float a = q.x * 3.14159265, b = q.y * 1.57079633; gl_FragColor = haze(vec3(cos(b) * cos(a), sin(b), cos(b) * sin(a))); }`;
 
 export class Moon {
   constructor(scene) {
     this.scene = scene; this.g = new T.Group(); this.g.visible = false; scene.add(this.g); this.size = -1; this.t = 0; this.rs = 32; this.B = new T.Matrix4(); this.A = new T.Matrix4(); this.slots = new Map(); this.puffs = []; this.dark = 0; this.sees = Hide.prototype.sees; this.cull = Hide.prototype.cull; this.big = {}; this.still = {};
-    const v4 = (n, ...a) => ({ value: Array.from({ length: n }, () => new T.Vector4(...a)) }); this.u = { uT: U.time, uG: { value: null }, uN: { value: 43 }, uK: { value: 21 }, uR: { value: 21 }, uCr: { value: null }, uB: { value: 40 }, uPal: v4(64, 1, 1, 1, 0), uMe: { value: 0 }, uP: { value: new T.Vector2() }, uDark: { value: 0 }, uMark: v4(8, 0, 0, 0, -1), uAo: v4(12, 0, 0, 0, 0), uFar: { value: 0 }, uNz: { value: null }, uHz: { value: null } };
+    const v4 = (n, ...a) => ({ value: Array.from({ length: n }, () => new T.Vector4(...a)) }); this.u = { uT: U.time, uG: { value: null }, uN: { value: 43 }, uK: { value: 21 }, uR: { value: 21 }, uCr: { value: null }, uB: { value: 40 }, uPal: v4(64, 1, 1, 1, 0), uMe: { value: 0 }, uP: { value: new T.Vector2() }, uDark: { value: 0 }, uMark: v4(8, 0, 0, 0, -1), uAo: v4(12, 0, 0, 0, 0), uFar: { value: 0 }, uNz: U.tile, uHz: { value: null } };
   }
   load(stage, url = 'models/moon.glb') { return this.wait ??= loadShapes(url).then(S => this.build(S, stage)).catch(e => { console.error(e); this.wait = null; }); }
   enter(stage) {
@@ -61,7 +59,7 @@ export class Moon {
     this.rt = new T.WebGLRenderTarget(1024, 1024, { type: T.HalfFloatType, depthBuffer: false, generateMipmaps: true, minFilter: T.LinearMipmapLinearFilter }); this.rt.texture.wrapS = this.rt.texture.wrapT = 1002; this.rt.texture.anisotropy = 4; this.u.uCr.value = this.rt.texture; this.ms = new T.Scene(); this.mc = new T.OrthographicCamera(-1, 1, 1, -1, -1, 1);
     const q = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, uniforms: { B: this.u.uB }, vertexShader: 'varying vec2 q; void main(){ q = position.xy; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: `varying vec2 q; uniform float B; ${HASH} float pit(vec2 p, float k, float s){ vec2 i = floor(p / k), f = p / k - i; float h = 0.; for (int y = -1; y <= 1; y++) for (int x = -1; x <= 1; x++) { vec2 g = vec2(float(x), float(y)), c = i + g + s; float e = h2(c * 1.7 + 3.); if (e < .45) continue; vec2 o = g + .5 + (vec2(h2(c), h2(c + 41.)) - .5) * .7 - f; float r = .18 + .26 * h2(c + 17.), d = length(o) / r; h += r * k * ((d < 1. ? -(1. - d * d) * (1. - d * d * .4) * .62 : 0.) + .20 * exp(-pow((d - 1.05) * 4.2, 2.))); } return h; }
       float H(vec2 p){ return pit(p, 11., 0.) * .62 + pit(p, 4.6, 19.) * .72 + pit(p, 1.9, 57.) * .62 + fb(p * .22) * 1.6 + fb(p * 1.3) * .12; } void main(){ vec2 p = q * B; float e = .07, h = H(p); vec2 g = vec2(H(p + vec2(e, 0.)) - h, H(p + vec2(0., e)) - h) / e; gl_FragColor = vec4(g, fb(p * .11 + 5.) * .7 + .3 * fb(p * .9), h); }` })); q.frustumCulled = false; this.ms.add(q);
-    this.print(stage.r, 512, 512, TILE, this.u.uNz, 1000, 1009); this.print(stage.r, 1024, 512, HAZE, this.u.uHz, 1000, 1016);
+    tile(stage.r); print(stage.r, 1024, 512, HAZE, this.u.uHz, 1000, 1016);
     this.halo = new Glow(140, 0); gr.add(this.halo.mesh);
     // 길게 눕는 그림자
     this.shade = new T.InstancedMesh(new T.PlaneGeometry(2, 2).rotateX(-PI / 2), new T.ShaderMaterial({ transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -60, vertexShader: 'varying vec2 q; void main(){ q = position.xz; gl_Position = projectionMatrix * modelViewMatrix * instanceMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec2 q; void main(){ float r = length(q); gl_FragColor = vec4(.03, .03, .16, smoothstep(1., .35, r) * .46 * smoothstep(1., -.6, q.y)); }' }), 160); this.shade.frustumCulled = false; this.shade.renderOrder = 1; gr.add(this.shade);
@@ -70,11 +68,6 @@ export class Moon {
     this.floor = new T.Mesh(new T.BufferGeometry(), this.floorMat()); this.floor.frustumCulled = false; this.floor.renderOrder = 1; gr.add(this.floor);
     { const pm = new T.PMREMGenerator(stage.r), es = new T.Scene(), box = new T.Mesh(new T.SphereGeometry(200, 24, 16), new T.ShaderMaterial({ side: T.BackSide, vertexShader: 'varying vec3 d; void main(){ d = position; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }', fragmentShader: 'varying vec3 d; void main(){ float y = normalize(d).y; gl_FragColor = vec4(mix(vec3(.40, .40, .58), vec3(.44, .52, .84), smoothstep(-.4, .7, y)) * 1.1, 1.); }' })); es.add(box); for (const [x, y, z, r, k] of [[-46, 74, 50, 17, 9], [60, 50, -30, 12, 3.4], [10, 30, 90, 14, 2]]) { const l = new T.Mesh(new T.SphereGeometry(r, 14, 10), new T.MeshBasicMaterial({ color: new T.Color(k, k * .96, k * .9) })); l.position.set(x, y, z); es.add(l); } this.env = pm.fromScene(es, 0, .1, 400).texture; pm.dispose(); }
     this.fit(this.want ?? 1, stage); if (this.on) this.scene.environment = this.env; this.ready = true; this.onready?.();
-  }
-  // 바뀌지 않는 무늬를 한 번만 그려 둔다
-  print(r, w, h, frag, to, wrap, type) {
-    const mip = type === 1009, rt = new T.WebGLRenderTarget(w, h, { type, depthBuffer: false, generateMipmaps: mip, minFilter: mip ? T.LinearMipmapLinearFilter : 1006 }), s = new T.Scene(), m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, vertexShader: 'varying vec2 q; void main(){ q = position.xy; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: frag })); m.frustumCulled = false; s.add(m); rt.texture.wrapS = wrap; rt.texture.wrapT = mip ? wrap : 1001; to.value = rt.texture;
-    const old = r.getRenderTarget(), tm = r.toneMapping; r.toneMapping = T.NoToneMapping ?? 0; r.setRenderTarget(rt); r.render(s, this.mc); r.setRenderTarget(old); r.toneMapping = tm; m.geometry.dispose(); m.material.dispose();
   }
   // 바람도 없는데 살랑이는 젤리 꽃
   leafy() { const m = lit({ roughness: .3, envMapIntensity: .9 }), f = m.onBeforeCompile; m.onBeforeCompile = s => { f(s); s.uniforms.uT = U.time; s.vertexShader = 'uniform float uT;\n' + s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n{ float q = float(gl_InstanceID) * 1.7, y = position.y * position.y; transformed.x += sin(uT * 1.9 + q) * .07 * y; transformed.z += cos(uT * 1.5 + q) * .05 * y; }'); }; m.customProgramCacheKey = () => 'leafy'; return m; }

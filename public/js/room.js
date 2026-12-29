@@ -230,7 +230,8 @@ function dress(done) {
 // 대기실에서, 숲에 몇 명이 있는지 물어본다. 학생이 들어올 때마다 다시 묻되 5초에 한 번을 넘지 않는다
 let askedAt = 0; async function woodsN(now) { const id = info?.cls?.id; if (!id || play.rd.phase !== 'lobby' || (!now && Date.now() - askedAt < 5000)) return; askedAt = Date.now(); let r = null; try { r = await api(`classes/${id}/woods`); } catch {} if (info?.cls?.id !== id || !r) return; $('#callAll').hidden = !r.until; $('#callAll').textContent = r.n ? `우리 반 부르기 (숲에 ${r.n}명)` : '우리 반 부르기'; }
 function begin(r, back, k = null) { Closet.shut(); key = k; Sound.as(r === 'woods' || r === 'closet' ? 'student' : r); body.classList.remove('fly'); $('#says').hidden = true; $('#callAll').hidden = true; $('#exit').textContent = r === 'woods' || r === 'woodtv' ? '숲에서 나가기' : '그만하기'; Sound.unlock(); $('#snd').textContent = Sound.label(); play.close(); party = null; info = null; body.classList.remove('live'); role = r; leave = back; running = true; body.dataset.role = r; body.dataset.phase = 'lobby'; stage.cut = true; input.on = player(); $('#score').textContent = r === 'student' || r === 'solo' ? '0점' : ''; ui.item(null, 0); $('#qText').innerHTML = ''; view(wild() ? 'woods' : 'lobby'); if (wild()) body.dataset.map = 'woods'; }
-export function exit() { if (!leave) return; const f = leave; leave = null; Closet.shut(); running = false; clearTimeout(awayT); $('#away').hidden = true; if (role === 'student') Again.leave(); Sound.hush(); Sound.scene(null); info = null; body.classList.remove('live'); input.on = false; play.close(); f(); }
+let slept = false;      // 결과 화면을 보는 동안 방이 잠들었다(state)
+export function exit() { if (!leave) return; const f = leave; leave = null; slept = false; Closet.shut(); running = false; clearTimeout(awayT); $('#away').hidden = true; if (role === 'student') Again.leave(); Sound.hush(); Sound.scene(null); info = null; body.classList.remove('live'); input.on = false; play.close(); f(); }
 const shut = () => { if (role === 'host') { play.net.send({ t: 'close' }); sessionStorage.removeItem('malang.room'); setTimeout(exit, 120); } else exit(); };      // 선생님이 나가면 방도 닫는다
 // 아무도 없는 방에서 시작하기를 눌렀을 때
 function empty() { sheet('<h2>아직 아무도 들어오지 않았어요</h2><p>큰 화면에는 학생들의 말랑이만 나와요. 학생이 QR이나 코드로 들어온 뒤에 시작해 주세요.</p><p>직접 뛰어 보고 싶으시면 이 방을 닫고 혼자 해 볼 수 있어요.</p><div class="row"><button class="btn s" data-x>학생 기다리기</button><button class="btn w s" id="goSolo">혼자 해 보기</button></div>'); $('#goSolo').onclick = () => { $('#dlg').close(); shut(); setTimeout(() => $('#try').click(), 250); }; }
@@ -242,7 +243,9 @@ export function go(s, on) { const r = play.net, now = play.rd.phase; if (now !==
 // 인터넷이 끊겼을 때: 잠깐이면 조용히 잇고, 1초가 넘으면 알리는 창을 띄운다. 오래 걸려도 내보내지 않고 기다린다
 let awayT = 0; function away(on, wait) { clearTimeout(awayT); const e = $('#away'); if (!on) { if (!e.hidden) { e.hidden = true; toast(wild() ? '숲으로 돌아왔어요' : '다시 들어왔어요'); } return; } $('#awayP').textContent = wait ? '아직 이어지지 않아요. 와이파이가 켜져 있는지 보고 버튼을 눌러 주세요.' : wild() ? '숲으로 돌아가는 중이에요. 조금만 기다려 주세요.' : player() ? '하던 게임으로 돌아가는 중이에요. 내 점수는 방이 기억하고 있어요.' : '방으로 돌아가는 중이에요. 조금만 기다려 주세요.'; if (wait) e.hidden = false; else awayT = setTimeout(() => { e.hidden = false; }, 1000); }
 const state = s => {
-  if (s === 'open') return away(false); if (s === 'retry' || s === 'wait') return away(true, s === 'wait'); sessionStorage.removeItem('malang.room'); if (role === 'student') Again.forget();
+  // 결과 화면을 보는 동안 방이 잠들었다: 결과는 그대로 두고, 선생님이 단추를 누르면 다시 연다. 학생은 QR이나 "다시 들어가기"로 돌아온다
+  if (s === 'idle' && !wild() && play.rd.phase === 'end') { slept = role === 'host'; toast('오래 쉬어서 연결을 쉬고 있어요. 결과는 계속 볼 수 있어요'); return slept ? 'nap' : ''; }
+  if (s === 'open') { const back = slept; slept = false; away(false); if (back) toast('방을 다시 열었어요. 학생들이 들어오면 시작해 주세요'); return; } if (s === 'retry' || s === 'wait') return away(true, s === 'wait'); sessionStorage.removeItem('malang.room'); if (role === 'student') Again.forget();
   toast(s === 'closed' ? (wild() ? '숲속 마을이 문을 닫았어요. 다음에 또 만나요' : '선생님이 방을 닫았어요') : s === 'idle' ? (wild() ? '오래 쉬어서 숲에서 나왔어요. 다시 들어갈 수 있어요' : '오래 쉬어서 방을 닫았어요') : s === 'none' ? '방을 찾지 못했어요. 코드를 다시 봐 주세요' : '연결이 끊어졌어요'); exit();
 };
 

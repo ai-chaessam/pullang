@@ -28,6 +28,22 @@ export function weld(g) {
   if (m > n * .8) return g; for (const [k, a] of A) { const s = a.itemSize, b = new Float32Array(m * s); for (let i = 0; i < m; i++) for (let c = 0; c < s; c++) b[i * s + c] = a.array[from[i] * s + c]; g.setAttribute(k, new T.BufferAttribute(b, s, a.normalized)); }
   g.setIndex(new T.BufferAttribute(index, 1)); return g;
 }
+// 가려서 안 보일 곳까지 색칠하지 않게, 앞의 것부터 그린다: 물건(0) → 볼풀(4) → 땅(5) → 하늘(9). 하늘은 가장 먼 곳에 붙여 빈 곳만 칠한다
+export const LATE = { pit: 4, land: 5, sky: 9 };
+export function sky(m) { m.renderOrder = LATE.sky; m.material.vertexShader = m.material.vertexShader.replace(/gl_Position = [^;]+;/, '$& gl_Position.z = gl_Position.w * .999999;'); return m; }
+// 잡음: 칸마다 정해진 값을 그림 한 장(256칸)에 적어 두고 읽는다. 점마다 네 번 셈하던 것이 한 번 읽기가 된다. 쓰는 재질에는 uNz: U.nz 를 넣는다
+const h2 = (x, y) => { const f = v => v - Math.floor(v); let a = f(x * .1031), b = f(y * .1031), c = a; const d = a * (b + 33.33) + b * (c + 33.33) + c * (a + 33.33); a += d; b += d; c += d; return f((a + b) * c); };
+{ const n = 256, a = new Uint16Array(n * n); for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) a[y * n + x] = T.DataUtils.toHalfFloat(h2(x - 128, y - 128)); const t = new T.DataTexture(a, n, n, 1028, 1016); t.wrapS = t.wrapT = 1000; t.magFilter = t.minFilter = 1006; t.needsUpdate = true; U.nz = { value: t }; }
+export const NOISE = `uniform sampler2D uNz; float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float vn(vec2 p){ vec2 i = floor(p), f = fract(p); return textureLod(uNz, (i + f * f * (3. - 2. * f) + 128.5) / 256., 0.).r; } float fb(vec2 p){ return vn(p) * .55 + vn(p * 2.1 + 7.) * .28 + vn(p * 4.3 + 3.) * .17; }`;
+// 바뀌지 않는 무늬를 그림 한 장에 한 번만 그려 두고 읽는다(굽기)
+let flat; export function print(r, w, h, frag, to, wrap, type) {
+  const mip = type === 1009, rt = new T.WebGLRenderTarget(w, h, { type, depthBuffer: false, generateMipmaps: mip, minFilter: mip ? T.LinearMipmapLinearFilter : 1006 }), s = new T.Scene(), m = new T.Mesh(new T.PlaneGeometry(2, 2), new T.ShaderMaterial({ depthTest: false, vertexShader: 'varying vec2 q; void main(){ q = position.xy; gl_Position = vec4(position.xy, 0., 1.); }', fragmentShader: frag })); m.frustumCulled = false; s.add(m); rt.texture.wrapS = wrap; rt.texture.wrapT = mip ? wrap : 1001; to.value = rt.texture;
+  const old = r.getRenderTarget(), tm = r.toneMapping; r.toneMapping = T.NoToneMapping ?? 0; r.setRenderTarget(rt); r.render(s, flat ??= new T.OrthographicCamera(-1, 1, 1, -1, 0, 1)); r.setRenderTarget(old); r.toneMapping = tm; m.geometry.dispose(); m.material.dispose();
+}
+// 이어 붙는 잡음 한 장: r 은 구름 무늬(32 칸마다 되풀이), g 는 흙먼지(64 칸마다), b 와 a 는 구름 무늬의 기울기(반 칸의 반만큼 옆과의 차이). 넓은 바닥이 점마다 셈하지 않고 읽어 쓴다
+const TILE = `varying vec2 q; float h2(vec2 p){ vec3 q = fract(vec3(p.xyx) * .1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); } float vt(vec2 p, float n){ vec2 i = floor(p), f = fract(p); f = f * f * (3. - 2. * f); vec2 a = mod(i, n), b = mod(i + 1., n); return mix(mix(h2(a), h2(vec2(b.x, a.y)), f.x), mix(h2(vec2(a.x, b.y)), h2(b), f.x), f.y); }
+  float ft(vec2 p){ return vt(p, 32.) * .55 + vt(p * 2. + 7., 64.) * .28 + vt(p * 4. + 3., 128.) * .17; } void main(){ vec2 p = q * .5 + .5; float n = ft(p * 32.); gl_FragColor = vec4(n, vt(p * 64. + 11., 64.), ft(p * 32. + vec2(.25, 0.)) - n + .5, ft(p * 32. + vec2(0., .25)) - n + .5); }`;
+U.tile = { value: null }; export function tile(r) { if (!U.tile.value) print(r, 512, 512, TILE, U.tile, 1000, 1009); }
 export const ball = new T.SphereGeometry(1, 18, 13);
 export const ballLo = new T.IcosahedronGeometry(1, 2);
 

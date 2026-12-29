@@ -1,6 +1,7 @@
 import { DurableObject } from 'cloudflare:workers';
 import { GameRoom, cleanSettings } from '../public/js/core/game.js';
 import { db, saveLesson, sweep, LIFE } from './db.js';
+import { tired } from './rest.js';
 import { ban, json, readBody, classFor, setRoom, studentBy, lookNow, woodsFor } from './ban.js';
 export { Woods } from './woods.js';
 import { part } from './video.js';
@@ -60,7 +61,6 @@ async function visit(env) {
   return json(r.results[0]);
 }
 
-const IDLE = 30 * 60e3;       // 대기실이나 결과 화면에서 30분 동안 그대로면 닫는다 (켜 둔 시간만큼 돈이 든다)
 export class Room extends DurableObject {
   constructor(ctx, env) { super(ctx, env); this.socks = new Map(); this.n = 0; ctx.blockConcurrencyWhile(async () => { this.meta = await ctx.storage.get('meta'); }); }
   live() { return this.meta && Date.now() - this.meta.at < LIFE; }
@@ -83,8 +83,10 @@ export class Room extends DurableObject {
   async stop() { clearInterval(this.iv); this.iv = null; const g = this.game; this.game = null; g?.leave(); await this.saving; }
   start() {
     this.game = new GameRoom({ settings: this.meta.settings, deal: pickQuestions, report: this.meta.cls ? r => { this.saving = this.save(r); this.ctx.waitUntil(this.saving); } : null, send: (cid, m) => { const s = JSON.stringify(m); if (cid) { this.out(this.socks.get(cid), s); if (m.t === 'moved') setTimeout(() => { try { this.socks.get(cid)?.close(4003, 'moved'); } catch {} }, 1000); } else for (const ws of this.socks.values()) this.out(ws, s); } });
-    this.iv = setInterval(() => { try { this.game.tick(); if (['lobby', 'end'].includes(this.game.rd.phase) && Date.now() - Math.max(this.game.rd.at, this.at || 0) > IDLE) for (const ws of this.socks.values()) ws.close(4006, 'idle'); } catch (e) { console.error('tick', e.stack); } }, 100);
+    this.iv = setInterval(() => { try { const g = this.game, now = Date.now(); g.tick(); if (tired(g.rd, !!g.began, now - Math.max(g.rd.at || 0, this.at || 0), now - Math.max(this.say || 0, this.at || 0))) this.nap(); } catch (e) { console.error('tick', e.stack); } }, 100);
   }
+  // 오래 쉰 방을 재운다. 잠든 기기는 닫혔다는 답을 안 보내서, 기다리지 않고 바로 멈춘다. 하던 판의 기록은 저장한다
+  nap() { const l = [...this.socks.values()], done = this.stop(); this.socks.clear(); for (const ws of l) try { ws.close(4006, 'idle'); } catch {} this.ctx.waitUntil(done); }
   out(ws, s) { try { ws?.send(s); } catch {} }
   async fetch() {
     const [client, ws] = Object.values(new WebSocketPair()); ws.accept();
@@ -98,6 +100,7 @@ export class Room extends DurableObject {
       const now = Date.now(); budget = Math.min(60, budget + (now - at) / 1000 * 30); at = now; if (--budget < 0) return;
       if (typeof e.data !== 'string' || e.data.length > 24000) return;
       let m; try { m = JSON.parse(e.data); } catch { return; }
+      if (m?.t !== 'ping' || m.a) this.say = now;           // 누가 화면을 건드렸다
       if (m?.t === 'join') { m.host = m.key === this.meta?.key; delete m.sid; if (this.meta?.cls && m.play) return this.enter(cid, m); }
       if (m?.t === 'look' && this.meta?.cls && !this.game?.clients.get(cid)?.host) return this.dress(cid);
       if (m?.t === 'close') return this.game?.clients.get(cid)?.host ? this.shut() : null;
