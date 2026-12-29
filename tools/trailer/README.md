@@ -35,5 +35,5 @@
 3. 화면 그림: `npx wrangler dev --port 8799` 와 `seed.mjs` 뒤에 `node five/cap.cjs`(`out/five/ui`), `node five/atlas.cjs`(진짜 단원 이름 320개 카드). 세트는 `out/five/` 의 `k1.png`, `r0.png`, `qr.png`, 라이브러리 카드 `lib0~8.png`, 만든 문제 카드 `make_card.png` 를 읽는다(`ui/` 의 그림에서 `pos.json` 자리대로 잘라 낸 것).
 4. 세트: `five/look.sh rep:20,60 lib:40` 으로 작게 보고 `five/all.sh` 로 모두 찍는다(`set.js`). 다시 찍은 뒤에는 `node five/max.mjs`.
 5. 합치기: `five/peek.sh 100,200,300 360 8` 로 몇 장만 보고, `node five/mix.cjs 1080 fin_five 0-1020` (`mix.js` 의 `CUT` 이 박 수, `cap` 이 자막. 맵 소개 뒤로는 박 번호에 `D` 를 더해 쓴다. `song.py` 의 `Z` 도 같다).
-6. 소리: `SID=5 python fit.py <모델 폴더> f1,…,f15` → `python five/song.py s5`(`VO` 가 말의 시각) → `v_five.mp4` 를 `v_fives5.mp4` 로 이어 두고 `renc.sh fives5 이름`. 목소리는 0~4 가 여자, 5~9 가 남자다(5 가 가장 밝고 6 이 가장 낮다). 6번을 다른 남자 목소리로 바꿔 달라고 해서 5번과 7번으로 두 판을 만들었다.
+6. 소리: `SID=5 python fit.py <모델 폴더> f1,…,f15` → `python five/song.py s5`(`VO` 가 말의 시각) → `v_five.mp4` 를 `v_fives5.mp4` 로 이어 두고 `renc.sh fives5 이름`. 목소리는 0~4 가 여자, 5~9 가 남자다(5 가 가장 밝고 6 이 가장 낮다). 사용자가 5번(밝은 남자 목소리)을 골랐다.
 첫 장면은 실사처럼 보이는 3D 이고 배경에 AI 그림이 있으니, 올릴 때 "AI로 만듦" 표시를 켠다.

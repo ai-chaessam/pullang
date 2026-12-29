@@ -42,6 +42,6 @@
 - 처음 화면 위쪽 탭은 도톰한 흰 젤리 막대다(사용자가 정함: 산만하지 않게, 살짝 입체감, 게임 이름보다 눈에 띄지 않게 작게). 탭의 작은 그림(`img/t-*.webp`)은 `tools/blender/tabs.py` 가 빚는다.
 - 링크 미리보기 그림(`public/icons/og.jpg`)은 `node tools/icons/og.cjs` 가 처음 화면 그림과 로고로 만든다. 바꾸면 `index.html` 의 `og.jpg?v=` 숫자를 올린다.
 - 처음 화면 기본 기능은 `public/js/first.js`. 파일을 바꿔 올릴 때는 `public/sw.js` 의 `CACHE` 숫자를 올린다.
-- 소개 영상: `public/video/`. 만드는 법은 `tools/trailer/README.md`. 설명 부분은 진짜 사이트 화면을 마우스가 누르는 장면이고, 더빙 없는 영상(`-n`)을 사이트에 쓴다(사용자가 정함). 더빙이 필요해지면 사용자가 고른 목소리(sid 6)를 쓰고 `credits.html` 에 컴퓨터 목소리라고 적는다. 아이폰이 재생할 수 있게 `src/video.js` 가 조각으로 잘라 준다. 새 맵을 더하면 처음 화면 포스터(`img/p-맵.webp`)도 더한다.
+- 소개 영상: `public/video/`. 만드는 법은 `tools/trailer/README.md`. 설명 부분은 진짜 사이트 화면을 마우스가 누르는 장면이고, 더빙 없는 영상(`-n`)을 사이트에 쓴다(사용자가 정함). 더빙이 필요해지면 사용자가 고른 목소리(sid 6, 릴스는 sid 5)를 쓰고 `credits.html` 에 컴퓨터 목소리라고 적는다. 아이폰이 재생할 수 있게 `src/video.js` 가 조각으로 잘라 준다. 새 맵을 더하면 처음 화면 포스터(`img/p-맵.webp`)도 더한다.
 - 처음 화면에는 학년별, 과목별 개수를 늘어놓지 않고 "5만 문제 넘게"처럼 크게 보여 준다. 숫자가 사실인지 `test/home.test.mjs` 가 확인한다.
 - 확인: `npm test`, `npx wrangler dev`
