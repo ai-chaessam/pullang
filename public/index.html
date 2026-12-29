@@ -59,10 +59,11 @@
 
 <main id="p-quiz" class="page wrap">
   <div class="qhead"><h1>어떤 퀴즈를 풀까요?</h1><div class="row"><a class="btn w s" href="#lib">라이브러리 구경하기</a><a class="btn w s" href="#make">퀴즈 직접 만들기</a></div></div>
+  <p class="mix"><b>여러 개를 골라 섞어서</b> 낼 수도 있어요. 과목이 달라도, 직접 만든 퀴즈여도 돼요.</p>
   <div class="tabs2"><div id="grades" role="group" aria-label="학년"></div><div id="subs" role="group" aria-label="과목"></div></div>
-  <div class="tools2"><div id="sems" class="seg" role="group" aria-label="학기"></div><button id="all" class="txt">이 학기 모두 고르기</button><p class="mix">여러 개 고르면 반반씩 골고루 섞여 나와요. 과목이 달라도 돼요.</p></div>
+  <div class="tools2"><div id="sems" class="seg" role="group" aria-label="학기"></div><button id="all" class="txt">이 학기 모두 고르기</button></div>
   <div id="units"></div>
-  <div class="dock"><p><span id="picked" aria-live="polite"></span> <button id="none" class="txt" hidden>모두 빼기</button></p><button id="toMaps" class="btn">맵 고르기</button></div>
+  <div class="dock"><div class="tray" id="qTray"></div><button id="toMaps" class="btn">맵 고르기</button></div>
 </main>
 
 <main id="p-make" class="page wrap"></main>
@@ -72,9 +73,9 @@
   <h1>어디에서 놀까요?</h1>
   <div id="mapList"></div>
   <section class="opts"><h2>이렇게 놀아요</h2>
-    <dl><dt>퀴즈</dt><dd><span id="mPicked"></span> <a href="#quiz">바꾸기</a></dd><dt class="forCls" hidden>누구와</dt><dd class="forCls" hidden><div id="sCls" class="seg"></div><p id="clsTip" class="hint"></p></dd><dt>문제 수</dt><dd id="sCount" class="seg"></dd><dt>한 문제 시간</dt><dd id="sTime" class="seg"></dd><dt class="forEar" hidden>듣기 문제</dt><dd class="forEar" hidden><div id="sListen" class="seg"></div><p class="hint">영어는 기기 목소리로, 음악은 악기 소리로 들려줘요.</p></dd><dt class="forFirst">답 고르기</dt><dd class="forFirst"><div id="sFirst" class="seg"></div></dd><dt>놀이 방식</dt><dd id="sMode" class="seg"></dd><dt>로봇 친구</dt><dd id="sBots" class="seg"></dd><dt>선생님</dt><dd><div id="sSeat" class="seg"></div><p class="hint">참여하면 이 화면이 선생님 말랑이를 따라가요. 문제를 푸는 동안 언제든 바꿀 수 있어요.</p></dd></dl>
+    <dl><dt>퀴즈</dt><dd><span class="picked"></span> <a href="#quiz">바꾸기</a></dd><dt class="forCls" hidden>누구와</dt><dd class="forCls" hidden><div id="sCls" class="seg"></div><p id="clsTip" class="hint"></p></dd><dt>문제 수</dt><dd id="sCount" class="seg"></dd><dt>한 문제 시간</dt><dd id="sTime" class="seg"></dd><dt class="forEar" hidden>듣기 문제</dt><dd class="forEar" hidden><div id="sListen" class="seg"></div><p class="hint">영어는 기기 목소리로, 음악은 악기 소리로 들려줘요.</p></dd><dt class="forFirst">답 고르기</dt><dd class="forFirst"><div id="sFirst" class="seg"></div></dd><dt>놀이 방식</dt><dd id="sMode" class="seg"></dd><dt>로봇 친구</dt><dd id="sBots" class="seg"></dd><dt>선생님</dt><dd><div id="sSeat" class="seg"></div><p class="hint">참여하면 이 화면이 선생님 말랑이를 따라가요. 문제를 푸는 동안 언제든 바꿀 수 있어요.</p></dd></dl>
   </section>
-  <div class="dock"><button id="try" class="btn w">혼자 해 보기</button><button id="open" class="btn">방 열기</button></div>
+  <div class="dock"><p><small>퀴즈</small> <span class="picked"></span> <a href="#quiz">바꾸기</a></p><button id="try" class="btn w">혼자 해 보기</button><button id="open" class="btn">방 열기</button></div>
 </main>
 
 <main id="p-join" class="page">

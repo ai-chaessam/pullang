@@ -20,7 +20,7 @@ function paint() {
     <div class="find"><form id="lF" role="search"><input id="lQ" type="search" maxlength="20" autocomplete="off" enterkeyhint="search" aria-label="퀴즈 찾기" placeholder="이름이나 문제로 찾기 (예: 속담)"><button class="btn s">찾기</button></form>${chips(G, 'g', f.g, g => g ? g + '학년' : '모든 학년')}${chips(['', ...SHELF_SUBS], 's', f.s, s => s || '모든 과목')}</div>
     <div class="tools2"><div class="seg" data-k="o" role="group" aria-label="보는 순서"><button type="button" data-v="" aria-pressed="true">많이 쓴 순서</button><button type="button" data-v="new" aria-pressed="false">새로 나온 순서</button><button type="button" id="lBad" data-v="bad" aria-pressed="false" hidden>신고 살펴보기</button></div></div>
     <div class="shelf" id="lL"></div><p class="foot"><button class="btn w" id="lM" hidden>더 보기</button></p><p class="hint">선생님들이 직접 만든 문제라 틀린 곳이 있을 수 있어요. 수업 전에 "문제 보기"로 살펴봐 주세요. 이상한 퀴즈는 문제 보기 창에서 신고할 수 있어요.</p>
-    <div class="dock"><p></p><button class="btn" id="lGo">맵 고르기</button></div>`;
+    <div class="dock"><div class="tray"></div><button class="btn" id="lGo">맵 고르기</button></div>`;
   $$('#p-lib .seg').forEach(s => s.onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = s.dataset.k, v = b.dataset.v; f[k] = k === 'g' ? +v : v; s.querySelectorAll('button').forEach(x => x.ariaPressed = x === b); f.p = 0; load(); });
   const find = () => { clearTimeout(timer); const q = $('#lQ').value.trim(); if (q === f.q) return; f.q = q; f.p = 0; load(); }; $('#lF').onsubmit = e => { e.preventDefault(); find(); }; $('#lQ').oninput = () => { clearTimeout(timer); timer = setTimeout(find, 500); };
   $('#lM').onclick = e => hold(e.target, () => { f.p++; return load(true); }); $('#lGo').onclick = () => ctx.go('maps');
@@ -33,7 +33,7 @@ async function load(add) {
   $('#lL').innerHTML = l.length ? l.map(card).join('') : `<section class="none"><h2>${f.o === 'bad' ? '들어온 신고가 없어요' : '아직 이런 퀴즈가 없어요'}</h2>${f.o === 'bad' ? '' : '<p>다른 말로 찾아보거나, 처음으로 만들어서 나누어 주세요.</p><a class="btn s" href="#make-new">퀴즈 만들기</a>'}</section>`; marks();
 }
 const marks = () => $$('#lL article').forEach(a => { const on = ctx.own.on(sid(a.dataset.id)), b = a.querySelector('button'); a.classList.toggle('on', on); b.textContent = on ? '골랐어요' : '고르기'; b.classList.toggle('y', on); b.ariaPressed = on; });
-const dock = () => { marks(); const t = ctx.own.title(); $('#p-lib .dock p').textContent = t || '퀴즈를 하나 이상 골라 주세요'; $('#lGo').disabled = !t; };
+const dock = () => { marks(); ctx.own.tray($('#p-lib .tray'), dock); $('#lGo').disabled = !ctx.own.any(); };
 // 처음 쓸 때만 쓰인 수를 센다
 const used = id => { const u = store.get('malang.used', []); if (u.includes(id)) return; store.set('malang.used', [...u, id].slice(-300)); api(`shelf/${id}/use`, 'POST', {}).catch(() => {}); };
 async function pick(id, o) {
