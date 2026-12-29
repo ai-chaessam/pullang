@@ -111,14 +111,30 @@ def body(name, seg, up, down, dent=None):
     for y in ys: r = prof(y); rows.append([put(V((math.sin(j / seg * 2 * pi) * W * r, y, math.cos(j / seg * 2 * pi) * D * r))) for j in range(seg)])
     r = prof(.004); rows.append([k.add(V((math.sin(j / seg * 2 * pi) * W * r * .55, 0, math.cos(j / seg * 2 * pi) * D * r * .55)), WHITE, 0) for j in range(seg)]); b = k.add(V((0, 0, 0)), WHITE, 0); rows.append([b] * seg); k.grid(rows); k.done(name)
 body('body', 36, 10, 6)
-HOLES = [(skin(V(p)), r) for p, r in [((-.3, .95, .35), .15), ((.05, 1.08, .15), .1), ((.42, .82, .32), .1), ((-.62, .6, .25), .1), ((-.42, .2, .45), .085), ((.62, .55, -.1), .14), ((-.2, .98, -.35), .13), ((.3, .75, -.5), .16), ((-.35, .5, -.5), .14), ((.1, .3, -.6), .1), ((-.66, .4, -.2), .12), ((.5, .28, -.4), .1), ((.12, .84, .45), .06)]]
-def holes(p):
-    dn, sh = 0, 0
+# 치즈 구멍: 크고 동그란 것 몇 개만. 공으로 파내서 가장자리가 또렷하다
+HOLES = [(skin(V(p)), r) for p, r in [((-.40, .90, .34), .155), ((.40, .92, .30), .100), ((.62, .74, .22), .060), ((.72, .56, -.16), .150), ((-.70, .50, -.02), .110), ((-.36, .84, -.42), .160), ((.36, .62, -.52), .200), ((-.30, .36, -.58), .125), ((.10, .24, -.64), .070)]]
+def cheese():
+    import bmesh
+    body('cheese_body', 64, 18, 8); o = bpy.data.objects['cheese_body']; m = o.data; b = bmesh.new(); b.from_mesh(m); bmesh.ops.remove_doubles(b, verts=b.verts, dist=1e-5); bmesh.ops.recalc_face_normals(b, faces=b.faces); b.to_mesh(m); b.free(); to = lambda p: (p[0], -p[2], p[1]); cut = []
     for c, r in HOLES:
-        d = (p - c).length / r
-        if d < 1.15: t = min(1, max(0, (1.15 - d) / .5)); e = t * t * (3 - 2 * t); dn = max(dn, r * .55 * e); sh = max(sh, e)
-    return p - normal(p) * dn if dn else p, mixc(WHITE, (.72, .42, .12), sh * .85)
-body('cheese_body', 92, 27, 12, holes)
+        q = c + normal(c) * r * .42; bpy.ops.mesh.primitive_uv_sphere_add(segments=26, ring_count=16, radius=r * 1.085, location=to(q), rotation=V(to(normal(c))).to_track_quat('Z', 'Y').to_euler()); u = bpy.context.object; cut.append(u); d = o.modifiers.new('h', 'BOOLEAN'); d.operation = 'DIFFERENCE'; d.solver = 'EXACT'; d.object = u
+    e = bpy.data.meshes.new_from_object(o.evaluated_get(bpy.context.evaluated_depsgraph_get())); k = Clay(); at = {}; N = []; e.calc_loop_triangles()
+    for u in cut: bpy.data.objects.remove(u)
+    bpy.data.objects.remove(o); bpy.data.meshes.remove(m)
+    def put(p, h):                        # 겉과 구멍 안은 점을 따로 두어 가장자리가 또렷하다
+        g = (round(p.x, 5), round(p.y, 5), round(p.z, 5), h)
+        if g not in at:
+            if h < 0: at[g] = k.add(p, WHITE, 0); N.append(normal(p) if p.y > .02 else V((0, -1, 0)))
+            else: c, r = HOLES[h]; n = normal(c); t = max(0, min(1, -(p - c).dot(n) / (r * .665))); at[g] = k.add(p, mixc((1, .90, .72), (.80, .54, .32), t ** .8), 0); N.append((c + n * r * .42 - p).normalized())
+        return at[g]
+    for t in e.loop_triangles:
+        P = [V((v.x, v.z, -v.y)) for v in (e.vertices[i].co for i in t.vertices)]; mid = sum(P, V((0, 0, 0))) / 3; h = -1
+        for i, (c, r) in enumerate(HOLES):
+            if all(abs((p - c - normal(c) * r * .42).length - r * 1.085) < r * .03 for p in P) and (mid - C0).length < (skin(mid) - C0).length * .999: h = i
+        k.f.append([put(p, h) for p in P])
+    k.done('cheese'); o = bpy.data.objects['cheese']; m = o.data; o.name = m.name = 'cheese_body';      # 이름을 나중에 붙인다. done 이 면을 뒤집지 않게
+    m.normals_split_custom_set_from_vertices([(n.x, -n.z, n.y) for n in N])
+cheese()
 k = Clay(); k.ball((0, 0, 0), (.165, .115, .19), WHITE, 0); k.done('foot')
 k = Clay(); k.ball((0, -.07, 0), (.125, .175, .14), WHITE, 0); k.done('arm')
 
@@ -208,15 +224,13 @@ k = Clay(); face(k, 'angry', 'angry', 'smirk')
 for s in (-1, 1): b = skin(V((s * .5, .93, .02)), .93); k.ball(b + V((s * .035, .1, 0)), (.185, .2, .11), WHITE, 0, (0, 0, -s * .3), 16, 10, fn=lambda q: (q.x * (1 - max(-.2, q.y) * .82), q.y, q.z * (1 - max(-.2, q.y) * .8)))
 k.done('glitter_out')
 
-k = Clay(); eye(k, -1); eye(k, 1); mouth(k, 'tongue'); CH = lin('#ffc93c')
-def melt(j, i):                            # 녹아 흘러내린 치즈 줄기
-    return None
-for x0, y0, x1, z1, w in [(.50, .80, .60, .50, .055), (.60, .72, .74, .40, .05), (.42, .30, .44, .56, .035)]:
-    a, b = skin(V(front(x0, y0)) if x0 < .56 else V((.6, .72, .25))), V((x1, .03, z1)); P = []
-    for i in range(11):
-        t = i / 10; q = a.lerp(b, t); m = skin(q) if field(q) < 1.03 else q; P.append(m + (normal(m) * .012 if field(q) < 1.03 else V((0, 0, 0))) + V((0, 0, .015 * math.sin(t * pi))))
-    k.tube(P, lambda t, w=w: w * (1.05 - .5 * math.sin(t * pi) + .55 * t ** 6), WHITE, 0, 10)
-k.ball((.60, .035, .47), (.27, .045, .15), WHITE, 0, (0, .5, 0), 18, 7); k.done('cheese_out')
+k = Clay(); face(k, 'open', 'open', 'open'); k.done('cheese_out')
+# 치즈 위에 앉은 꼬마 생쥐. 꼬리는 치즈 뒤로 늘어뜨린다
+k = Clay(); MG, MP = lin('#c9d3e4'), lin('#ff9fb0'); m0 = V((.06, H + .10, -.02))
+k.ball(m0, (.150, .135, .165), MG, 1, (0, 0, 0), 20, 13, fn=lambda q: (q.x * (1 - .20 * max(0, q.z)), q.y * (1 - .16 * max(0, q.z)), q.z * 1.04))
+for t in (-1, 1): e_ = m0 + V((t * .112, .125, -.015)); k.ball(e_, (.092, .092, .032), MG, 1, (0, t * .25, -t * .2), 16, 9); k.ball(e_ + V((t * .006, -.002, .018)), (.064, .064, .022), MP, 1, (0, t * .25, -t * .2), 14, 7); k.ball(m0 + V((t * .056, .036, .134)), (.017, .021, .012), INK, 1, (0, 0, 0), 10, 7); k.ball(m0 + V((t * .092, -.018, .116)), (.024, .016, .010), MP, 1, (0, t * .6, 0), 8, 5); k.ball(m0 + V((t * .060, -.098, .120)), (.034, .026, .038), MP, 1, (0, 0, 0), 10, 7)
+k.ball(m0 + V((0, .002, .168)), (.022, .017, .016), MP, 1, (0, 0, 0), 10, 7)
+P = [skin(V((.06 + .16 * math.sin(t * 5.2), H - .06 - .52 * t ** 1.5, -.14 - .42 * t ** .7))) for t in [i / 22 for i in range(23)]]; k.tube([p + normal(p) * .018 for p in P], lambda t: .024 - .013 * t, MP, 1, 8); k.done('cheese_top')
 
 k = Clay(); face(k, 'angry', 'angry', 'frown')
 for s in (-1, 1): b = skin(V((s * .5, .95, .0)), .96); k.ball(b + V((s * .06, .07, 0)), (.165, .165, .085), WHITE, 0, (0, 0, 0), 16, 10); k.ball(b + V((s * .065, .07, .055)), (.1, .1, .045), (.72, .62, .62), 0, (0, 0, 0), 12, 7)

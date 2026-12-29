@@ -11,7 +11,7 @@ const LOOK = { star: [.16, 0], flower: [.14, 0], fish: [.14, 0], mochi: [1, 3], 
 const LIMB = { galaxy: ['#1a1670', .72], cloud: ['#ffffff', .66], fox: ['#54291d', .93], panda: ['#2c2833', .97], bee: ['#3b2418', .95], capy: ['#5a3a26', .45] };      // 손발이 몸 색과 다른 말랑이
 const BELLY = { galaxy: ['#241a86', .8], cloud: ['#ffffff', .66], fox: ['#fff0dc', .2], shark: ['#eaf6ff', .3], cat: ['#ffc48a', .25] };      // 커져서 속이 비칠 때 안쪽 젤리의 색
 const tint = o => Object.fromEntries(Object.entries(o).map(([k, [c, a]]) => [k, [new T.Color(c), a]])), LC = tint(LIMB), SC = tint(BELLY);
-const TALL = { cloud: .2, unicorn: .16, dino: .08, fox: .04, capy: .28, shark: .28, bee: .14 };      // 머리 위가 높은 말랑이는 이름표를 그만큼 올린다
+const TALL = { cheese: .2, cloud: .2, unicorn: .16, dino: .08, fox: .04, capy: .28, shark: .28, bee: .14 };      // 머리 위가 높은 말랑이는 이름표를 그만큼 올린다
 const GEL = { star: 1, flower: 1, fish: 1, glitter: 1 };   // 속이 비쳐서 안쪽 면도 그리는 말랑이
 const MAW = .27, FLAT = [0, 0], MAX = 60, GREY = new T.Color('#9fb2b6'), PALE = new T.Color('#eafcff');
 export const EMOTE_TEXT = ['하하!', '좋아!', '도와줘~', '메롱~', '미안!', '최고야!', '안녕!', '이리 와!', '같이 놀자!'];
