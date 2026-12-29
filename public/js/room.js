@@ -217,7 +217,7 @@ async function boot() {
   $('#bDress').onclick = $('#dressE').onclick = () => dress();
   $('#awayGo').onclick = () => { away(true); $('#away').hidden = false; play.net?.again?.(); }; $('#awayNo').onclick = exit;
   $('#lateQr').onclick = () => { sheet(`<h2>중간에 들어와도 돼요</h2><div class="bigqr late">${qrSvg(info.url, '방에 들어오는 QR 코드')}<div><p class="lateCode">${info.cls ? '우리 반 코드' : '방 코드'}<b>${info.cls?.code || info.code}</b></p><p>튕긴 친구는 같은 기기로 이 QR을 찍으면 하던 점수로 이어서 해요.</p></div></div><div class="row"><button class="btn s" data-x>닫기</button></div>`); };
-  $('#invite').onclick = () => share(info.cls ? `${info.cls.name}, 풀랑말랑 방이 열렸어요! 지금 들어와요` : '풀랑말랑 방이 열렸어요! 지금 같이 해요', info.url); $('#copy').onclick = () => copy(info.url, '들어오는 주소를 복사했어요');
+  $('#shutW').onclick = shutWoods; $('#invite').onclick = () => share(info.cls ? `${info.cls.name}, 풀랑말랑 방이 열렸어요! 지금 들어와요` : '풀랑말랑 방이 열렸어요! 지금 같이 해요', info.url); $('#copy').onclick = () => copy(info.url, '들어오는 주소를 복사했어요');
   await document.fonts.load('40px Jalnan', '12').catch(() => {}); stage.av.redraw();
   // (글자를 '12' 로 부르는 까닭: 한글로 부르면 두 조각을 다 받는다. css/fonts.css) 이름에 드문 글자가 있으면 글꼴 조각이 나중에 온다. 그때 이름표와 숲 간판을 다시 그린다
   document.fonts.addEventListener?.('loadingdone', () => { stage.av.redraw(); if (stage.woods) stage.woods.name = ''; });
@@ -225,11 +225,13 @@ async function boot() {
 }
 // 옷장을 연다. 우리 반 학생(key)이 바꾼 것은 서버가 저장해 두었으니, 방에는 바뀌었다고만 알린다
 function dress(done) {
-  input.on = false; const net = play.net; Closet.open(stage, Sound, { key, tell: l => { if (l && net) { net.send({ t: 'look', ...l }); if (net.hello) Object.assign(net.hello, l); } else net?.send({ t: 'look' }); }, done: done || (() => { input.on = player(); stage.cut = true; }) });
+  input.on = false; const net = play.net; const p = play.people.get(play.id); Closet.open(stage, Sound, { key, look: p && { kind: p.kind, hue: p.hue }, tell: l => { if (l && net) { net.send({ t: 'look', ...l }); if (net.hello) Object.assign(net.hello, l); } else net?.send({ t: 'look' }); }, done: done || (() => { input.on = player(); stage.cut = true; }) });
 }
 // 대기실에서, 숲에 몇 명이 있는지 물어본다. 학생이 들어올 때마다 다시 묻되 5초에 한 번을 넘지 않는다
+// 선생님이 숲 안에서 숲을 닫는다. 닫히면 서버가 모두를 내보내고, state('closed') 로 이 화면도 나온다
+function shutWoods() { sheet('<h2>숲을 닫을까요?</h2><p>숲에서 놀던 학생도 모두 나오게 돼요. 언제든 다시 열 수 있어요.</p><div class="row"><button class="btn s" id="shutGo">숲 닫기</button><button class="btn w s" data-x>더 놀기</button></div>'); $('#shutGo').onclick = e => hold(e.target, async () => { info.shut = true; try { await api(`classes/${info.wood}/woods`, 'POST', { min: 0 }); } catch { if (info) info.shut = false; toast('숲을 닫지 못했어요. 잠시 뒤에 다시 눌러 주세요'); } $('#dlg').close(); }); }
 let askedAt = 0; async function woodsN(now) { const id = info?.cls?.id; if (!id || play.rd.phase !== 'lobby' || (!now && Date.now() - askedAt < 5000)) return; askedAt = Date.now(); let r = null; try { r = await api(`classes/${id}/woods`); } catch {} if (info?.cls?.id !== id || !r) return; $('#callAll').hidden = !r.until; $('#callAll').textContent = r.n ? `우리 반 부르기 (숲에 ${r.n}명)` : '우리 반 부르기'; }
-function begin(r, back, k = null) { Closet.shut(); key = k; Sound.as(r === 'woods' || r === 'closet' ? 'student' : r); body.classList.remove('fly'); $('#says').hidden = true; $('#callAll').hidden = true; $('#exit').textContent = r === 'woods' || r === 'woodtv' ? '숲에서 나가기' : '그만하기'; Sound.unlock(); $('#snd').textContent = Sound.label(); play.close(); party = null; info = null; body.classList.remove('live'); role = r; leave = back; running = true; body.dataset.role = r; body.dataset.phase = 'lobby'; stage.cut = true; input.on = player(); $('#score').textContent = r === 'student' || r === 'solo' ? '0점' : ''; ui.item(null, 0); $('#qText').innerHTML = ''; view(wild() ? 'woods' : 'lobby'); if (wild()) body.dataset.map = 'woods'; }
+function begin(r, back, k = null) { Closet.shut(); key = k; Sound.as(r === 'woods' || r === 'closet' ? 'student' : r); body.classList.remove('fly'); $('#says').hidden = $('#callAll').hidden = $('#shutW').hidden = true; $('#exit').textContent = r === 'woods' || r === 'woodtv' ? '숲에서 나가기' : '그만하기'; Sound.unlock(); $('#snd').textContent = Sound.label(); play.close(); party = null; info = null; body.classList.remove('live'); role = r; leave = back; running = true; body.dataset.role = r; body.dataset.phase = 'lobby'; stage.cut = true; input.on = player(); $('#score').textContent = r === 'student' || r === 'solo' ? '0점' : ''; ui.item(null, 0); $('#qText').innerHTML = ''; view(wild() ? 'woods' : 'lobby'); if (wild()) body.dataset.map = 'woods'; }
 let slept = false;      // 결과 화면을 보는 동안 방이 잠들었다(state)
 export function exit() { if (!leave) return; const f = leave; leave = null; slept = false; Closet.shut(); running = false; clearTimeout(awayT); $('#away').hidden = true; if (role === 'student') Again.leave(); Sound.hush(); Sound.scene(null); info = null; body.classList.remove('live'); input.on = false; play.close(); f(); }
 const shut = () => { if (role === 'host') { play.net.send({ t: 'close' }); sessionStorage.removeItem('malang.room'); setTimeout(exit, 120); } else exit(); };      // 선생님이 나가면 방도 닫는다
@@ -246,7 +248,7 @@ const state = s => {
   // 결과 화면을 보는 동안 방이 잠들었다: 결과는 그대로 두고, 선생님이 단추를 누르면 다시 연다. 학생은 QR이나 "다시 들어가기"로 돌아온다
   if (s === 'idle' && !wild() && play.rd.phase === 'end') { slept = role === 'host'; toast('오래 쉬어서 연결을 쉬고 있어요. 결과는 계속 볼 수 있어요'); return slept ? 'nap' : ''; }
   if (s === 'open') { const back = slept; slept = false; away(false); if (back) toast('방을 다시 열었어요. 학생들이 들어오면 시작해 주세요'); return; } if (s === 'retry' || s === 'wait') return away(true, s === 'wait'); sessionStorage.removeItem('malang.room'); if (role === 'student') Again.forget();
-  toast(s === 'closed' ? (wild() ? '숲속 마을이 문을 닫았어요. 다음에 또 만나요' : '선생님이 방을 닫았어요') : s === 'idle' ? (wild() ? '오래 쉬어서 숲에서 나왔어요. 다시 들어갈 수 있어요' : '오래 쉬어서 방을 닫았어요') : s === 'none' ? '방을 찾지 못했어요. 코드를 다시 봐 주세요' : '연결이 끊어졌어요'); exit();
+  toast(s === 'closed' ? (wild() ? info?.shut ? '숲을 닫았어요' : '숲속 마을이 문을 닫았어요. 다음에 또 만나요' : '선생님이 방을 닫았어요') : s === 'idle' ? (wild() ? '오래 쉬어서 숲에서 나왔어요. 다시 들어갈 수 있어요' : '오래 쉬어서 방을 닫았어요') : s === 'none' ? '방을 찾지 못했어요. 코드를 다시 봐 주세요' : '연결이 끊어졌어요'); exit();
 };
 
 // 선생님이 말랑이로 끼어들거나 구경으로 돌아간다. 서버가 정하고 welcome 으로 알려 준다
@@ -266,7 +268,7 @@ export async function host(room, settings, back, seat = false) {
 // 우리 반 숲속 마을에 들어간다. goRoom(방 코드)은 선생님이 불렀을 때 부른다
 export async function woods(code, key, back, goRoom) { await boot(); begin('woods', back, key); info = { go: goRoom }; $('#wName').textContent = '우리 반'; html($('#wInfo'), ''); play.open(new RoomNet(code, { key }, m => play.on(m), state, `woods/${code}/ws`)); }
 // 선생님이 큰 화면으로 숲을 구경하거나(play 없음), 말랑이가 되어 들어간다
-export async function woodsTv(cls, back, join) { await boot(); begin(join ? 'woods' : 'woodtv', back); info = {}; $('#wName').textContent = cls.name; html($('#wInfo'), ''); play.open(new RoomNet(cls.code, join ? { play: true, ...face() } : {}, m => play.on(m), state, `woods/${cls.id}/watch`)); }
+export async function woodsTv(cls, back, join) { await boot(); begin(join ? 'woods' : 'woodtv', back); info = { wood: cls.id }; $('#shutW').hidden = false; $('#wName').textContent = cls.name; html($('#wInfo'), ''); play.open(new RoomNet(cls.code, join ? { play: true, ...face() } : {}, m => play.on(m), state, `woods/${cls.id}/watch`)); }
 export async function student(code, look, back, again) { await boot(); begin('student', back, look.skey || null); const token = await Again.enter(code, look, again); if (!leave) return; play.open(new RoomNet(code, { play: true, token, ...look, ...(!look.skey && Closet.now()) }, m => play.on(m), state)); }
 // 방에 들어가지 않고 옷장만 연다 (우리 반 화면에서)
 export async function closet(k, back) { await boot(); begin('closet', back, k); view('closet'); dress(exit); }

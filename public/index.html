@@ -58,6 +58,7 @@
 </main>
 
 <main id="p-quiz" class="page wrap">
+  <a class="back" id="qBack" href="#home">← 처음 화면으로 돌아가기</a>
   <div class="qhead"><h1>어떤 퀴즈를 풀까요?</h1><div class="row"><a class="btn w s" href="#lib">라이브러리 구경하기</a><a class="btn w s" href="#make">퀴즈 직접 만들기</a></div></div>
   <p class="mix"><b>여러 개를 골라 섞어서</b> 낼 수도 있어요. 과목이 달라도, 직접 만든 퀴즈여도 돼요.</p>
   <div class="tabs2"><div id="grades" role="group" aria-label="학년"></div><div id="subs" role="group" aria-label="과목"></div></div>
@@ -70,6 +71,7 @@
 <main id="p-lib" class="page wrap"></main>
 
 <main id="p-maps" class="page wrap">
+  <a class="back" id="mBack" href="#quiz">← 퀴즈 고르는 화면으로 돌아가기</a>
   <h1>어디에서 놀까요?</h1>
   <div id="mapList"></div>
   <section class="opts"><h2>이렇게 놀아요</h2>
@@ -97,14 +99,14 @@
 
 <section id="room">
   <canvas id="gl" aria-label="뽑기 기계 안의 말랑이들"></canvas>
-  <div id="lobby" class="panel"><div id="qr"></div><div><p id="codeName">방 코드</p><strong id="code"></strong><p id="roomNote"></p><p id="inCount" role="status"></p><button id="start" class="btn l">시작하기</button><button id="seatL" class="btn y s">선생님도 참여하기</button><button id="callAll" class="btn y s" hidden>우리 반 부르기</button><button id="invite" class="btn w s">지금 같이 하기</button><button id="copy" class="txt">주소 복사하기</button></div></div>
+  <div id="lobby" class="panel"><div id="qr"></div><div><p id="codeName">방 코드</p><strong id="code"></strong><p id="roomNote"></p><p id="inCount" role="status"></p><button id="callAll" class="btn y s" hidden>우리 반 부르기</button><button id="start" class="btn l">시작하기</button><div class="row"><button id="seatL" class="btn y s">선생님도 참여하기</button><button id="invite" class="btn w s">지금 같이 하기</button></div><button id="copy" class="txt">주소 복사하기</button></div></div>
   <p id="wait">선생님이 시작하면 출발해요. 먼저 몸을 풀어 보세요!</p>
   <div id="inky" aria-hidden="true"><svg viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0 0H100V22C92 30 90 20 84 26 80 32 82 44 77 43 72 42 75 28 68 24 60 20 58 30 53 26 47 21 45 14 38 18 31 22 33 36 28 37 22 38 25 26 18 25 10 24 8 34 0 30Z"/><path d="M0 100V74C7 70 9 78 15 76 21 74 19 63 24 64 29 65 26 77 33 80 41 83 47 79 52 84 58 89 64 78 70 79 76 80 75 68 81 68 87 68 85 80 92 78 96 77 98 72 100 72V100Z"/><circle cx="14" cy="50" r="3.4"/><circle cx="88" cy="55" r="4.2"/><circle cx="70" cy="56" r="2"/><circle cx="33" cy="57" r="2.4"/></svg></div>
   <div id="dread" aria-hidden="true"></div><ol id="tops" hidden></ol><canvas id="globe" width="200" height="200" aria-hidden="true" hidden></canvas><div id="blind" aria-hidden="true"><b></b><p>눈을 감고 세고 있어요</p></div>
   <div id="card"><div class="top"><span id="qNo"></span><span id="score"></span></div><div class="track"><i id="bar"></i></div><p id="ask" role="status"></p><p id="qText"></p><ol id="choices"></ol><p id="why" hidden></p></div>
   <div id="big" aria-live="polite"></div>
   <div id="wood"><b id="wName"></b><p id="wInfo" role="status"></p></div><div id="says" class="panel" hidden></div>
-  <div class="tools"><button id="bDress"><i class="wpic" style="background-position:20% 33.333%"></i>꾸미기</button><button id="snd">소리 끄기</button><button id="bSay">말하기</button><button id="lateQr">들어오기 QR 보기</button><button id="exit">그만하기</button></div>
+  <div class="tools"><button id="bDress"><i class="wpic" style="background-position:20% 33.333%"></i>꾸미기</button><button id="snd">소리 끄기</button><button id="bSay">말하기</button><button id="lateQr">들어오기 QR 보기</button><button id="shutW" hidden>숲 닫기</button><button id="exit">그만하기</button></div>
   <div class="ctl"><button id="seat" class="btn y s">참여하기</button><button id="hold" class="btn w s">잠깐 멈추기</button><button id="next" class="btn s">다음 문제로 가기</button></div>
   <div id="stick"><div class="base"><div class="nub"></div></div></div>
   <div class="kacts"><button id="kItem" hidden><img alt=""><span></span></button><button id="kBoost">부스터<em></em></button><button id="kDrift">드리프트</button></div>

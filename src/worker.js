@@ -4,6 +4,7 @@ import { db, saveLesson, sweep, LIFE } from './db.js';
 import { tired } from './rest.js';
 import { ban, json, readBody, classFor, setRoom, studentBy, lookNow, woodsFor } from './ban.js';
 export { Woods } from './woods.js';
+export { Safe } from './safe.js';
 import { part } from './video.js';
 import { pickQuestions } from './quiz/bank.js';
 import { look, pack } from './quiz/serve.js';

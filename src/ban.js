@@ -1,11 +1,12 @@
 // 우리 반: 선생님이 반과 학생, 수업 기록을 다루고, 학생이 반에 등록하는 길
 import { db, dropClasses, LIFE } from './db.js';
-import { verifyGoogle, login, logout, teacherOf, secret, hash } from './auth.js';
+import { verifyGoogle, login, logout, teacherOf, secret } from './auth.js';
 import { KINDS, HUES, BEST_HUE, cleanName } from '../public/js/core/game.js';
 import { ITEM, GIFT, cleanWear, listOf } from '../public/js/core/wear.js';
 import { draft, ready } from '../public/js/core/own.js';
 import { shelf, unfit } from './shelf.js';
 import { redo, doneOf } from './redo.js';
+import { keyOf, lock, unlock } from './names.js';
 
 const MAX_CLASS = 20, MAX_NO = 60, MAX_QUIZ = 100;
 export const json = (o, s = 200, h = {}) => Response.json(o, { status: s, headers: { 'cache-control': 'no-store', ...h } });
@@ -65,52 +66,28 @@ export async function ban(req, env, p, live, woods) {
   if (a === 'logout' && M === 'POST') return json({ ok: true }, 200, await logout(env, req));
   const me = await teacherOf(env, req), admin = !!me && String(me) === String(env.ADMIN || '');
   if (a === 'shelf') return shelf(req, { d, M, id, sub, me, body, now, admin });
-  if (a === 'teacher' && M === 'GET') return json({ in: !!me, ...(admin && { admin }), gid: env.GOOGLE_CLIENT_ID || '', vault: me ? await vaultOf(d, me) : null, classes: me ? (await d.prepare('SELECT c.id, c.name, c.code, (SELECT COUNT(*) FROM students s WHERE s.class = c.id) AS n FROM classes c WHERE teacher = ?1 ORDER BY id').bind(me).all()).results : [] });
+  if (a === 'teacher' && M === 'GET') return json({ in: !!me, ...(admin && { admin }), gid: env.GOOGLE_CLIENT_ID || '', classes: me ? (await d.prepare('SELECT c.id, c.name, c.code, (SELECT COUNT(*) FROM students s WHERE s.class = c.id) AS n FROM classes c WHERE teacher = ?1 ORDER BY id').bind(me).all()).results : [] });
   if (!me) return no(401, 'login');
-  if (a === 'teacher' && !id && M === 'DELETE') { for (const w of (await d.prepare('SELECT w.class FROM woods w JOIN classes c ON c.id = w.class WHERE c.teacher = ?1').bind(me).all()).results) await woods(w.class).open(w.class, '', 0); await d.batch([...dropClasses(d, 'teacher = ?1', me), d.prepare('DELETE FROM sessions WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM vaults WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM flags WHERE teacher = ?1 OR quiz IN (SELECT id FROM quizzes WHERE teacher = ?1)').bind(me), d.prepare('DELETE FROM shelf WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM quizzes WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM teachers WHERE id = ?1').bind(me)]); return json({ ok: true }, 200, await logout(env, req)); }
+  if (a === 'teacher' && !id && M === 'DELETE') { for (const w of (await d.prepare('SELECT w.class FROM woods w JOIN classes c ON c.id = w.class WHERE c.teacher = ?1').bind(me).all()).results) await woods(w.class).open(w.class, '', 0); await d.batch([...dropClasses(d, 'teacher = ?1', me), d.prepare('DELETE FROM sessions WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM flags WHERE teacher = ?1 OR quiz IN (SELECT id FROM quizzes WHERE teacher = ?1)').bind(me), d.prepare('DELETE FROM shelf WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM quizzes WHERE teacher = ?1').bind(me), d.prepare('DELETE FROM teachers WHERE id = ?1').bind(me)]); return json({ ok: true }, 200, await logout(env, req)); }
 
-  // 이름 비밀번호: 잠긴 열쇠만 맡는다. 처음 정하기, 비밀번호만 바꾸기(was 는 예전 salt), 이름을 지우고 새로 정하기(reset)
-  if (a === 'teacher' && id === 'vault') {
-    const drop = d.prepare('DELETE FROM rolls WHERE class IN (SELECT id FROM classes WHERE teacher = ?1)').bind(me);
-    if (M === 'DELETE') { await d.batch([drop, d.prepare('DELETE FROM vaults WHERE teacher = ?1').bind(me)]); return json({ ok: true }); }
-    if (M !== 'POST') return no(404, 'none');
-    // 번호가 맞을 때만 잠긴 열쇠를 내준다. 다섯 번 틀리면 10분, 그 뒤로는 틀릴 때마다 두 배씩(하루까지) 막는다
-    if (sub === 'open') {
-      const r = await d.prepare('UPDATE vaults SET fails = CASE WHEN proof = ?2 THEN 0 ELSE fails + 1 END, until = CASE WHEN proof = ?2 OR fails < 4 THEN 0 ELSE ?3 + MIN(86400000, 600000 << MIN(fails - 4, 8)) END WHERE teacher = ?1 AND until <= ?3 RETURNING kid, wrap, proof = ?2 AS ok, until').bind(me, await hash(String(body.proof || '')), now).first();
-      return r?.ok ? json({ kid: r.kid, wrap: r.wrap }) : !r && !await vaultOf(d, me) ? no(409, 'vault') : !r || r.until ? no(429, 'wait') : no(403, 'pin');
-    }
-    const v = [body.kid, body.salt, body.wrap, body.proof]; if (![22, 22, 80, 43].every((n, i) => typeof v[i] === 'string' && v[i].length === n && !/[^\w-]/.test(v[i]))) return no(400, 'vault'); v[3] = await hash(v[3]);
-    if (body.reset) { await d.batch([drop, d.prepare('INSERT OR REPLACE INTO vaults (teacher, kid, salt, wrap, proof) VALUES (?1, ?2, ?3, ?4, ?5)').bind(me, ...v)]); return json({ ok: true }); }
-    const r = body.was ? d.prepare('UPDATE vaults SET salt = ?3, wrap = ?4, proof = ?5, fails = 0, until = 0 WHERE teacher = ?1 AND kid = ?2 AND salt = ?6 RETURNING kid').bind(me, ...v, String(body.was)) : d.prepare('INSERT INTO vaults (teacher, kid, salt, wrap, proof) VALUES (?1, ?2, ?3, ?4, ?5) ON CONFLICT (teacher) DO NOTHING RETURNING kid').bind(me, ...v);
-    return await r.first() ? json({ ok: true }) : no(409, 'vault');
-  }
   if (a === 'classes' && !id && M === 'POST') {
     const name = clean(body.name, 20); if (!name) return no(400, 'name');
     if ((await d.prepare('SELECT COUNT(*) AS n FROM classes WHERE teacher = ?1').bind(me).first()).n >= MAX_CLASS) return no(409, 'many');
-    for (let i = 0; i < 8; i++) { const code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000), r = await d.prepare('INSERT INTO classes (teacher, name, code, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (code) DO NOTHING RETURNING id, name, code').bind(me, name, code, now).first(); if (r) return json(r); }
+    for (let i = 0; i < 8; i++) { const code = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000), r = await d.prepare('INSERT INTO classes (teacher, name, code, at) VALUES (?1, ?2, ?3, ?4) ON CONFLICT (code) DO NOTHING RETURNING id, name, code').bind(me, name, code, now).first(); if (r) { const l = listed(body.names), to = last(l); if (to) try { await fill(env, d, r.id, to, l, now); } catch (e) { await d.batch(dropClasses(d, 'id = ?1', r.id)); throw e; } return json(r); } }      // 이름을 못 넣었으면 반도 만들지 않은 것으로 돌린다
     return no(503, 'busy');
   }
   const n = /^\d{1,12}$/.test(id || '') ? +id : 0;
   if (a === 'classes' && n) {
     const c = await d.prepare('SELECT id, name, code, open FROM classes WHERE id = ?1 AND teacher = ?2').bind(n, me).first(); if (!c) return no(404, 'none');
     if (sub === 'students' && M === 'POST') {
-      const to = num(body.to); if (!to) return no(400, 'to');
-      const st = d.prepare("INSERT INTO students (class, no, nick, kind, hue, key, at) VALUES (?1, ?2, '', ?3, ?4, ?5, ?6) ON CONFLICT (class, no) DO NOTHING");
-      await d.batch(Array.from({ length: to }, (_, i) => { const k = KINDS[i % KINDS.length]; return st.bind(n, i + 1, k, BEST_HUE[k], secret(12), now); })); return json({ ok: true });
-    }
-    // 잠근 명렬표. was 는 이 기기가 마지막으로 본 판. 다른 기기가 먼저 바꿨으면 거절한다
-    if (sub === 'roll' && M === 'GET') return json(await rollOf(d, n));
-    if (sub === 'roll' && M === 'POST') {
-      if (typeof body.box !== 'string' || body.box.length > 6000 || /[^\w-]/.test(body.box)) return no(400, 'box'); if ((await vaultOf(d, me))?.kid !== body.kid) return no(409, 'vault');
-      const was = Number.isInteger(body.was) ? body.was : 0, r = await d.prepare('INSERT INTO rolls (class, box, at) SELECT ?1, ?2, ?3 WHERE EXISTS (SELECT 1 FROM vaults WHERE teacher = ?5 AND kid = ?6) ON CONFLICT (class) DO UPDATE SET box = excluded.box, at = excluded.at WHERE at = ?4 RETURNING at').bind(n, body.box, Math.max(now, was + 1), was, me, String(body.kid)).first();
-      return r ? json(r) : no(409, 'newer');
+      const to = num(body.to); if (!to) return no(400, 'to'); await fill(env, d, n, to, listed(body.names), now); return json({ ok: true });
     }
     // 숲속 마을을 한 차시(많아도 40분) 동안 연다(0 이면 닫는다), 그 안의 학생을 지금 방으로 부른다
     if (sub === 'woods' && M === 'GET') { const w = await d.prepare('SELECT until FROM woods WHERE class = ?1 AND until > ?2').bind(n, now).first(); return json({ until: w?.until || 0, n: w ? await woods(n).count() : 0 }); }
     if (sub === 'woods' && M === 'POST') { const min = Math.max(0, Math.min(40, +body.min || 0)), until = min ? now + Math.round(min * 60e3) : 0; await (min ? d.prepare('INSERT INTO woods (class, until) VALUES (?1, ?2) ON CONFLICT (class) DO UPDATE SET until = excluded.until').bind(n, until) : d.prepare('DELETE FROM woods WHERE class = ?1').bind(n)).run(); await woods(n).open(n, c.name, until); return json({ until, n: min ? await woods(n).count() : 0 }); }
     if (sub === 'call' && M === 'POST') { const r = await d.prepare('SELECT room, room_at FROM classes WHERE id = ?1').bind(n).first(); return r.room && now - r.room_at < LIFE && await live(r.room) ? json({ n: await woods(n).call(r.room) }) : no(409, 'room'); }
     if (sub) return no(404, 'none');
-    if (M === 'GET') { const [s, l] = await d.batch([d.prepare('SELECT id, no, nick, kind, hue, key FROM students WHERE class = ?1 ORDER BY no').bind(n), d.prepare('SELECT id, at, title, total, n, ok FROM lessons WHERE class = ?1 ORDER BY at DESC LIMIT 100').bind(n)]); return json({ ...c, open: !!c.open, vault: await vaultOf(d, me), roll: await rollOf(d, n), students: s.results, lessons: l.results }); }
+    if (M === 'GET') { const [s, l] = await d.batch([d.prepare('SELECT s.id, s.no, s.nick, s.kind, s.hue, s.key, n.box FROM students s LEFT JOIN names n ON n.student = s.id WHERE s.class = ?1 ORDER BY s.no').bind(n), d.prepare('SELECT id, at, title, total, n, ok FROM lessons WHERE class = ?1 ORDER BY at DESC LIMIT 100').bind(n)]); const k = s.results.some(x => x.box) && await keyOf(env), students = await Promise.all(s.results.map(async ({ box, ...x }) => ({ ...x, name: box ? await unlock(k, x.id, box) : '' }))); return json({ ...c, open: !!c.open, students, lessons: l.results }); }
     if (M === 'PATCH') { const name = clean(body.name ?? c.name, 20) || c.name, open = typeof body.open === 'boolean' ? +body.open : c.open; await d.prepare('UPDATE classes SET name = ?2, open = ?3 WHERE id = ?1').bind(n, name, open).run(); return json({ ...c, name, open: !!open }); }
     if (M === 'DELETE') { await woods(n).open(n, '', 0); await d.batch(dropClasses(d, 'id = ?1', n)); return json({ ok: true }); }
   }
@@ -130,7 +107,7 @@ export async function ban(req, env, p, live, woods) {
     const s = await d.prepare('SELECT s.id, s.class, s.no, s.nick FROM students s JOIN classes c ON c.id = s.class WHERE s.id = ?1 AND c.teacher = ?2').bind(n, me).first(); if (!s) return no(404, 'none');
     if (M === 'GET') return json({ rows: (await d.prepare('SELECT l.id, l.at, l.title, l.total, l.qs, r.ans, r.ok, r.score, v.done FROM (SELECT * FROM lessons WHERE class = ?1 ORDER BY at DESC LIMIT 40) l JOIN results r ON r.lesson = l.id AND r.student = ?2 LEFT JOIN reviews v ON v.lesson = l.id AND v.student = ?2 ORDER BY l.at DESC').bind(s.class, n).all()).results.map(r => ({ ...r, qs: JSON.parse(r.qs), ans: JSON.parse(r.ans), done: doneOf(r.done) })) });
     if (M === 'PATCH') { const nick = body.nick === undefined ? s.nick : body.nick === '' ? '' : cleanName(body.nick, 'star'), r = await d.prepare('UPDATE students SET nick = ?2, key = COALESCE(?3, key) WHERE id = ?1 RETURNING nick, key').bind(n, nick, body.rekey ? secret(12) : null).first(); return json(r); }
-    if (M === 'DELETE') { await d.batch([...['results', 'reviews'].map(t => d.prepare(`DELETE FROM ${t} WHERE student = ?1 AND lesson IN (SELECT id FROM lessons WHERE class = ?2)`).bind(n, s.class)), d.prepare('DELETE FROM closets WHERE student = ?1').bind(n), d.prepare('DELETE FROM students WHERE id = ?1').bind(n)]); return json({ ok: true }); }
+    if (M === 'DELETE') { await d.batch([...['results', 'reviews'].map(t => d.prepare(`DELETE FROM ${t} WHERE student = ?1 AND lesson IN (SELECT id FROM lessons WHERE class = ?2)`).bind(n, s.class)), ...['closets', 'names'].map(t => d.prepare(`DELETE FROM ${t} WHERE student = ?1`).bind(n)), d.prepare('DELETE FROM students WHERE id = ?1').bind(n)]); return json({ ok: true }); }
   }
   if (a === 'lessons' && /^[\w-]{10,40}$/.test(id || '')) {
     const l = await d.prepare('SELECT l.* FROM lessons l JOIN classes c ON c.id = l.class WHERE l.id = ?1 AND c.teacher = ?2').bind(id, me).first(); if (!l) return no(404, 'none');
@@ -140,7 +117,14 @@ export async function ban(req, env, p, live, woods) {
   return no(404, 'none');
 }
 
-const vaultOf = (d, t) => d.prepare('SELECT kid, salt FROM vaults WHERE teacher = ?1').bind(t).first(), rollOf = (d, c) => d.prepare('SELECT box, at FROM rolls WHERE class = ?1').bind(c).first();
+// 번호 자리를 1번부터 to 번까지 만든다. names({ 번호: 이름 })를 주면 이름을 잠가 두고, 빈 이름은 지운다
+async function fill(env, d, cls, to, names, now) {
+  const put = d.prepare("INSERT INTO students (class, no, nick, kind, hue, key, at) VALUES (?1, ?2, '', ?3, ?4, ?5, ?6) ON CONFLICT (class, no) DO NOTHING");
+  await d.batch(Array.from({ length: to }, (_, i) => { const k = KINDS[i % KINDS.length]; return put.bind(cls, i + 1, k, BEST_HUE[k], secret(12), now); })); if (!names) return;
+  const k = await keyOf(env), kids = (await d.prepare('SELECT id, no FROM students WHERE class = ?1').bind(cls).all()).results;
+  await d.batch(await Promise.all(kids.map(async s => { const v = clean(names[s.no], 12); return v ? d.prepare('INSERT INTO names (student, box) VALUES (?1, ?2) ON CONFLICT (student) DO UPDATE SET box = excluded.box').bind(s.id, await lock(k, s.id, v)) : d.prepare('DELETE FROM names WHERE student = ?1').bind(s.id); })));
+}
+const listed = v => v && typeof v === 'object' && !Array.isArray(v) ? v : null, last = v => Math.max(0, ...Object.keys(v || {}).map(Number).filter(num));      // 명렬표와 그 마지막 번호
 
 // 방을 열 때: 내 반이 맞는지 보고, 반에 지금 방 번호를 적어 둔다
 export async function classFor(env, req, id) { const me = await teacherOf(env, req); return me && Number.isInteger(id) ? (await db(env)).prepare('SELECT id, name, code, room FROM classes WHERE id = ?1 AND teacher = ?2').bind(id, me).first() : null; }

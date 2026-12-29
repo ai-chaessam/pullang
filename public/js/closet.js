@@ -14,9 +14,9 @@ export function earn(gid, n) { const v = own(); if (!n || !gid || v.last.include
 let scene = null, C = null;        // C: 열려 있는 옷장 { key, s: 가진 것과 입은 것, slot, pick: 눌러 본 아이템, tell, done }
 export const on = () => !!C, frame = dt => scene.frame(dt);
 const base = () => ({ wear: bare, got: [], jelly: 0 });
-export async function open(stage, sound, { key = null, tell, done }) {
-  const me = C = { key, tell, done, sound, slot: 0, pick: 0, s: null, dirty: null, t: 0 }; body.classList.add('dress'); scene ??= new Closet(stage); if (!scene.lab) wire(); scene.lab = true; place(); $('#cJelly b').textContent = ''; $('#cList').innerHTML = ''; $('#cBar').innerHTML = '<p>옷장을 여는 중이에요</p>'; tabs();
-  const look = { kind: 'star', hue: 4, ...store.get('malang.look', {}) };
+export async function open(stage, sound, { key = null, look: mine, tell, done }) {      // mine: 지금 방에서 내 말랑이의 모습
+  const me = C = { key, tell, done, sound, slot: 4, pick: 0, s: null, dirty: null, t: 0 }; body.classList.add('dress'); scene ??= new Closet(stage); if (!scene.lab) wire(); scene.lab = true; place(); $('#cJelly b').textContent = ''; $('#cList').innerHTML = ''; $('#cBar').innerHTML = '<p>옷장을 여는 중이에요</p>'; tabs();
+  const look = { kind: 'star', hue: 4, ...store.get('malang.look', {}), ...mine };
   try { const [s] = await Promise.all([key ? api('closet', 'POST', { key }) : { ...own(), kind: look.kind, hue: look.hue }, scene.load()]); if (C !== me) return; me.s = { ...base(), ...s, wear: s.wear || bare }; draw(); scene.show(me.s, me.slot); $('#cTabs [aria-selected=true]').focus({ preventScroll: true }); }
   catch (e) { if (C !== me) return; console.error('closet', e); toast('옷장을 열지 못했어요. 잠시 뒤에 다시 열어 주세요'); shut(); }
 }
@@ -40,12 +40,12 @@ async function buy(id) {
 }
 
 // ---- 그리기
-const TABS = [...SLOTS, '말랑이'];
-const tabs = () => { $('#cTabs').innerHTML = TABS.map((t, i) => `<button type="button" role="tab" data-t="${i}" aria-selected="${i === C.slot}">${t}</button>`).join(''); };
+const TABS = [...SLOTS, '말랑이'], ORDER = [4, 0, 1, 2, 3];      // 말랑이 바꾸기를 맨 앞에 두고, 열면 그것부터 보여 준다
+const tabs = () => { $('#cTabs').innerHTML = ORDER.map(i => `<button type="button" role="tab" data-t="${i}" aria-selected="${i === C.slot}">${TABS[i]}</button>`).join(''); };
 const pic = id => `<i class="wpic" style="background-position:${(id - 1) % 6 * 20}% ${((id - 1) / 6 | 0) * 100 / 3}%"></i>`;
 function draw() {
   const { s, slot, pick } = C, L = $('#cList'); $('#cJelly b').textContent = s.jelly;
-  if (slot === 4) L.innerHTML = `<div class="dots" role="group" aria-label="색">${Array.from({ length: HUES }, (_, i) => `<button type="button" data-h="${i}" style="--c:${COLORS[i]}" aria-label="색 ${i + 1}" aria-pressed="${i === s.hue}"></button>`).join('')}</div>` + KINDS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k === s.kind}"><img src="img/c-${k}.webp" alt="" width="276" height="200"><b>${KIND_NAMES[k]}</b></button>`).join('');
+  if (slot === 4) L.innerHTML = `<div class="dots" role="group" aria-label="색">${Array.from({ length: HUES }, (_, i) => `<button type="button" data-h="${i}" style="--c:${COLORS[i]}" aria-label="색 ${i + 1}" aria-pressed="${i === s.hue}"></button>`).join('')}</div>` + KINDS.map(k => `<button type="button" data-k="${k}" aria-pressed="${k === s.kind}"><img src="img/k-${k}.webp" alt="" width="360" height="264"><b>${KIND_NAMES[k]}</b></button>`).join('');
   else L.innerHTML = ITEMS.filter(i => i.slot === slot).map(i => { const got = s.got.includes(i.id), on = s.wear[slot] === i.id; return `<button type="button" data-i="${i.id}" aria-pressed="${on}" class="${got ? '' : 'yet'} ${pick === i.id ? 'pick' : ''}">${pic(i.id)}<b>${i.name}</b><small>${on ? '입고 있어요' : got ? '가지고 있어요' : `<img src="img/jelly.webp" alt="젤리">${i.cost}`}</small></button>`; }).join('');
   bar();
 }
@@ -66,6 +66,6 @@ function place() { if (!C) return; const r = $('#closet .panel').getBoundingClie
 function wire() {
   addEventListener('resize', place); $('#cOut').onclick = shut; $('#cList').onclick = tap;
   $('#cTabs').onclick = e => { const t = e.target.dataset.t; if (t === undefined || !C.s) return; C.slot = +t; C.pick = 0; C.sound.play('tap'); tabs(); scene.show(C.s, C.slot); draw(); $('#cList').scrollTop = 0; $('#cTabs [aria-selected=true]').focus({ preventScroll: true }); };
-  $('#cTabs').onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: 4 }[e.key]; if (d) $(`#cTabs [data-t="${(C.slot + d) % 5}"]`).click(); };
+  $('#cTabs').onkeydown = e => { const d = { ArrowRight: 1, ArrowLeft: 4 }[e.key]; if (d) $(`#cTabs [data-t="${ORDER[(ORDER.indexOf(C.slot) + d) % 5]}"]`).click(); };
   const t = $('#cTurn'); let x = null; t.onpointerdown = e => { x = e.clientX; t.setPointerCapture(e.pointerId); }; t.onpointermove = e => { if (x === null) return; scene.drag((e.clientX - x) * .012); x = e.clientX; }; t.onpointerup = t.onpointercancel = () => { x = null; };
 }
