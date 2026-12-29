@@ -221,9 +221,9 @@ export function pickQuestions({ units, count, types, listen, own = [] }, rng = M
   }
   const us = sh(units.map(at).filter(Boolean)); if (!us.length) return [];
   const bags = us.map(u => u.own ? sh(u.t.map((_, i) => i)) : []);
-  for (let n = 0; out.length < count; n++) {           // 고른 단원을 돌아가며, 같은 유형이 몰리지 않게
-    const k = n % us.length; if (us[k].own && !bags[k].length) { us.splice(k, 1); bags.splice(k, 1); if (!us.length) break; continue; } if (!bags[k].length) bags[k] = sh(us[k].t.map((_, i) => i).filter(i => can([us[k].id, i])));
-    const q = build(us[k], bags[k].pop(), rng); if (seen.has(keyOf(q)) && n < count * 40) continue; seen.add(keyOf(q)); out.push(q);
+  for (let n = 0, turn = 0, miss = 0; out.length < count; n++) {           // 고른 단원을 돌아가며, 같은 유형이 몰리지 않게. 아까 낸 문제가 또 걸리면 같은 단원에서 다시 뽑는다(여섯 번까지)
+    const k = turn % us.length; if (us[k].own && !bags[k].length) { us.splice(k, 1); bags.splice(k, 1); if (!us.length) break; turn = k; miss = 0; continue; } if (!bags[k].length) bags[k] = sh(us[k].t.map((_, i) => i).filter(i => can([us[k].id, i])));
+    const q = build(us[k], bags[k].pop(), rng); if (seen.has(keyOf(q)) && n < count * 40) { if (++miss > 5) { miss = 0; turn++; } continue; } seen.add(keyOf(q)); out.push(q); miss = 0; turn++;
   }
   return out;
 }

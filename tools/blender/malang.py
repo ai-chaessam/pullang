@@ -75,15 +75,15 @@ class Clay:                                # 점과 면을 모아 한 덩어리�
             for j, e in enumerate((-1, 0, 1)):
                 q = p + x * (u - t.y * k * e) + y * (v + t.x * k * e); rows[j].append(s.add(skin(q) + normal(q) * (lift + (.012 if e == 0 else 0)), col, 1, code))
         s.grid(rows, False)
-    def done(s, name, hollow=False):       # hollow: 몸속에 묻힌 면은 지우고 걸친 점은 겉면으로 옮긴다. 겉면에 붙인 납작한 조각까지 지우니 얼굴에는 쓰지 않는다(몸이 비칠 때 보이지 않고 가벼워진다)
+    def done(s, name, hollow=False, cut=1.012):       # cut: 이보다 깊이 묻힌 면을 지운다. 얼굴이 있는 모형은 1.004 로 두어 겉면에 붙인 조각을 남긴다.  hollow: 몸속에 묻힌 면은 지우고 걸친 점은 겉면으로 옮긴다. 겉면에 붙인 납작한 조각까지 지우니 얼굴에는 쓰지 않는다(몸이 비칠 때 보이지 않고 가벼워진다)
         if hollow:
-            e = [(p - C0).length / (skin(p) - C0).length for p in s.v]; s.f = [f for f in s.f if not all(e[i] < 1.012 for i in f)]; z = sorted({i for f in s.f for i in f}); at = {i: j for j, i in enumerate(z)}
-            near = {}; [near.setdefault(p, []).append(q) for f in s.f for p, q in [*zip(f, f[1:] + f[:1]), *zip(f[1:] + f[:1], f)] if e[p] < 1.012 <= e[q]]; [near.setdefault(p, []).append(q) for f in s.f for p in f for q in f if e[p] < 1.012 <= e[q] and p not in near]
+            e = [(p - C0).length / (skin(p) - C0).length for p in s.v]; s.f = [f for f in s.f if not all(e[i] < cut for i in f)]; z = sorted({i for f in s.f for i in f}); at = {i: j for j, i in enumerate(z)}
+            near = {}; [near.setdefault(p, []).append(q) for f in s.f for p, q in [*zip(f, f[1:] + f[:1]), *zip(f[1:] + f[:1], f)] if e[p] < cut <= e[q]]; [near.setdefault(p, []).append(q) for f in s.f for p in f for q in f if e[p] < cut <= e[q] and p not in near]
             def rim(i):                       # 걸친 점을 바깥 이웃 쪽으로 밀어 몸과 만나는 자리에 놓는다. 이음매가 매끈해진다
                 a, b = s.v[i], s.v[max(near[i], key=lambda q: e[q])]; lo, hi = 0, 1
-                for _ in range(16): m = (lo + hi) / 2; p = a.lerp(b, m); lo, hi = (m, hi) if (p - C0).length < 1.004 * (skin(p) - C0).length else (lo, m)
+                for _ in range(16): m = (lo + hi) / 2; p = a.lerp(b, m); lo, hi = (m, hi) if (p - C0).length < (cut - (.008 if cut > 1.01 else .003)) * (skin(p) - C0).length else (lo, m)
                 return a.lerp(b, lo)
-            s.f = [[at[i] for i in f] for f in s.f]; s.v, s.c, s.u = [rim(i) if e[i] < 1.012 else s.v[i] for i in z], [s.c[i] for i in z], [s.u[i] for i in z]
+            s.f = [[at[i] for i in f] for f in s.f]; s.v, s.c, s.u = [rim(i) if e[i] < cut else s.v[i] for i in z], [s.c[i] for i in z], [s.u[i] for i in z]
         m = bpy.data.meshes.new(name); m.from_pydata([(p.x, -p.z, p.y) for p in s.v], [], s.f); o = bpy.data.objects.new(name, m); bpy.context.collection.objects.link(o)
         c = m.color_attributes.new('Col', 'FLOAT_COLOR', 'POINT'); uv = m.uv_layers.new(name='UV')
         for i, k in enumerate(s.c): c.data[i].color = (*k, 1)
@@ -276,7 +276,7 @@ def plate(k, phi, z): p = along(phi, 0, -.02); n = normal(p); a = -math.atan2(-n
 k = Clay(); face(k, 'open', 'open', 'fang')
 for s in (-1, 1): b = skin(V((s * .50, .90, .05)), .95); k.ball(b + V((s * .03, .05, 0)), (.10, .15, .10), lambda q: mixc(lin('#ff7a1f'), lin('#ffd04a'), max(0, min(1, q.y * .6 + .45))), 1, (0, 0, -s * .55), 14, 10, fn=lambda q: (q.x * (1 - .7 * max(-.2, q.y)), q.y, q.z * (1 - .7 * max(-.2, q.y)))); k.stick(front(s * .045, .475), circ(.011, .016, 8), INK, .006, 0, 1)
 for p, r in [((-.6, .72, .1), .09), ((-.68, .5, -.12), .06), ((.62, .66, 0), .10), ((.55, .85, -.2), .055), ((.72, .4, -.05), .05), ((-.5, .75, -.38), .1), ((.45, .5, -.55), .11), ((-.35, .4, -.62), .075), ((.25, .85, -.5), .06), ((-.42, .98, .12), .05)]: k.stick(p, circ(r, r * .9, 18), (.62, .62, .72), .003, .008, 3, own=0)
-k.done('dino_out')
+k.done('dino_out', True, 1.004)
 k = Clay(); plate(k, -.30, .78); plate(k, .16, 1.0); plate(k, .62, 1.05); k.done('dino_top', True)
 k = Clay(); plate(k, 1.05, .95); plate(k, 1.42, .75)
 TL = [V(p) for p in ((0, .24, -.42), (.20, .19, -.66), (.48, .16, -.80), (.76, .19, -.76), (.95, .30, -.60), (1.03, .45, -.46))]; TC = [TL[0].copy()]
@@ -332,7 +332,7 @@ for s in (-1, 1):                          # 귀: 겉은 몸 색, 끝은 밤색,
         rows.append(row)
     k.grid(rows)
 for t, x, w in ((0, 0, 1), (.62, -.052, .72), (-.62, .052, .72)): k.stick(front(0, .735), [(u * w, v * w) for u, v in [(0, .062), (.017, .036), (.024, .006), (.016, -.020), (0, -.034), (-.016, -.020), (-.024, .006), (-.017, .036)]], lin('#e8402f'), .004, .008, 3, spin=t, off=(x, -.012 if x else .012))      # 이마의 꽃잎 무늬
-k.done('fox_out')
+k.done('fox_out', True, 1.004)
 def brush(k, a, L_, R, z0, bend):          # 붓처럼 통통한 꼬리 하나. a: 위에서 벌어진 각
     P, m, n = [], 20, 12
     for i in range(m + 1): t = i / m; g = a * (.45 + .65 * t) + bend * math.sin(t * pi); l = L_ / m; P.append((P[-1] + V((math.sin(g) * l, math.cos(g) * l, -(.62 - .95 * t) * l * .75))) if P else V((math.sin(a) * .05, .24, z0)))
@@ -363,7 +363,7 @@ for s in (-1, 1):
     for a, y, L_ in ((1.02, .92, .44), (.46, .76, .52), (-.06, .60, .42)):
         b = skin(V((s * .7, y, -.02)), .95); o = V((s * math.cos(a), math.sin(a), -.10)); up_ = V((-s * math.sin(a), math.cos(a), 0)); q = lambda t: (1 - t) ** 2 * b + 2 * t * (1 - t) * (b + o * L_ * .55 - up_ * .05) + t * t * (b + o * L_ + up_ * .10)
         at_ = lambda x: TS[round(x * (len(TS) - 1))]; leaf(k, [q(t) for t in TS], lambda x: (.050 + .090 * math.sin(pi * min(1, .12 + at_(x) * .62))) * (.76 + .24 * lobe(at_(x))) * tip(at_(x)) + .002, lambda x: (.046 - .018 * at_(x)) * tip(at_(x)) + .002, up_, FR, n=8)
-k.done('axol_out')
+k.done('axol_out', True, 1.004)
 k = Clay(); ph = [.50 + 1.25 * i / 20 for i in range(21)]; RG = lambda t: .012 + .115 * math.sin(pi * t) ** .7 * bump(t, 5, .22)
 leaf(k, [along(p, 0, .0) for p in ph], RG, lambda t: .030, lambda t: normal(along(ph[0] + (ph[-1] - ph[0]) * t)), FR and (lambda t, e: mixc((1, .92, .94), (1, .46, .56), e ** 2)))
 TP = [V((0, .30, -.46)), V((.0, .25, -.74)), V((.20, .28, -.95)), V((.52, .42, -.98))]; cub = lambda t: (1 - t) ** 3 * TP[0] + 3 * t * (1 - t) ** 2 * TP[1] + 3 * t * t * (1 - t) * TP[2] + t ** 3 * TP[3]
@@ -377,7 +377,7 @@ k.ball(SC_, SR, lambda q: mixc((.60, .52, .49), (.93, .90, .88), max(0, min(1, .
 for s in (-1, 1): k.ball(on(s * .066, .074, -.004), (.026, .018, .013), INK, 1, (0, 0, s * .5), 10, 7); b = skin(V((s * .50, .95, -.04)), .97); k.ball(b + V((s * .02, .045, 0)), (.105, .115, .062), (.66, .58, .55), 0, (0, 0, -s * .5), 14, 9); k.ball(b + V((s * .022, .045, .038)), (.062, .070, .034), (.42, .32, .30), 0, (0, 0, -s * .5), 12, 7)
 k.tube([on(0, .036, .001), on(0, .0, .001), on(0, -.036, .001)], .008, INK, seg=6)
 for s in (-1, 1): k.tube([on(s * u, v, .001) for u, v in ((0, -.036), (.028, -.060), (.062, -.066), (.094, -.050))], lambda t: .0095 - .003 * t, INK, seg=6)
-k.done('capy_out')
+k.done('capy_out', True, 1.004)
 k = Clay(); O_ = V((0, H + .130, .0)); k.ball(O_, (.205, .172, .205), lambda q: mixc(lin('#ff8a12'), lin('#ffb03a'), max(0, min(1, .5 + q.y * .5))), 1, (0, 0, 0), 22, 14, fn=lambda q: (q.x, q.y - .10 * max(0, q.y) ** 9, q.z)); k.tube([O_ + V((0, .145, 0)), O_ + V((.004, .18, 0)), O_ + V((.016, .212, 0))], .014, lin('#6f8f2e'), seg=7)
 for a, z in ((.35, 1), (2.9, .82)): o = V((math.cos(a), 0, math.sin(a) * .8)); leaf(k, bez(O_ + V((.004, .172, 0)), O_ + V((0, .25, 0)) + o * .10 * z, O_ + V((0, .20, 0)) + o * .27 * z, 10), lambda t: .066 * z * math.sin(pi * min(1, .06 + t * .94)) ** .8 + .002, lambda t: .010, (-math.sin(a), 0, math.cos(a)), lambda t, e: mixc(lin('#8fdc52'), lin('#3f9e34'), e), own=1, n=8)
 k.done('capy_top', True)
@@ -386,7 +386,7 @@ k.done('capy_top', True)
 k = Clay(); PB = lin('#2c2833')
 for s in (-1, 1): k.stick(front(s * .285, .505), circ(.128, .160, 22), PB, .002, .006, 5, spin=-s * .42); eye(k, s); b = skin(V((s * .50, .95, .0)), .96); k.ball(b + V((s * .055, .065, 0)), (.165, .165, .095), PB, 1, (0, 0, 0), 18, 11); k.ball(b + V((s * .058, .062, .062)), (.095, .095, .045), lin('#4a4352'), 1, (0, 0, 0), 12, 7)
 a = front(0, .372); [k.line(a, [(u + s * .042, v) for u, v in arc(.042, 1.02 * pi, 1.98 * pi, 9, .95)], .013, INK) for s in (-1, 1)]; k.stick(front(0, .438), circ(.052, .034, 16), INK, .006, .024, 3); k.stick(front(0, .445), circ(.013, .006, 8), WHITE, .032, .002, 1, off=(-.012, .006))
-k.done('panda_out')
+k.done('panda_out', True, 1.004)
 k = Clay(); a0, a1 = V((-.50, .10, -.66)), V((.62, 1.26, -.42)); ax = (a1 - a0).normalized(); cut = lambda t: 1 + .16 * max(0, 1 - min(abs(t - c) for c in (0, .25, .5, .75, 1)) / .022); ts = sorted({i / 24 for i in range(25)} | {c + e for c in (.25, .5, .75) for e in (-.022, 0, .022)})
 rows = [[k.add(a0, lin('#d9f0a8'))] * 14]; x = ax.cross(V((0, 0, 1))).normalized(); y = ax.cross(x)
 for t in ts: rows.append([k.add(a0 + (a1 - a0) * t + (x * math.cos(j / 14 * 2 * pi) + y * math.sin(j / 14 * 2 * pi)) * .072 * cut(t), mixc(lin('#7ccb45'), lin('#4c9c34'), max(0, cut(t) - 1) * 5)) for j in range(14)])
@@ -397,7 +397,7 @@ k.done('panda_bk', True)
 # 꿀벌: 줄무늬 몸, 더듬이, 하늘빛 날개 두 쌍
 k = Clay(); face(k, 'open', 'open', 'smile'); BB = lin('#3b2418')
 for s in (-1, 1): b = skin(V((s * .24, 1.05, .12)), .97); k.tube([b, b + V((s * .03, .10, .01)), b + V((s * .085, .185, .03)), b + V((s * .16, .225, .06))], lambda t: .026 - .006 * t, BB, 1, 9); k.ball(b + V((s * .185, .228, .07)), (.062, .062, .062), BB)
-k.done('bee_out')
+k.done('bee_out', True, 1.004)
 k = Clay()
 for s in (-1, 1):
     for a, L_, w_, y in ((.86, .84, .215, .86), (.16, .60, .165, .66)): b = V((s * .10, y, -.47)); o = V((s * math.cos(a), math.sin(a), -.34)).normalized(); leaf(k, [b + o * L_ * ez(i / 18) + V((0, 0, .10 * ez(i / 18) ** 2)) for i in range(19)], lambda q: w_ * (math.sin(pi / 2 * (.10 + .90 * ez(q) / .64)) if ez(q) < .64 else max(0, 1 - ((ez(q) - .64) / .36) ** 2) ** .5) + .003, lambda q: .026 * (1 - .8 * ez(q) ** 6), V((-s * math.sin(a), math.cos(a), 0)), lambda t, e: mixc(lin('#ffffff'), lin('#a9dcf7'), e ** 3), own=1, n=14)
@@ -407,7 +407,7 @@ k.ball((0, .34, -.70), (.075, .075, .14), BB, 1, (0, 0, 0), 12, 9, fn=lambda q: 
 k = Clay(); eye(k, -1, y=.56, x=.29); eye(k, 1, y=.56, x=.29); mouth(k, 'teeth')
 for s in (-1, 1):
     for i in range(3): k.stick(skin(V((s * (.62 + .035 * i), .72 - .03 * i, .20 - .13 * i))), circ(.013, .072 - .008 * i, 12), (.42, .48, .60), .004, .003, 2, own=0, spin=s * .25)
-k.done('shark_out')
+k.done('shark_out', True, 1.004)
 def fin(k, b, up_, back, H_, C_, sweep, th):   # 상어 지느러미: 뒤로 휜 세모
     rows = []; x = up_.cross(back).normalized()
     for i in range(15):
@@ -431,11 +431,55 @@ for s in (-1, 1):
             inn = math.sin(g) > .2 and abs(math.cos(g)) < .74 - .30 * t and t < .74; row.append(k.add(b + R_ @ V((u, t * .36 - .03, v + .03 * t)), lin('#ffb0a6') if inn else CO if s > 0 else CD, 1))
         rows.append(row)
     k.grid(rows)
-k.done('cat_out')
+k.done('cat_out', True, 1.004)
 k = Clay(); TP = [V((0, .22, -.46)), V((-.05, .10, -1.02)), V((-.62, .46, -1.0)), V((-.50, 1.02, -.62))]; rows = []; P = [cub(i / 26) for i in range(27)]
 for i, p in enumerate(P):
     t = i / 26; T_ = (P[min(26, i + 1)] - P[max(0, i - 1)]).normalized(); x = T_.cross(V((0, 0, 1)) if abs(T_.z) < .9 else V((1, 0, 0))).normalized(); y = T_.cross(x); q = .088 * (1 - max(0, t - .86) ** 2 / .0196 * .98) ** .5; rows.append([k.add(p + (x * math.cos(j / 12 * 2 * pi) + y * math.sin(j / 12 * 2 * pi)) * q, *((CO, 1) if .30 + .02 * (j % 2) < t < .50 + .02 * (j % 2) else (CD, 1) if t > .74 + .02 * (j % 2) else (WHITE, 0))) for j in range(12)])
 k.grid(rows + [[k.add(P[-1] + T_ * .004, CD)] * 12]); k.done('cat_bk', True)
+# ---- 동물 말랑이의 몸속: 저마다 좋아하는 것이 젤리 속에 떠 있다
+random.seed(21)
+def group(k, p, r, z, code, size=.83):      # 여러 조각으로 된 장식 하나. 조각은 (모양, 색, 가운데에서 떨어진 곳, 돌린 각도)
+    cs, sn = math.cos(r), math.sin(r)
+    def put(poly, col, at=(0, 0), spin=0, lift=0, puff=.02, rings=2): u, v = at[0] * z, at[1] * z; k.stick(p, [(a * z, b * z) for a, b in poly], col, lift, puff * z, rings, size, code=code, spin=r + spin, off=(u * cs - v * sn, u * sn + v * cs))
+    return put
+NEAR = [((-.36, .80, .36), 1.1), ((.40, .76, .34), .85)] + AROUND[2:6] + [((.03, .80, -.48), 1.1), ((-.47, .45, -.42), 1), ((.60, .32, -.30), 1)] + AROUND[11:]      # 앞에서 볼 때 뒤쪽 것이 눈이나 앞쪽 것과 겹치지 않게 놓는다
+def scatter(k, n, fn, z=1, size=.83):
+    for i, (p, q) in enumerate(NEAR[:n]): fn(group(k, p, random.uniform(-.6, .6), max(.6, q) * z, .4 + i * .5, size), i)
+heart = lambda s: [(s * .062 * 16 * math.sin(t) ** 3 / 10, s * .062 * (13 * math.cos(t) - 5 * math.cos(2 * t) - 2 * math.cos(3 * t) - math.cos(4 * t)) / 10) for t in [i / 20 * 2 * pi for i in range(20)]]
+def fishes(k, a, b, l):
+    for i, (p, z, d, r) in enumerate(l):
+        g = group(k, p, r, z, .5 + i * .8); m = lambda P: [(u * d, v) for u, v in P]
+        g(m([(.15, 0), (.1, .055), (.02, .075), (-.07, .05), (-.12, .015), (-.12, -.015), (-.07, -.05), (.02, -.075), (.1, -.055)]), a, puff=.045, rings=3); g(m([(.075, 0), (0, .075), (-.045, .06), (-.02, 0), (-.045, -.06), (0, -.075)]), b, (-.15 * d, 0), lift=.002, puff=.012); g(m([(-.05, -.02), (.05, -.02), (.0, .05), (-.05, .045)]), b, (-.01 * d, .075), lift=.004, puff=0, rings=1); g(circ(.016, None, 8), INK, (.092 * d, .018), lift=.036, puff=.006, rings=1)
+k = Clay(); fishes(k, lin('#2fb4dc'), lin('#8be3f5'), [((-.36, .80, .36), 1, 1, .15), ((.42, .78, .30), .85, -1, -.2), ((.62, .30, .28), .9, 1, .1), ((-.50, .60, -.35), 1.15, 1, .1), ((.35, .75, -.45), 1.2, -1, -.15), ((-.62, .22, .15), .8, -1, 0)]); bub(k, 14); k.done('cat_in')
+k = Clay(); fishes(k, lin('#ffc21f'), lin('#ffe88a'), [((-.36, .92, .28), .72, 1, .15), ((.44, .80, .24), .66, -1, -.2), ((-.50, .66, -.35), .85, 1, .1), ((.35, .82, -.42), .9, -1, -.15)]); bub(k, 34)
+for p, r_ in (((.62, .34, .3), .055), ((-.60, .26, .28), .06), ((.1, 1.0, .1), .05), ((.5, .3, -.45), .065), ((-.3, .22, -.55), .05)): k.ball(skin(V(p), .82), (r_,) * 3, (.88, .98, 1), 1, seg=12, rings=8, code=random.uniform(.2, 6))
+k.done('shark_in')
+def bamboo(g, i):
+    L1 = [(0, -.10), (.030, -.045), (.034, .02), (.020, .085), (0, .15), (-.020, .085), (-.034, .02), (-.030, -.045)]
+    for a, z, c in ((0, 1, '#3fae3a'), (.95, .85, '#6cc93f'), (-.95, .85, '#57bb3c'))[:3 if i % 3 else 2]: g([(u * z, v * z) for u, v in L1], lin(c), (-math.sin(a) * .10, math.cos(a) * .10 - .06), a, lift=.004 * z, puff=.022)
+k = Clay(); scatter(k, 10, bamboo, 1.0); bub(k, 8); k.done('panda_in')
+def honey(g, i):
+    if i % 2: g([(0, .135), (.030, .06), (.070, -.005), (.078, -.055), (.050, -.10), (0, -.115), (-.050, -.10), (-.078, -.055), (-.070, -.005), (-.030, .06)], lin('#e8720a'), puff=.05, rings=3); g(circ(.016, .028, 8), lin('#ffe9a8'), (-.034, -.03), -.3, lift=.046, puff=.004, rings=1)
+    else: g(polar(25, lambda i: .125 * (.6 + .4 * abs(math.sin(i / 25 * 5 * pi)) ** .6)), WHITE, puff=.022); g(circ(.042, None, 10), lin('#ff9a1a'), lift=.022, puff=.022)
+k = Clay(); scatter(k, 10, honey); bub(k, 8); k.done('bee_in')
+MAPLE = [(0, .165), (.030, .095), (.075, .110), (.066, .055), (.150, .062), (.112, .014), (.132, -.012), (.060, -.040), (.070, -.085), (.012, -.066), (0, -.075)]; MAPLE += [(-u, v) for u, v in MAPLE[-2:0:-1]]
+def leaf_(g, i): g(MAPLE, lin(('#e23a22', '#ffc92e', '#c9271c')[i % 3]), puff=.020); g([(-.007, .05), (.007, .05), (.007, -.05), (-.007, -.05)], lin('#8c2a14'), (0, -.115), lift=.004, puff=.004, rings=1)
+k = Clay(); scatter(k, 10, leaf_, .95); bub(k, 8); k.done('fox_in')
+def hearts(g, i): g(heart(1), lin('#ff3f6e') if i % 2 else WHITE, puff=.045, rings=3)
+k = Clay(); scatter(k, 10, hearts, .95); bub(k, 26); k.done('axol_in')
+def citrus(g, i):                           # 반으로 자른 귤
+    g(circ(.115, None, 18), lin('#ff8a12'), puff=.02); g(circ(.098, None, 16), lin('#fff0cf'), lift=.016, puff=.006, rings=1)
+    for j in range(7): a = j / 7 * 2 * pi; g([(0, -.036), (.028, .016), (.018, .034), (-.018, .034), (-.028, .016)], lin('#ff9d1e'), (-math.sin(a) * .050, math.cos(a) * .050), a, lift=.026, puff=.008, rings=1)
+    if i % 2 == 0: g([(-.05, 0), (0, .030), (.06, .012), (.075, -.004), (0, -.024)], lin('#4fae3a'), (.07, .115), .3, lift=.0, puff=.012, rings=1)
+k = Clay(); scatter(k, 10, citrus, .95); bub(k, 8); k.done('capy_in')
+def dig(g, i):                              # 뼈다귀와 발자국
+    if i % 2:
+        g([(-.085, .026), (.085, .026), (.085, -.026), (-.085, -.026)], lin('#fff3d6'), puff=.024)
+        for u in (-1, 1): [g(circ(.036, None, 10), lin('#fff3d6'), (u * .100, v * .031), puff=.030) for v in (-1, 1)]
+    else:
+        g(circ(.062, .056, 12), lin('#ffcf2a'), (0, -.035), puff=.026)
+        for u, v, a in ((-.068, .045, .5), (0, .072, 0), (.068, .045, -.5)): g([(0, .050), (.026, .008), (.022, -.028), (-.022, -.028), (-.026, .008)], lin('#ffcf2a'), (u, v), a, puff=.018)
+k = Clay(); scatter(k, 10, dig, 1.05); bub(k, 8); k.done('dino_in')
 # 1등이 쓰는 별
 bpy.context.view_layer.update(); c = bpy.data.curves.new('star', 'CURVE'); c.dimensions = '2D'; c.fill_mode = 'BOTH'; c.extrude = .03; c.bevel_depth = .03; c.bevel_resolution = 2; sp = c.splines.new('BEZIER'); P = polar(10, lambda i: .2 if i % 2 == 0 else .1); sp.bezier_points.add(9); sp.use_cyclic_u = True
 for b, (x, y) in zip(sp.bezier_points, P): b.co = (x, y, 0); b.handle_left_type = b.handle_right_type = 'AUTO'

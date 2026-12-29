@@ -6,13 +6,13 @@ import { Wear } from './wear.js';
 import { COLORS, coat } from '../core/coat.js';
 
 export { COLORS };
-// 겉면: [불투명도, 무늬]  무늬 0 맑은 젤리, 1 반짝이, 2 소용돌이, 3 가루 묻은 떡, 4 속이 안 비침, 5 은하수, 7 구름, 8 진주, 9 고무, 10 수박, 11 여우, 12 우파루파, 13 카피바라, 14 판다, 15 꿀벌, 16 상어, 17 고양이
-const LOOK = { star: [.16, 0], flower: [.14, 0], fish: [.14, 0], mochi: [1, 3], glitter: [.72, 1], cheese: [1, 4], pudding: [1, 4], slime: [1, 2], galaxy: [1, 5], cloud: [1, 7], dino: [1, 9], unicorn: [1, 8], melon: [1, 10], fox: [1, 11], axol: [1, 12], capy: [1, 13], panda: [1, 14], bee: [1, 15], shark: [1, 16], cat: [1, 17] };
+// 겉면: [불투명도, 무늬]  불투명도가 1 이면 뽀얀 말랑이, 1 보다 작으면 속이 비치는 슬랑이(몸속 장식 _in 이 보인다). 이 숫자만 바꾸면 서로 바뀐다.  무늬 0 맑은 젤리, 1 반짝이, 2 소용돌이, 3 가루 묻은 떡, 4 속이 안 비침, 5 은하수, 7 구름, 8 진주, 10 수박, 9 와 11 부터는 두 색 젤리(9 공룡, 11 여우, 12 우파루파, 13 카피바라, 14 판다, 15 꿀벌, 16 상어, 17 고양이)
+const LOOK = { star: [.16, 0], flower: [.14, 0], fish: [.14, 0], mochi: [1, 3], glitter: [.72, 1], cheese: [1, 4], pudding: [1, 4], slime: [1, 2], galaxy: [1, 5], cloud: [1, 7], dino: [1, 9], unicorn: [1, 8], melon: [1, 10], fox: [1, 11], axol: [.13, 12], capy: [.18, 13], panda: [1, 14], bee: [.14, 15], shark: [.13, 16], cat: [1, 17] };
 const LIMB = { galaxy: ['#1a1670', .72], cloud: ['#ffffff', .66], fox: ['#54291d', .93], panda: ['#2c2833', .97], bee: ['#3b2418', .95], capy: ['#5a3a26', .45] };      // 손발이 몸 색과 다른 말랑이
-const BELLY = { galaxy: ['#241a86', .8], cloud: ['#ffffff', .66], fox: ['#fff0dc', .2], shark: ['#eaf6ff', .3], cat: ['#ffc48a', .25] };      // 커져서 속이 비칠 때 안쪽 젤리의 색
+const BELLY = { galaxy: ['#241a86', .8], cloud: ['#ffffff', .66], dino: ['#8fa2ff', .35], fox: ['#ffd23c', .45], axol: ['#ffd9e6', .45], capy: ['#ffd9a0', .5], panda: ['#e4fbe4', .7], bee: ['#ffb100', .45], shark: ['#bdf0ff', .45], cat: ['#fff0e2', .7] };      // 속이 비칠 때 안쪽 젤리의 색
 const tint = o => Object.fromEntries(Object.entries(o).map(([k, [c, a]]) => [k, [new T.Color(c), a]])), LC = tint(LIMB), SC = tint(BELLY);
 const TALL = { cheese: .2, cloud: .2, unicorn: .16, dino: .08, fox: .04, capy: .28, shark: .28, bee: .14 };      // 머리 위가 높은 말랑이는 이름표를 그만큼 올린다
-const GEL = { star: 1, flower: 1, fish: 1, glitter: 1 };   // 속이 비쳐서 안쪽 면도 그리는 말랑이
+const GEL = Object.fromEntries(Object.entries(LOOK).filter(([, [op]]) => op < 1));   // 속이 비쳐서 안쪽 면도 그리는 말랑이
 const MAW = .27, FLAT = [0, 0], MAX = 60, GREY = new T.Color('#9fb2b6'), PALE = new T.Color('#eafcff');
 export const EMOTE_TEXT = ['하하!', '좋아!', '도와줘~', '메롱~', '미안!', '최고야!', '안녕!', '이리 와!', '같이 놀자!'];
 
@@ -26,10 +26,10 @@ const VERT = `
 const FRAG = {
   shell: `
     float up = smoothstep(0., 1.1, vO.y), ed = 1. - clamp(abs(dot(normalize(vViewPosition), normal)), 0., 1.);
-    outgoingLight = diffuseColor.rgb * mix(1.08, .74, up) + mix(diffuseColor.rgb, vec3(1.), .45) * .30 * smoothstep(.5, 0., vO.y) + mix(diffuseColor.rgb, vec3(1.), .4) * ed * ed * .22;
+    float pale = smoothstep(.55, .9, min(diffuseColor.r, min(diffuseColor.g, diffuseColor.b))); outgoingLight = diffuseColor.rgb * mix(1.08, mix(.74, .96, pale), up) + mix(diffuseColor.rgb, vec3(1.), .45) * .30 * smoothstep(.5, 0., vO.y) + mix(diffuseColor.rgb, vec3(1.), .4) * ed * ed * .22;
     float sh = hs(floor(vO * 19.)); outgoingLight += step(.955, sh) * smoothstep(.34, .1, length(fract(vO * 19.) - .5)) * .28;`,
   in: `outgoingLight = outgoingLight * .42 + diffuseColor.rgb * .85;`,
-  out: `if (abs(vJ.w) > 5.) { vec2 q = vec2(vO.x + sign(vJ.w) * .3, vO.z + vJ.z) / vec2(.8, .63); if (dot(q, q) < .74) discard; }   // 비치는 몸 안에 묻힌 발은 안 그린다
+  out: `if (abs(vJ.w) > 5.) { vec2 q = vec2(vO.x + sign(vJ.w) * .3, vO.z + vJ.z) / vec2(.8, .63); if (dot(q, q) < .87) discard; }   // 비치는 몸 안에 묻힌 발은 안 그린다
     outgoingLight = outgoingLight * .55 + diffuseColor.rgb * .28; { vec3 n = normalize(normal); outgoingLight += smoothstep(.93, .985, dot(n, normalize(vec3(-.4, .7, .6)))) * .32; }`,
   body: `
     vec3 V = normalize(vViewPosition); float fr = pow(1. - clamp(dot(V, normal), 0., 1.), 2.2), soft = 1. - vJ.z; vec3 col = diffuseColor.rgb; outgoingLight *= .60;
@@ -47,7 +47,7 @@ const FRAG = {
       float tw = step(k == 0 ? .5 : .4, h) * smoothstep(.34, .24, length(f - o)) * (.3 + .7 * abs(sin(uT * 1.6 + h * 80. + dot(V, vec3(9., 7., 0.))))); vec3 hue = .62 + .38 * cos(6.28 * (h * 7. + vec3(0., .33, .67))); outgoingLight = mix(outgoingLight, hue * 1.25, tw * .8); }
     diffuseColor.a = clamp(vJ.z + fr * .45 + spot * .6, 0., 1.);`,
   skin: `
-    vec3 V = normalize(vViewPosition); float fr = pow(1. - clamp(dot(V, normal), 0., 1.), 2.2), soft = 1. - vJ.z; vec3 col = diffuseColor.rgb; outgoingLight *= .60;
+    vec3 V = normalize(vViewPosition); float two_ = 0., fr = pow(1. - clamp(dot(V, normal), 0., 1.), 2.2), soft = 1. - vJ.z; vec3 col = diffuseColor.rgb; outgoingLight *= .60;
     float spot = smoothstep(.90, .97, dot(normal, normalize(vec3(-.44, .66, .62)))) * .55 + smoothstep(.955, .985, dot(normal, normalize(vec3(.52, .62, .6)))) * .4;   // 스튜디오 조명이 비친 자국
     float lit = dot(outgoingLight, vec3(.33)) / max(.06, dot(col, vec3(.33))), up = vO.y;
     if (vJ.w < 5.5) {                                                      // 은하수: 고른 색의 별구름이 까만 하늘에 천천히 흐른다
@@ -59,27 +59,26 @@ const FRAG = {
       vec3 w = mix(mix(col, vec3(1.), .28), vec3(1.), smoothstep(-.05, .62, up)), sh = mix(col, vec3(1.), .42); float dn = clamp(.5 - .5 * normalize(vWN).y, 0., 1.); outgoingLight = mix(w, sh, clamp(vF * .62 + smoothstep(.42, .95, dn) * .55, 0., .9)) * (.60 + .44 * lit) + fr * .06; spot = 0.;
     } else if (vJ.w < 8.5) {                                               // 진주: 보는 쪽에 따라 무지개빛이 돈다
       float a = fr * 1.1 + up * .55 + vO.x * .22; vec3 ir = .5 + .5 * cos(6.2832 * (a + vec3(0., .33, .67))); outgoingLight = mix(outgoingLight * 1.34, col * (.55 + .6 * lit), .45); outgoingLight = mix(outgoingLight, outgoingLight * (.72 + .52 * ir) + ir * .07, .34 + .5 * fr) + fr * .18;
-    } else if (vJ.w < 9.5) {                                               // 고무: 배만 크림색
-      vec2 q = vec2(vO.x / .50, (up - .10) / .245); float m = vO.z > 0. ? smoothstep(1.03, .97, dot(q, q)) : 0.; vec3 w = vec3(1., .90, .66) * lit * .98; outgoingLight = mix(outgoingLight * 1.16, w, m); outgoingLight += mix(col, vec3(1.), .3) * fr * .22; spot *= .42;
-    } else if (vJ.w > 10.5) {                                              // 털이나 살갗이 두 색인 말랑이들. m 은 둘째 색이 덮는 곳
-      float x = abs(vO.x), hair = .016 * sin(x * 74. + up * 9.) + .009 * sin(x * 131.), hs2 = .012 * sin(vO.z * 71. + up * 12.) + .008 * sin(vO.z * 133.), m = 0., fz = hs(floor(vO * vec3(58., 26., 58.))), fur = 1.; vec3 two = vec3(1., .945, .84), base = outgoingLight * 1.22 + col * .10 * up;
-      if (vJ.w < 11.5) { float e = .352 + .60 * x * x + .30 * x - 1.05 * max(0., x - .42); m = smoothstep(.012, -.012, up - e - hair) * smoothstep(.150, .172, vO.z + .022 * sin(up * 66.) + .10 * up); }      // 여우: 볼과 입가
-      else if (vJ.w < 12.5) {                                              // 우파루파: 배로 갈수록 옅고, 등에 작은 점이 있다
-        fur = 0.; two = mix(col, vec3(1., .97, .93), .82); m = smoothstep(.62, .06, up) * .85; vec3 g = vO * 7.5, id = floor(g); float h = hs(id); vec3 o = (vec3(hs(id + 2.), hs(id + 5.), hs(id + 8.)) - .5) * .5; float dt = step(.62, h) * smoothstep(.23, .17, length(fract(g) - .5 - o)) * smoothstep(.42, .72, up - vO.z * .30); base = mix(base, col * vec3(.86, .46, .56) * (.7 + .4 * lit), dt * .55);
-      } else if (vJ.w < 13.5) { two = col * vec3(.58, .54, .52); m = smoothstep(.55, 1.15, up - vO.z * .34) * .60; float st = hs(floor(vec3(vO.x * 60., up * 15. + 4. * hs(floor(vO.xzx * 60.)), vO.z * 60.))); base *= .95 + .09 * st; }      // 카피바라: 갈색 털
-      else if (vJ.w < 14.5) { two = vec3(.036, .030, .045); float back = smoothstep(.0, -.6, vO.z); m = smoothstep(.014, -.014, abs(up - .52 - .09 * back) - .165 + .035 * back - .6 * (hs2 + hair)) * smoothstep(.10, .06, vO.z + hs2); }      // 판다: 팔에서 등으로 이어지는 까만 띠
-      else if (vJ.w < 15.5) { two = vec3(.052, .024, .012); float g = up * .62 + vO.z * .90, k = (g - .37) / .285, f = abs(fract(k + .5) - .5) * .285; m = smoothstep(.074, .062, f + hair * .16 + hs2 * .16) * step(g, .50); }      // 꿀벌: 등에 두른 줄무늬 세 개
-      else if (vJ.w < 16.5) { fur = 0.; two = vec3(.97, .985, 1.); m = smoothstep(.010, -.010, up - .37 - .30 * x * x + .10 * smoothstep(.1, -.6, vO.z)); base = mix(base, col * .62 * (.62 + .5 * lit), smoothstep(.5, 1.15, up) * .45); }      // 상어: 하얀 배
+    } else if (vJ.w < 9.5) {                                               // 공룡: 파란 젤리에 배만 크림색
+      vec2 q = vec2(vO.x / .50, (up - .10) / .245); float m = vO.z > 0. ? smoothstep(1.03, .97, dot(q, q)) : 0.; outgoingLight = mix(outgoingLight * 1.10 + col * .34 * soft * smoothstep(1., 0., up), vec3(1., .90, .66) * lit * .98, m); outgoingLight += mix(col, vec3(1.), .3) * fr * .22; two_ = m * .42;
+    } else if (vJ.w > 10.5) {                                              // 두 색 젤리. m 은 둘째 색이 덮는 곳이고, 까만 무늬는 덜 비친다
+      float x = abs(vO.x), wv = .010 * sin(x * 21. + up * 5.) + .010 * sin(vO.z * 19. + up * 5.), m = 0.; vec3 two = vec3(1., .945, .84), base = outgoingLight * 1.10 + col * (.12 + .26 * soft) * smoothstep(1.1, 0., up);
+      if (vJ.w < 11.5) { float e = .352 + .60 * x * x + .30 * x - 1.05 * max(0., x - .42); m = smoothstep(.012, -.012, up - e - wv) * smoothstep(.150, .172, vO.z + .10 * up); }      // 여우: 볼과 입가
+      else if (vJ.w < 12.5) { two = mix(col, vec3(1., .97, .93), .82); m = smoothstep(.62, .06, up) * .85; }      // 우파루파: 배로 갈수록 옅다
+      else if (vJ.w < 13.5) { two = col * vec3(.58, .54, .52); m = smoothstep(.55, 1.15, up - vO.z * .34) * .45; }      // 카피바라: 머리와 등이 짙은 캐러멜
+      else if (vJ.w < 14.5) { two = vec3(.036, .030, .045); float back = smoothstep(.0, -.6, vO.z); m = smoothstep(.014, -.014, abs(up - .52 - .09 * back) - .165 + .035 * back - .5 * wv) * smoothstep(.10, .06, vO.z + wv); }      // 판다: 팔에서 등으로 이어지는 까만 띠
+      else if (vJ.w < 15.5) { two = vec3(.052, .024, .012); float g = up * .62 + vO.z * .90, k = (g - .37) / .285, f = abs(fract(k + .5) - .5) * .285; m = smoothstep(.074, .062, f + wv * .2) * step(g, .50); }      // 꿀벌: 등에 두른 줄무늬 세 개
+      else if (vJ.w < 16.5) { two = vec3(.97, .985, 1.); m = smoothstep(.010, -.010, up - .37 - .30 * x * x + .10 * smoothstep(.1, -.6, vO.z)); base = mix(base, col * .62 * (.62 + .5 * lit), smoothstep(.5, 1.15, up) * .45); }      // 상어: 하얀 배
       else {                                                               // 삼색 고양이: 주황과 까만 얼룩
-        float w = hair * .8 + hs2 * .8, a = min(length((vO - vec3(.50, .98, .12)) * vec3(1., .92, 1.)) - .41, length(vO - vec3(-.30, .52, -.58)) - .36), b = min(length((vO - vec3(-.56, .94, -.02)) * vec3(1., .95, 1.)) - .37, length(vO - vec3(.52, .40, -.42)) - .31), ma = smoothstep(.012, -.012, a + w), mb = smoothstep(.012, -.012, b + w); two = mix(vec3(1., .33, .045), vec3(.068, .042, .040), mb); m = max(ma, mb);
+        float a = min(length((vO - vec3(.50, .98, .12)) * vec3(1., .92, 1.)) - .41, length(vO - vec3(-.30, .52, -.58)) - .36), b = min(length((vO - vec3(-.56, .94, -.02)) * vec3(1., .95, 1.)) - .37, length(vO - vec3(.52, .40, -.42)) - .31), ma = smoothstep(.012, -.012, a + wv), mb = smoothstep(.012, -.012, b + wv); two = mix(vec3(1., .33, .045), vec3(.068, .042, .040), mb); m = max(ma, mb);
       }
-      float dark = 1. - smoothstep(.05, .5, max(two.r, two.g)); outgoingLight = mix(base, two * (.62 + .40 * lit), m) * mix(1., .97 + .05 * fz, fur) + mix(mix(col, two, m), vec3(1.), .55 - .3 * dark * m) * fr * mix(.34, .26, fur) * (1. - .55 * dark * m); spot *= mix(1., .16, fur);
+      float dark = 1. - smoothstep(.05, .5, max(two.r, two.g)); outgoingLight = mix(base, two * (.62 + .40 * lit) + two * .10 * soft, m) + mix(mix(col, two, m), vec3(1.), .55 - .3 * dark * m) * fr * .34 * (1. - .55 * dark * m); spot *= 1. - .6 * dark * m; two_ = m * (vJ.w > 11.5 && vJ.w < 12.5 ? .1 : mix(.42, .8, dark));
     } else {                                                               // 수박: 맨 아래는 껍질
       float an = atan(vO.x, vO.z), z = up + .012 * sin(an * 9.), st = smoothstep(.1, .3, sin(an * 11. + 1.2 * sin(up * 30.))); vec3 rind = mix(vec3(.10, .46, .13), vec3(.02, .22, .07), st) * lit * 1.05, pale = vec3(.93, 1., .74) * lit;
       outgoingLight = outgoingLight * 1.12 + col * (.10 + .22 * smoothstep(1., .2, up)); outgoingLight = mix(outgoingLight, mix(col, vec3(1.), .55) * lit, smoothstep(.33, .245, z) * .8); outgoingLight = mix(outgoingLight, pale, smoothstep(.262, .245, z)); outgoingLight = mix(outgoingLight, rind, smoothstep(.185, .165, z)); outgoingLight = mix(outgoingLight, col * .8 + .24, fr * .25);
     }
-    outgoingLight += spot * (vJ.w < 5.5 || (vJ.w > 7.5 && vJ.w < 8.5) || (vJ.w > 9.5 && vJ.w < 10.5) || (vJ.w > 11.5 && vJ.w < 12.5) || (vJ.w > 15.5 && vJ.w < 16.5) ? .85 : 1.);
-    diffuseColor.a = clamp(vJ.z + fr * .45 + spot * .6, 0., 1.);`,
+    outgoingLight += spot * (vJ.w > 5.5 && vJ.w < 7.5 ? 1. : .85) + mix(col, vec3(1.), .6) * pow(fr, 1.4) * .35 * soft;
+    diffuseColor.a = clamp(vJ.z + two_ * smoothstep(.30, .20, vJ.z) + fr * .5 + spot * .6, 0., 1.);`,
 };
 function jelly(part) {
   const skin = part === 'skin', body = skin || part === 'body', m = new T.MeshStandardMaterial({ vertexColors: true, roughness: body ? .13 : part === 'out' ? .32 : .5, envMapIntensity: body ? .85 : .5, transparent: body, side: part === 'shell' ? T.BackSide : body ? T.FrontSide : T.DoubleSide });
@@ -161,7 +160,7 @@ export class Malangs {
       M.copy(mtx(a.x, y + .045, a.z, 1, 1, 1, 0, a.r)).multiply(mtx(0, dash ? .2 : 0, 0, sx * B * (1 + a.spl * .38), sy * B * (1 + a.spl * .2), sx * B * (1 - a.spl * .68), splat ? 0 : a.lean, 0, splat ? Math.sin(a.seed * 9) * .3 : roll)); if (seat) M.copy(seat).multiply(mtx(0, hop * .4, 0, sx, sy, sx)); const W = bend ? bend.bend(a.x, a.z, this.W ??= new T.Matrix4()) : null, lay = m => W ? m.premultiply(W) : m; if (W) M.premultiply(W); (a.Mx ??= new T.Matrix4()).copy(M); a.toss = Math.max(0, (a.toss || 0) - dt);      // 카트에 탄 말랑이는 자리에 붙어 다닌다
       const cs = Math.cos(a.r), sn = Math.sin(a.r), jx = a.wx * cs - a.wz * sn, jz = a.wx * sn + a.wz * cs, [op, mode] = LOOK[a.kind] || LOOK.star, k = LOOK[a.kind] ? a.kind : 'star', al = lerp(lerp(op, .3, a.gh), mode > 4 ? .34 : .13, a.clear);
       c.copy(a.col); if (away) c.lerp(GREY, .7); if (a.gh > .01) c.lerp(PALE, a.gh * .6);
-      let horn = false; if (!skin) { if ((GEL[k] || a.clear > .05) && a.gh < .5) L.shell.put(M, SC[k] ? (this.c2 ??= new T.Color()).copy(c).lerp(...SC[k]) : c, jx, jz); const u = strip ? strip(a) : 0; (k === 'cloud' && (a.wear?.[0] || a.wear?.[2] || u & 5) ? L.low : L[k] || (mode > 4 ? L.skin : L.body)).put(M, c, jx, jz, al, mode); if (a.clear < .5) this.in[k]?.put(M, c, jx, jz); if (a.gape > .05 && L.maw) { const g = .55 + .5 * Math.sin(Math.min(1, a.gape * 1.25) * Math.PI * .5); L.maw.put(R.multiplyMatrices(M, mtx(0, MAW, 0, g, g, 1)), c, jx, jz); } this.out[k].put(M, k === 'cloud' ? (this.c2 ??= new T.Color()).copy(c).lerp(...LC.cloud) : c, jx, jz); horn = !!this.top[k] && !a.wear?.[0] && !(u & 1); if (horn) this.top[k].put(M, c, jx, jz); if (!a.wear?.[2] && !(u & 4)) this.bk[k]?.put(M, c, jx, jz);      // 모자나 날개를 쓰면 그 자리의 뿔, 고리, 갈기, 꼬리는 숨긴다
+      let horn = false; if (!skin) { if ((GEL[k] || a.clear > .05) && a.gh < .5) L.shell.put(M, SC[k] ? (this.c2 ??= new T.Color()).copy(c).lerp(...SC[k]) : c, jx, jz); const u = strip ? strip(a) : 0; (k === 'cloud' && (a.wear?.[0] || a.wear?.[2] || u & 5) ? L.low : L[k] || (mode > 4 ? L.skin : L.body)).put(M, c, jx, jz, al, mode); if (GEL[k] && a.clear < .5) this.in[k]?.put(M, c, jx, jz); if (a.gape > .05 && L.maw) { const g = .55 + .5 * Math.sin(Math.min(1, a.gape * 1.25) * Math.PI * .5); L.maw.put(R.multiplyMatrices(M, mtx(0, MAW, 0, g, g, 1)), c, jx, jz); } this.out[k].put(M, k === 'cloud' ? (this.c2 ??= new T.Color()).copy(c).lerp(...LC.cloud) : c, jx, jz); horn = !!this.top[k] && !a.wear?.[0] && !(u & 1); if (horn) this.top[k].put(M, c, jx, jz); if (!a.wear?.[2] && !(u & 4)) this.bk[k]?.put(M, c, jx, jz);      // 모자나 날개를 쓰면 그 자리의 뿔, 고리, 갈기, 꼬리는 숨긴다
       const see = GEL[k] ? 9 : 0, lb = LC[k] ? (this.c2 ??= new T.Color()).copy(c).lerp(...LC[k]) : c; for (const s of [-1, 1]) { if (seat) { const up = air || dance ? 2.3 + Math.sin(t * 20 + s) * .3 : 1.0; L.arm.put(R.multiplyMatrices(M, mtx(s * .76 + jx * .2, .60, .20 + jz * .2, 1, 1, 1, air || dance ? 0 : -1.25, 0, s * up)), lb); continue; } const ph = a.walk + (s > 0 ? Math.PI : 0); const fz = lerp(.45, .2, Math.max(w, air ? 1 : 0)) + Math.cos(ph) * .3 * w; L.foot.put(R.multiplyMatrices(M, mtx(s * .3, .1 + (air ? -.07 : Math.max(0, Math.sin(ph)) * .17 * w), fz, 1, 1, 1, air ? .5 : 0)), lb, 0, 0, fz, s * see);
         const up = a.carry ? 2.55 + Math.sin(t * 9 + s) * .06 : air || dance || swim ? 2.35 + Math.sin(t * 20 + s) * .3 : dash ? 2.8 : .42 + Math.sin(t * 2 + a.seed) * .07; L.arm.put(R.multiplyMatrices(M, mtx(s * .81 + jx * .2, .53, .04 + jz * .2, 1, 1, 1, a.toss > 0 && s > 0 ? -2.4 + (1 - a.toss / .26) * 3 : Math.sin(ph) * .8 * w * (air ? 0 : 1), 0, a.toss > 0 && s > 0 ? .5 : s * up)), lb); } }
       const off = a.wear && strip ? strip(a) : 0, hatUp = a.wear && !skin ? this.wear.put(a, M, c, jx, jz, dt, off, !!(air || dash || swim)) * B : horn ? (TALL[k] || 0) * B : 0; if (a.wear?.[3] && !skin && !(off & 8) && !tele && !a.inn) this.wear.trail(a, seat ? M.elements[12] : a.x, seat ? M.elements[13] : y, seat ? M.elements[14] : a.z, vx * dt, vz * dt, dt, a.mill || 0);
