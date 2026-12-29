@@ -1,0 +1,280 @@
+--- public/js/view/malang.js
++++ public/js/view/malang.js
+@@ -5,8 +5,9 @@
+ import { Wear } from './wear.js';
+ 
+ export const COLORS = ['#f4483c', '#ffb730', '#f7d51d', '#7ccb35', '#1fbd96', '#3da5f5', '#5a6cf0', '#ff86b4', '#a052dc', '#fbeee0'];
+-// 겉면: [불투명도, 무늬]  무늬 0 맑은 젤리, 1 반짝이, 2 소용돌이, 3 가루 묻은 떡, 4 속이 안 비침
+-const LOOK = { star: [.16, 0], flower: [.14, 0], fish: [.14, 0], mochi: [1, 3], glitter: [.72, 1], cheese: [1, 4], pudding: [1, 4], slime: [1, 2] };
++// 겉면: [불투명도, 무늬]  무늬 0 맑은 젤리, 1 반짝이, 2 소용돌이, 3 가루 묻은 떡, 4 속이 안 비침, 5 은하수, 6 용암, 7 구름, 8 진주, 9 고무, 10 수박
++const LOOK = { star: [.16, 0], flower: [.14, 0], fish: [.14, 0], mochi: [1, 3], glitter: [.72, 1], cheese: [1, 4], pudding: [1, 4], slime: [1, 2], galaxy: [1, 5], lava: [1, 6], cloud: [1, 7], dino: [1, 9], unicorn: [1, 8], melon: [1, 10] };
++const LIMB = { galaxy: ['#1a1670', .72], lava: ['#4a3841', .9], cloud: ['#ffffff', .66] }, LC = Object.fromEntries(Object.entries(LIMB).map(([k, [c, a]]) => [k, [new T.Color(c), a]]));      // 손발이 몸 색과 다른 말랑이
+ const GEL = { star: 1, flower: 1, fish: 1, glitter: 1 };   // 속이 비쳐서 안쪽 면도 그리는 말랑이
+ const MAW = .27, FLAT = [0, 0], MAX = 60, GREY = new T.Color('#9fb2b6'), PALE = new T.Color('#eafcff');
+ export const EMOTE_TEXT = ['하하!', '좋아!', '도와줘~', '메롱~', '미안!', '최고야!', '안녕!', '이리 와!', '같이 놀자!'];
+@@ -14,7 +15,7 @@
+ // 말랑이 재질. aJel = (옆 흔들림, 앞뒤 흔들림, 불투명도, 무늬)
+ // part: 'shell' 안쪽 젤리(불투명), 'in' 몸속 장식, 'body' 겉면, 'out' 얼굴과 귀
+ const VERT = `
+-  vO = position; vJ = aJel; float code = 1. - uv.y;
++  vO = position; vJ = aJel; float code = 1. - uv.y; vWN = normal; vF = clamp(abs(code) * 22., 0., 1.) * step(abs(code), .05);
+   if (code > .05) { transformed.y += sin(uT * 1.5 + code * 2.3) * .022; transformed.x += cos(uT * 1.1 + code * 3.1) * .016; }        // 둥둥 떠다니기
+   if (code < -.05) { float q = float(gl_InstanceID) * 1.37, bl = smoothstep(.965, .985, sin(uT * (1.1 + fract(q) * .5) + q * 5.)); transformed.y = mix(transformed.y, -code, bl * .9); }   // 눈 깜빡이기
+   float hh = max(0., position.y); transformed.xz += aJel.xy * hh * hh * .5; transformed.y -= dot(aJel.xy, aJel.xy) * hh * .14;`;
+@@ -32,6 +33,27 @@
+     if (vJ.w > 2.5 && vJ.w < 3.5) {                                          // 찹쌀떡: 보송한 가루
+       float n1 = hs(floor(vO * 46.)), n2 = hs(floor(vO * 23. + 9.)); float pw = smoothstep(.55, 1.05, vO.y + (n2 - .5) * .35);
+       outgoingLight = mix(outgoingLight * 1.35, col * (.80 + .16 * vO.y), .62) * (.955 + .06 * n1); outgoingLight = mix(outgoingLight, vec3(1.02), pw * (.45 + .4 * n1)); outgoingLight += fr * .10; spot = 0.;
++    } else if (vJ.w > 4.5) {                                                  // 새 말랑이들의 겉면
++      float lit = dot(outgoingLight, vec3(.33)) / max(.06, dot(col, vec3(.33))), up = vO.y;
++      if (vJ.w < 5.5) {                                                      // 은하수: 고른 색의 별구름이 까만 하늘에 천천히 흐른다
++        vec3 q = vO * 2.5; float t = uT * .12, a = sin(q.x * 1.1 + 1.6 * sin(q.y * 1.4 + t) + 1.) + sin(q.y * 1.8 + 1.5 * sin(q.z * 1.6 - t + 2.)) + .6 * sin(q.x * 3.3 - q.y * 2.7 + 2. * sin(q.z * 2. + t)), b = sin(q.y * 1.5 - q.x * 1.2 + 1.8 * sin(q.x * 1.3 + q.z + 4.)) + .5 * sin(q.z * 3.1 + q.y * 2.3);
++        vec3 sky = mix(vec3(.018, .022, .125), vec3(.05, .035, .26), smoothstep(0., 1.1, up)); sky = mix(sky, mix(vec3(.16, .06, .48), col * .82, smoothstep(.9, 2.3, a)), smoothstep(.1, 1.7, a) * .88); sky += vec3(.02, .34, .52) * smoothstep(.5, 1.6, b) * .55;
++        for (int k = 0; k < 2; k++) { float z = k == 0 ? 11. : 20.; vec3 g = vO * z + float(k) * 3.7, id = floor(g); float h = hs(id); vec3 o = (vec3(hs(id + 2.), hs(id + 5.), hs(id + 8.)) - .5) * .5; float d = length(fract(g) - .5 - o); sky += step(k == 0 ? .74 : .62, h) * (smoothstep(.17, .05, d) + .22 * smoothstep(.34, .05, d)) * (.35 + .65 * abs(sin(uT * (.8 + h) + h * 60.))) * (k == 0 ? vec3(1.1, 1.05, .85) : vec3(.75, .88, 1.)); }
++        outgoingLight = sky * (.72 + .5 * lit) + (col * .55 + vec3(.05, .10, .30)) * fr * .75; 
++      } else if (vJ.w < 6.5) {                                               // 용암: 속에서 빛이 난다
++        vec3 q = vO * 4.2; float n = sin(q.x + 1.5 * sin(q.y * 1.3 - uT * .7)) + sin(q.z * 1.2 + 1.4 * sin(q.x * 1.1 + q.y * .8 + uT * .5)); vec3 hot = mix(col, vec3(1., .86, .30), .70);
++        outgoingLight = mix(col * 1.04, hot, smoothstep(-.9, 1.5, n) * .88 + .12 * sin(uT * 2.) * smoothstep(0., 1.5, n)) * (.86 + .22 * lit) + hot * .10; spot *= .5;
++      } else if (vJ.w < 7.5) {                                               // 구름: 아래만 고른 색이 비친다. 접힌 곳은 vertex color 가 어둡다
++        vec3 w = mix(mix(col, vec3(1.), .28), vec3(1.), smoothstep(-.05, .62, up)), sh = mix(col, vec3(1.), .42); float dn = clamp(.5 - .5 * normalize(vWN).y, 0., 1.); outgoingLight = mix(w, sh, clamp(vF * .62 + smoothstep(.42, .95, dn) * .55, 0., .9)) * (.60 + .44 * lit) + fr * .06; spot = 0.;
++      } else if (vJ.w < 8.5) {                                               // 진주: 보는 쪽에 따라 무지개빛이 돈다
++        float a = fr * 1.1 + up * .55 + vO.x * .22; vec3 ir = .5 + .5 * cos(6.2832 * (a + vec3(0., .33, .67))); outgoingLight = mix(outgoingLight * 1.34, col * (.55 + .6 * lit), .45); outgoingLight = mix(outgoingLight, outgoingLight * (.72 + .52 * ir) + ir * .07, .34 + .5 * fr) + fr * .18;
++      } else if (vJ.w < 9.5) {                                               // 고무: 배만 크림색
++        vec2 q = vec2(vO.x / .50, (up - .10) / .245); float m = vO.z > 0. ? smoothstep(1.03, .97, dot(q, q)) : 0.; vec3 w = vec3(1., .90, .66) * lit * .98; outgoingLight = mix(outgoingLight * 1.16, w, m); outgoingLight += mix(col, vec3(1.), .3) * fr * .22; spot *= .42;
++      } else {                                                               // 수박: 맨 아래는 껍질
++        float an = atan(vO.x, vO.z), z = up + .012 * sin(an * 9.), st = smoothstep(.1, .3, sin(an * 11. + 1.2 * sin(up * 30.))); vec3 rind = mix(vec3(.10, .46, .13), vec3(.02, .22, .07), st) * lit * 1.05, pale = vec3(.93, 1., .74) * lit;
++        outgoingLight = outgoingLight * 1.12 + col * (.10 + .22 * smoothstep(1., .2, up)); outgoingLight = mix(outgoingLight, mix(col, vec3(1.), .55) * lit, smoothstep(.33, .245, z) * .8); outgoingLight = mix(outgoingLight, pale, smoothstep(.262, .245, z)); outgoingLight = mix(outgoingLight, rind, smoothstep(.185, .165, z)); outgoingLight = mix(outgoingLight, col * .8 + .24, fr * .25);
++      }
++      outgoingLight += spot * (vJ.w < 5.5 || (vJ.w > 7.5 && vJ.w < 8.5) || vJ.w > 9.5 ? .85 : 1.);
+     } else {
+       if (vJ.w > 1.5 && vJ.w < 2.5) { float s = sin(dot(vO, vec3(4.6, 7., 2.4)) + 1.5 * sin(vO.x * 3.6 - vO.y * 2.6 + 1.) + 1.2 * sin(vO.z * 4. + vO.x * 2.)); vec3 c2 = mix(col, vec3(1., .86, .03), .8); float lit = dot(outgoingLight, vec3(.33)) / max(.05, dot(col, vec3(.33))); outgoingLight = mix(outgoingLight, c2 * lit * .95, smoothstep(.0, .16, s)); }
+       outgoingLight += col * (.16 + .20 * soft) * smoothstep(1., 0., vO.y);
+@@ -46,9 +68,9 @@
+   const body = part === 'body', m = new T.MeshStandardMaterial({ vertexColors: true, roughness: body ? .13 : part === 'out' ? .32 : .5, envMapIntensity: body ? .85 : .5, transparent: body, side: part === 'shell' ? T.BackSide : body ? T.FrontSide : T.DoubleSide });
+   m.onBeforeCompile = s => {
+     s.uniforms.uT = U.time;
+-    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aJel; varying vec4 vJ; varying vec3 vO; uniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>' + VERT)
++    s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\nattribute vec4 aJel; varying vec4 vJ; varying vec3 vO; varying float vF; varying vec3 vWN; uniform float uT;').replace('#include <begin_vertex>', '#include <begin_vertex>' + VERT)
+       .replace('#include <color_vertex>', 'vColor.rgb = mix(color.rgb * instanceColor.rgb, color.rgb, uv.x);');
+-    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vJ; varying vec3 vO; uniform float uT; float hs(vec3 p){ return fract(sin(dot(p, vec3(12.98, 78.23, 37.72))) * 43758.5); }').replace('#include <opaque_fragment>', FRAG[part] + '\n#include <opaque_fragment>');
++    s.fragmentShader = s.fragmentShader.replace('#include <common>', '#include <common>\nvarying vec4 vJ; varying vec3 vO; varying float vF; varying vec3 vWN; uniform float uT; float hs(vec3 p){ return fract(sin(dot(p, vec3(12.98, 78.23, 37.72))) * 43758.5); }').replace('#include <opaque_fragment>', FRAG[part] + '\n#include <opaque_fragment>');
+   };
+   m.customProgramCacheKey = () => 'malang-' + part; return m;
+ }
+@@ -63,8 +85,8 @@
+   constructor(scene, S) {
+     this.map = new Map(); const add = (g, m, n = MAX) => { const i = inst(g, m, n, { cast: false }); scene.add(i); return i; };
+     const mt = Object.fromEntries(['shell', 'in', 'body', 'out'].map(p => [p, jelly(p)])), L = (k, p, n, cast) => S[k] && new Layer(scene, S[k], mt[p], n, cast);
+-    this.L = { shell: L('body', 'shell'), body: L('body', 'body', MAX, true), cheese: L('cheese_body', 'body', MAX, true), foot: L('foot', 'out', MAX * 2, true), arm: L('arm', 'out', MAX * 2, true) }; this.L.body.m.renderOrder = this.L.cheese.m.renderOrder = 2;
+-    this.in = {}; this.out = {}; for (const k in LOOK) { this.in[k] = L(k + '_in', 'in'); this.out[k] = L(k + '_out', 'out', MAX, true); }
++    this.L = { shell: L('body', 'shell'), body: L('body', 'body', MAX, true), cheese: L('cheese_body', 'body', MAX, true), cloud: L('cloud_body', 'body', MAX, true), foot: L('foot', 'out', MAX * 2, true), arm: L('arm', 'out', MAX * 2, true) }; for (const k of ['body', 'cheese', 'cloud']) if (this.L[k]) this.L[k].m.renderOrder = 2;
++    this.in = {}; this.out = {}; this.top = {}; this.bk = {}; for (const k in LOOK) { this.top[k] = L(k + '_top', k === 'lava' ? 'in' : 'out', MAX, true); this.bk[k] = L(k + '_bk', 'out', MAX, true); this.in[k] = L(k + '_in', 'in'); this.out[k] = L(k + '_out', 'out', MAX, true); }
+     this.crown = add(S.crown.clone().scale(1.5, 1.5, 1.5), new T.MeshStandardMaterial({ color: '#ffd021', roughness: .25, emissive: '#ff9d00', emissiveIntensity: .35 }), 1);
+     this.ice = add(new T.IcosahedronGeometry(1, 1), new T.MeshStandardMaterial({ color: '#dff6ff', roughness: .1, transparent: true, opacity: .55 })); this.ice.renderOrder = 4;
+     this.shade = add(new T.CircleGeometry(1, 20).rotateX(-Math.PI / 2), new T.MeshBasicMaterial({ color: '#10333a', transparent: true, opacity: .2, depthWrite: false }));
+@@ -122,9 +144,9 @@
+       M.copy(mtx(a.x, y + .045, a.z, 1, 1, 1, 0, a.r)).multiply(mtx(0, dash ? .2 : 0, 0, sx * B * (1 + a.spl * .38), sy * B * (1 + a.spl * .2), sx * B * (1 - a.spl * .68), splat ? 0 : a.lean, 0, splat ? Math.sin(a.seed * 9) * .3 : roll)); if (seat) M.copy(seat).multiply(mtx(0, hop * .4, 0, sx, sy, sx)); const W = bend ? bend.bend(a.x, a.z, this.W ??= new T.Matrix4()) : null, lay = m => W ? m.premultiply(W) : m; if (W) M.premultiply(W); (a.Mx ??= new T.Matrix4()).copy(M); a.toss = Math.max(0, (a.toss || 0) - dt);      // 카트에 탄 말랑이는 자리에 붙어 다닌다
+       const cs = Math.cos(a.r), sn = Math.sin(a.r), jx = a.wx * cs - a.wz * sn, jz = a.wx * sn + a.wz * cs, [op, mode] = LOOK[a.kind] || LOOK.star, k = LOOK[a.kind] ? a.kind : 'star', al = lerp(lerp(op, .3, a.gh), .13, a.clear);
+       c.copy(a.col); if (away) c.lerp(GREY, .7); if (a.gh > .01) c.lerp(PALE, a.gh * .6);
+-      if (!skin) { if ((GEL[k] || a.clear > .05) && a.gh < .5) L.shell.put(M, c, jx, jz); (k === 'cheese' ? L.cheese : L.body).put(M, c, jx, jz, al, mode); if (a.clear < .5) this.in[k]?.put(M, c, jx, jz); if (a.gape > .05 && L.maw) { const g = .55 + .5 * Math.sin(Math.min(1, a.gape * 1.25) * Math.PI * .5); L.maw.put(R.multiplyMatrices(M, mtx(0, MAW, 0, g, g, 1)), c, jx, jz); } this.out[k].put(M, c, jx, jz);
+-      const see = GEL[k] ? 9 : 0; for (const s of [-1, 1]) { if (seat) { const up = air || dance ? 2.3 + Math.sin(t * 20 + s) * .3 : 1.0; L.arm.put(R.multiplyMatrices(M, mtx(s * .76 + jx * .2, .60, .20 + jz * .2, 1, 1, 1, air || dance ? 0 : -1.25, 0, s * up)), c); continue; } const ph = a.walk + (s > 0 ? Math.PI : 0); const fz = lerp(.45, .2, Math.max(w, air ? 1 : 0)) + Math.cos(ph) * .3 * w; L.foot.put(R.multiplyMatrices(M, mtx(s * .3, .1 + (air ? -.07 : Math.max(0, Math.sin(ph)) * .17 * w), fz, 1, 1, 1, air ? .5 : 0)), c, 0, 0, fz, s * see);
+-        const up = a.carry ? 2.55 + Math.sin(t * 9 + s) * .06 : air || dance || swim ? 2.35 + Math.sin(t * 20 + s) * .3 : dash ? 2.8 : .42 + Math.sin(t * 2 + a.seed) * .07; L.arm.put(R.multiplyMatrices(M, mtx(s * .81 + jx * .2, .53, .04 + jz * .2, 1, 1, 1, a.toss > 0 && s > 0 ? -2.4 + (1 - a.toss / .26) * 3 : Math.sin(ph) * .8 * w * (air ? 0 : 1), 0, a.toss > 0 && s > 0 ? .5 : s * up)), c); } }
++      if (!skin) { if ((GEL[k] || a.clear > .05) && a.gh < .5) L.shell.put(M, c, jx, jz); (L[k] || L.body).put(M, c, jx, jz, al, mode); if (a.clear < .5) this.in[k]?.put(M, c, jx, jz); if (a.gape > .05 && L.maw) { const g = .55 + .5 * Math.sin(Math.min(1, a.gape * 1.25) * Math.PI * .5); L.maw.put(R.multiplyMatrices(M, mtx(0, MAW, 0, g, g, 1)), c, jx, jz); } this.out[k].put(M, k === 'cloud' ? (this.c2 ??= new T.Color()).copy(c).lerp(...LC.cloud) : c, jx, jz); const bare_ = a.wear && strip ? strip(a) : 0; if (!a.wear?.[0] && !(bare_ & 1)) this.top[k]?.put(M, c, jx, jz); if (!a.wear?.[2] && !(bare_ & 4)) this.bk[k]?.put(M, c, jx, jz);      // 모자나 날개를 쓰면 그 자리의 뿔, 갈기, 꼬리는 숨긴다
++      const see = GEL[k] ? 9 : 0, lb = LC[k] ? (this.c2 ??= new T.Color()).copy(c).lerp(...LC[k]) : c; for (const s of [-1, 1]) { if (seat) { const up = air || dance ? 2.3 + Math.sin(t * 20 + s) * .3 : 1.0; L.arm.put(R.multiplyMatrices(M, mtx(s * .76 + jx * .2, .60, .20 + jz * .2, 1, 1, 1, air || dance ? 0 : -1.25, 0, s * up)), lb); continue; } const ph = a.walk + (s > 0 ? Math.PI : 0); const fz = lerp(.45, .2, Math.max(w, air ? 1 : 0)) + Math.cos(ph) * .3 * w; L.foot.put(R.multiplyMatrices(M, mtx(s * .3, .1 + (air ? -.07 : Math.max(0, Math.sin(ph)) * .17 * w), fz, 1, 1, 1, air ? .5 : 0)), lb, 0, 0, fz, s * see);
++        const up = a.carry ? 2.55 + Math.sin(t * 9 + s) * .06 : air || dance || swim ? 2.35 + Math.sin(t * 20 + s) * .3 : dash ? 2.8 : .42 + Math.sin(t * 2 + a.seed) * .07; L.arm.put(R.multiplyMatrices(M, mtx(s * .81 + jx * .2, .53, .04 + jz * .2, 1, 1, 1, a.toss > 0 && s > 0 ? -2.4 + (1 - a.toss / .26) * 3 : Math.sin(ph) * .8 * w * (air ? 0 : 1), 0, a.toss > 0 && s > 0 ? .5 : s * up)), lb); } }
+       const off = a.wear && strip ? strip(a) : 0, hatUp = a.wear && !skin ? this.wear.put(a, M, c, jx, jz, dt, off, !!(air || dash || swim)) * B : 0; if (a.wear?.[3] && !skin && !(off & 8) && !tele && !a.inn) this.wear.trail(a, seat ? M.elements[12] : a.x, seat ? M.elements[13] : y, seat ? M.elements[14] : a.z, vx * dt, vz * dt, dt, a.mill || 0);
+       if (a.froz > .03) this.ice.setMatrixAt(ic++, lay(mat(a.x, y + .55 * B, a.z, 1.08 * B * a.froz, .95 * B * a.froz, 1.08 * B * a.froz, a.seed, a.seed)));
+       if (a.id === leader) this.crown.setMatrixAt(cr++, R.multiplyMatrices(M, mtx(jx, (a.team === undefined ? 1.48 : 1.78) + hatUp / B + Math.sin(t * 3) * .05, jz, 1 / Math.sqrt(Math.max(1, B)), undefined, undefined, 0, t * 2)));
+@@ -134,7 +156,7 @@
+       a.emoteT -= dt; if (a.emoteT > 0) { const q = clamp((1.9 - a.emoteT) * 6); this.bub.add(hx, head + (names ? .6 : .1), hz, 2.3 * cd, 1.15 * cd, a.emote, clamp(a.emoteT * 4), q < 1 ? q * 1.15 : 1); }
+       i++;
+     }
+-    for (const o of [L, this.in, this.out]) for (const k in o) o[k]?.end();
++    for (const o of [L, this.in, this.out, this.top, this.bk]) for (const k in o) o[k]?.end();
+     for (const [m, n] of [[this.ice, ic], [this.shade, sh], [this.crown, cr]]) { m.count = n; m.visible = n > 0; m.instanceMatrix.needsUpdate = true; }
+     this.wear.end(dt); this.labels.end(); this.bub.end();
+   }
+--- tools/blender/malang.py
++++ tools/blender/malang.py
+@@ -59,13 +59,13 @@
+             rows.append([s.add(p + (a * math.cos(k / seg * 2 * pi) + b * math.sin(k / seg * 2 * pi)) * q, col, own, code) for k in range(seg)])
+         s.grid(rows)
+     # 몸 겉면(또는 s배 안쪽)에 붙는 납작하거나 볼록한 조각. poly는 가운데에서 다 보이는 모양
+-    def stick(s, at, poly, col, lift=.008, puff=0, rings=3, size=1, own=1, rim=None, code=0, spin=0, off=(0, 0)):
++    def stick(s, at, poly, col, lift=.008, puff=0, rings=3, size=1, own=1, rim=None, code=0, spin=0, off=(0, 0), rp=3):
+         p = skin(V(at), 1); n = normal(p); x = V((0, 1, 0)).cross(n); x = x.normalized() if x.length > .05 else V((1, 0, 0)); y = n.cross(x).normalized(); cs, sn = math.cos(spin), math.sin(spin)
+         def pt(u, v, h):
+             u, v = u * cs - v * sn + off[0], u * sn + v * cs + off[1]; q = p + x * u + y * v; return skin(q, size) + normal(q) * (lift + h)
+         mid = s.add(pt(0, 0, puff), col, own, code); rows = [[mid] * len(poly)]
+         for k in range(1, rings + 1):
+-            r = math.sin(k / rings * pi / 2); rows.append([s.add(pt(u * r, v * r, puff * math.sqrt(max(0, 1 - r * r))), col if rim is None else mixc(col, WHITE, r ** 3), own if rim is None else own + (rim - own) * r ** 3, code) for u, v in poly])
++            r = math.sin(k / rings * pi / 2); rows.append([s.add(pt(u * r, v * r, puff * math.sqrt(max(0, 1 - r * r))), col if rim is None else mixc(col, WHITE, r ** rp), own if rim is None else own + (rim - own) * r ** rp, code) for u, v in poly])
+         s.grid(rows)
+     def line(s, at, pts, w, col, lift=.012, code=0):          # 겉면에 붓으로 그은 선
+         p = skin(V(at), 1); n = normal(p); x = V((0, 1, 0)).cross(n).normalized(); y = n.cross(x).normalized(); rows = [[], [], []]
+@@ -82,7 +82,7 @@
+         for l in m.loops: uv.data[l.index].uv = s.u[l.vertex_index]
+         for p in m.polygons: p.use_smooth = True
+         m.color_attributes.active_color = c; m.validate()
+-        import bmesh; b = bmesh.new(); b.from_mesh(m); bmesh.ops.recalc_face_normals(b, faces=b.faces) if name in ('body', 'cheese_body', 'foot', 'arm') else None; b.to_mesh(m); b.free()
++        import bmesh; b = bmesh.new(); b.from_mesh(m); bmesh.ops.recalc_face_normals(b, faces=b.faces) if name.endswith('body') or name in ('foot', 'arm') else None; b.to_mesh(m); b.free()
+         print(f'{name:12} 점 {len(m.vertices):5}  면 {sum(len(p.vertices) - 2 for p in m.polygons)}')
+ 
+ circ = lambda a, b=None, n=16: [(math.cos(i / n * 2 * pi) * a, math.sin(i / n * 2 * pi) * (b or a)) for i in range(n)]
+@@ -95,9 +95,10 @@
+ def body(name, seg, up, down, dent=None):
+     k = Clay(); ys = [Y0 + (H - Y0) * math.sin((1 - i / up) * pi / 2) for i in range(1, up + 1)] + [Y0 * (1 - i / down) ** 1.35 for i in range(1, down)] + [.004]; top = V((0, H, 0)); rows = []
+     def put(p):
+-        c = WHITE
+-        if dent: p, c = dent(p)
+-        return k.add(p, c, 0)
++        c, o = WHITE, 0
++        q = []
++        if dent: p, c, *q = dent(p)
++        return k.add(p, c, *(q or [0]))
+     t = put(top); rows.append([t] * seg)
+     for y in ys: r = prof(y); rows.append([put(V((math.sin(j / seg * 2 * pi) * W * r, y, math.cos(j / seg * 2 * pi) * D * r))) for j in range(seg)])
+     r = prof(.004); rows.append([k.add(V((math.sin(j / seg * 2 * pi) * W * r * .55, 0, math.cos(j / seg * 2 * pi) * D * r * .55)), WHITE, 0) for j in range(seg)]); b = k.add(V((0, 0, 0)), WHITE, 0); rows.append([b] * seg); k.grid(rows); k.done(name)
+@@ -116,7 +117,11 @@
+ # ---- 얼굴
+ def eye(k, s, kind='open', y=.5, x=.265):
+     a = front(s * x, y)
+-    if kind == 'open':
++    if kind == 'star':                     # 별이 비치는 눈
++        k.stick(a, circ(.088, .104, 20), INK, .004, .034, 4, code=-y); k.stick(a, polar(8, lambda i: .056 if i % 2 == 0 else .017), lin('#fff3b0'), .036, .006, 1, code=-y, off=(.012, .022)); k.stick(a, circ(.014, None, 8), WHITE, .034, .006, 1, code=-y, off=(-.034, -.044)); k.stick(a, arc(.058, 1.12 * pi, 1.88 * pi, 9) + arc(.043, 1.82 * pi, 1.18 * pi, 7), lin('#7a6bff'), .031, 0, 1, code=-y, off=(.002, -.012))
++    elif kind == 'happy': k.line(a, arc(.088, .06 * pi, .94 * pi, 11, .72), .018, INK)
++    elif kind == 'open' or kind == 'lash':
++        if kind == 'lash': [k.line(a, [(s * u, v), (s * (u + .03), v + .022), (s * (u + .062), v + .03)], .012, INK, .03, -y) for u, v in ((.072, .05), (.05, .082))]
+         k.stick(a, circ(.082, .098), INK, .004, .034, 4, code=-y); k.stick(a, circ(.031, .036, 10), WHITE, .034, .01, 2, code=-y, off=(.024, .038)); k.stick(a, circ(.015, None, 8), WHITE, .032, .006, 1, code=-y, off=(-.03, -.036)); k.stick(a, arc(.052, 1.15 * pi, 1.85 * pi, 7) + arc(.04, 1.8 * pi, 1.2 * pi, 5), lin('#6b4a3a'), .03, 0, 1, code=-y, off=(.006, -.01))
+     elif kind == 'angry':
+         lid = lambda u: .034 - s * u * -.55
+@@ -132,6 +137,11 @@
+         if kind == 'open': k.stick(a, circ(.066, .042, 12), lin('#ff7c86'), .014, .012, 2, off=(0, -.062))
+         else: k.stick(a, [(u, v if v > 0 else v * 1.5) for u, v in circ(.062, .07, 14)], lin('#ff6f80'), .016, .03, 3, off=(0, -.085)); k.line(a, [(0, -.03), (0, -.07), (0, -.12)], .006, lin('#d94a60'), .046)
+     elif kind == 'o': k.stick(a, circ(.056, .082), INK, .005, 0, 2); k.stick(a, circ(.042, .067), lin('#8c2130'), .01, 0, 2); k.stick(a, circ(.03, .026, 10), lin('#ff7c86'), .013, .006, 2, off=(0, -.032))
++    elif kind == 'grin' or kind == 'fang':     # 이를 드러낸 입. 송곳니 둘 또는 하나
++        d = [(-.135, .03), (-.07, .016), (0, .012), (.07, .016), (.135, .03)] + arc(.125, -.04 * pi, -.96 * pi, 11, .82)
++        k.stick(a, [(u * 1.13, v * 1.15 + .003) for u, v in d], INK, .005, 0, 2); k.stick(a, d, lin('#8c2130'), .011, 0, 2); k.stick(a, circ(.066, .034, 12), lin('#ff7c86'), .014, .01, 2, off=(0, -.07))
++        for u in ((-.07, .07) if kind == 'grin' else (.062,)): k.stick(a, [(-.027, .02), (.027, .02), (.016, -.026), (0, -.046), (-.016, -.026)], WHITE, .016, .008, 1, off=(u, -.002))
++    elif kind == 'lick': k.line(a, arc(.1, 1.1 * pi, 1.9 * pi, 11, .72), .016, INK); k.stick(a, [(u, v if v > 0 else v * 1.35) for u, v in circ(.045, .05, 14)], lin('#ff6f80'), .012, .026, 3, off=(.062, -.078), spin=.45)
+     elif kind == 'smile': k.line(a, arc(.075, 1.12 * pi, 1.88 * pi, 9, .8), .015, INK)
+     elif kind == 'smirk': k.line(a, [(-.09, .0), (-.05, -.025), (0, -.034), (.05, -.018), (.1, .022)], .015, INK)
+     elif kind == 'frown': k.line(a, [(u, v - .07) for u, v in arc(.07, .12 * pi, .88 * pi, 9, .8)], .017, INK)
+@@ -207,6 +217,117 @@
+ k = Clay(); face(k, 'open', 'wink', 'smile')
+ for s in (-1, 1): b = skin(V((s * .36, 1.0, 0)), .96); k.tube([b, b + V((s * .04, .09, 0)), b + V((s * .085, .18, 0)), b + V((s * .12, .23, 0))], lambda t: .05 - .018 * t, WHITE, 0, 10); k.ball(b + V((s * .135, .27, 0)), (.095, .095, .095), WHITE, 0)
+ k.done('slime_out')
++# ---- 새 말랑이 (2026-12)
++RB = [lin(c) for c in ('#ff5a4f', '#ff9d2e', '#ffdb3a', '#4fd08a', '#45b4ff', '#9a6bf0')]            # 무지개
++facing = lambda p: p.z > 0 and (p.x / .47) ** 2 + ((p.y - .46) / .27) ** 2 < 1                      # 얼굴 자리
++def along(phi, x=0, h=0): p = skin(C0 + V((x, math.cos(phi), -math.sin(phi)))); return p + normal(p) * h     # 정수리(0)에서 등(90도)으로 내려가는 줄
++
++# 은하수: 까만 밤하늘 몸에 별구름이 흐르고, 머리에 토성 고리를 둘렀다
++k = Clay(); face(k, 'star', 'star', 'open')
++for p, z in [((-.52, .72, .3), 1), ((.5, .8, .26), .7), ((.3, 1.0, .3), .5), ((-.66, .3, .2), .55), ((.62, .3, -.25), .9), ((-.3, .85, -.45), 1.1), ((.32, .5, -.6), .8), ((-.45, .35, -.5), .6), ((.05, 1.0, -.3), .6)]: k.stick(p, polar(8, lambda i: (.085 if i % 2 == 0 else .022) * z), lin('#fff6c8'), .006, .012, 2)
++k.done('galaxy_out')
++k = Clay(); n = 72; T_ = Matrix.Rotation(-.24, 3, 'Z') @ Matrix.Rotation(.17, 3, 'X'); O_ = V((0, .90, -.02)); rows = []
++for r0, h, c in [(.62, 0, '#ffe7a0'), (.66, .022, '#ffd45c'), (.735, .026, '#ffb84a'), (.745, .006, '#b8643a'), (.765, .006, '#b8643a'), (.775, .026, '#ffcf70'), (.87, .022, '#ffe7a0'), (.90, 0, '#fff3c8'), (.87, -.022, '#ffcf70'), (.66, -.022, '#ffb84a'), (.62, 0, '#ffe7a0')]: rows.append([k.add(O_ + T_ @ V((math.cos(j / n * 2 * pi) * r0, h, math.sin(j / n * 2 * pi) * r0 * .86)), lin(c)) for j in range(n)])
++k.grid(rows); k.ball(O_ + T_ @ V((math.cos(.95) * .82, .02, math.sin(.95) * .82 * .86)), (.085, .085, .085), lin('#8fe3ff')); k.ball(O_ + T_ @ V((math.cos(3.9) * .82, .02, math.sin(3.9) * .82 * .86)), (.06, .06, .06), lin('#ff9d8a')); k.done('galaxy_top')
++
++# 용암: 이글거리는 몸을 까만 바위 조각이 덮고, 머리에 불꽃이 탄다
++rs = random.Random(11); P = []
++while len(P) < 1500:
++    d = V((rs.gauss(0, 1), rs.gauss(0, 1), rs.gauss(0, 1))); p = skin(C0 + d) if d.length > .1 else None
++    if p and p.y > .05: P.append(p)
++SI = P[:34]
++for _ in range(14):
++    G = [[] for _ in SI]
++    for p in P: G[min(range(len(SI)), key=lambda i: (p - SI[i]).length_squared)].append(p)
++    SI = [skin(sum(g, V((0, 0, 0))) / len(g)) if g else s0 for g, s0 in zip(G, SI)]
++k = Clay(); face(k, 'open', 'open', 'grin')
++def cut(poly, nx, ny, d):                  # 반평면 nx*u + ny*v < d 로 자르기
++    o = []
++    for (a, b), (c, e) in zip(poly, poly[1:] + poly[:1]):
++        f, g = nx * a + ny * b - d, nx * c + ny * e - d
++        if f <= 0: o.append((a, b))
++        if f * g < 0: t = f / (f - g); o.append((a + (c - a) * t, b + (e - b) * t))
++    return o
++for i, p in enumerate(SI):
++    if facing(p): continue
++    nn = normal(p); x = V((0, 1, 0)).cross(nn); x = x.normalized() if x.length > .05 else V((1, 0, 0)); y = nn.cross(x).normalized(); poly = [(-.4, -.4), (.4, -.4), (.4, .4), (-.4, .4)]
++    for j, q in enumerate(SI):
++        L_ = (q - p).length
++        if j == i or L_ > .75: continue
++        u, v = (q - p).dot(x), (q - p).dot(y); m = math.hypot(u, v)
++        if m > .02: poly = cut(poly, u / m, v / m, L_ / 2 - .0135)
++    if len(poly) < 3: continue
++    for _ in range(2): poly = [(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for a, b in zip(poly, poly[1:] + poly[:1]) for t in (.16, .84)]      # 모서리 둥글리기
++    Q = []
++    for u, v in poly:
++        t = 1
++        while t > .1 and facing(skin(p + x * u * t + y * v * t)): t -= .06
++        Q.append((u * t, v * t))
++    g = rs.uniform(.75, 1.35); k.stick(p, Q, tuple(c * g for c in lin('#43333c')), -.012, .066, 6)
++for s in (-1, 1): b = skin(V((s * .46, .96, .02)), .95); k.tube([b, b + V((s * .06, .07, 0)), b + V((s * .13, .13, .01)), b + V((s * .16, .22, .02)), b + V((s * .15, .29, .03))], lambda t: .092 * (1 - t) ** .75 + .008, lin('#4a3840'), seg=12)
++k.done('lava_out')
++k = Clay(); fl = lambda q: (q.x * (1 - .62 * max(0, q.y)) + .10 * max(0, q.y) ** 2, q.y, q.z * (1 - .62 * max(0, q.y)))
++for (x, y, z), w, h, a, c in [((0, 1.26, 0), .21, .31, .08, .9), ((-.18, 1.16, .02), .10, .17, .42, 2.1), ((.18, 1.15, 0), .10, .155, -.35, 3.3)]:       # 겉불은 고른 색, 속불은 노랑
++    k.ball((x, y, z - .02), (w, h, w * .8), lambda q: mixc(lin('#ff5a1f'), lin('#ff8a24'), .5 + q.y * .5), .55, (0, 0, a), 18, 13, c, fl); k.ball((x, y - h * .20, z + w * .30), (w * .70, h * .70, w * .66), lin('#ffc12e'), 1, (0, 0, a), 16, 11, c, fl)
++k.ball((0, 1.13, .135), (.085, .13, .09), lin('#fff6bd'), 1, (0, 0, .04), 14, 9, .9, fl); k.done('lava_top')
++
++# 구름: 몽실몽실한 몸에 무지개가 걸려 있다
++BU = [(skin(V((math.sin(a) * .8, y, math.cos(a) * .63))), r, h) for a, y, r, h in [(1.42, .30, .34, .17), (-1.42, .30, .34, .17), (2.1, .28, .35, .17), (-2.1, .28, .35, .17), (2.78, .28, .34, .17), (-2.78, .28, .34, .17), (.88, .05, .25, .09), (-.88, .05, .25, .09)]] + [(skin(V(p)), r, h) for p, r, h in [((-.60, .74, .14), .32, .19), ((.62, .70, .12), .30, .18), ((-.36, .98, .26), .31, .19), ((.08, 1.10, .26), .33, .21), ((.46, .92, .22), .29, .18), ((.42, .84, -.36), .34, .19), ((-.40, .86, -.36), .35, .19), ((0, .70, -.6), .36, .18), ((-.05, 1.08, -.22), .33, .18)]]
++def puff(p):
++    h = max([a * math.sqrt(1 - ((p - c).length / r) ** 2) for c, r, a in BU if (p - c).length < r] or [0]); near = min((p - c).length / r for c, r, a in BU); g = max(0, 1 - h / .10) if near < 1 else max(0, 1 - (near - 1) / .30) ** 2; return p + normal(p) * h, WHITE, 0, g * (.8 if p.y > .5 else .45) * .045
++body('cloud_body', 88, 30, 12, puff)
++k = Clay(); face(k, 'happy', 'happy', 'cat'); k.done('cloud_out')
++k = Clay()
++for i, c in enumerate(RB):
++    r = .70 - i * .058; k.tube([(math.cos(a) * r + .03, .74 + math.sin(a) * r * 1.04, -.0 - .16 * math.sin(a)) for a in [pi * j / 26 for j in range(27)]], .035, c, seg=8)
++k.done('cloud_top')
++
++# 아기 공룡: 고무 장난감 같은 몸, 등을 따라 난 뿔판과 꼬리
++OG, sp = lin('#ff9a2e'), lambda q: (q.x * (1 - .45 * max(0, q.y)), q.y, q.z * (1 - .78 * max(-.25, q.y)))
++def plate(k, phi, z): p = along(phi, 0, -.02); n = normal(p); a = -math.atan2(-n.z, n.y); k.ball(p + n * .10 * z, (.06 * z, .20 * z, .155 * z), lambda q: mixc(lin('#ff7a1f'), lin('#ffd04a'), max(0, min(1, q.y * .6 + .45))), 1, (a, 0, 0), 16, 11, fn=sp)
++k = Clay(); face(k, 'open', 'open', 'fang')
++for s in (-1, 1): b = skin(V((s * .50, .90, .05)), .95); k.ball(b + V((s * .03, .05, 0)), (.10, .15, .10), lambda q: mixc(lin('#ff7a1f'), lin('#ffd04a'), max(0, min(1, q.y * .6 + .45))), 1, (0, 0, -s * .55), 14, 10, fn=lambda q: (q.x * (1 - .7 * max(-.2, q.y)), q.y, q.z * (1 - .7 * max(-.2, q.y)))); k.stick(front(s * .045, .475), circ(.011, .016, 8), INK, .006, 0, 1)
++for p, r in [((-.6, .72, .1), .09), ((-.68, .5, -.12), .06), ((.62, .66, 0), .10), ((.55, .85, -.2), .055), ((.72, .4, -.05), .05), ((-.5, .75, -.38), .1), ((.45, .5, -.55), .11), ((-.35, .4, -.62), .075), ((.25, .85, -.5), .06), ((-.42, .98, .12), .05)]: k.stick(p, circ(r, r * .9, 18), (.62, .62, .72), .003, .008, 3, own=0)
++k.done('dino_out')
++k = Clay(); plate(k, -.30, .78); plate(k, .16, 1.0); plate(k, .62, 1.05); k.done('dino_top')
++k = Clay(); plate(k, 1.05, .95); plate(k, 1.42, .75)
++TL = [V(p) for p in ((0, .24, -.42), (.20, .19, -.66), (.48, .16, -.80), (.76, .19, -.76), (.95, .30, -.60), (1.03, .45, -.46))]; TC = [TL[0].copy()]
++for i in range(1, 21): t = i / 20 * (len(TL) - 1); a = min(int(t), len(TL) - 2); f = t - a; g = lambda i: TL[max(0, min(len(TL) - 1, i))]; q = .5 * (2 * g(a) + (g(a + 1) - g(a - 1)) * f + (2 * g(a - 1) - 5 * g(a) + 4 * g(a + 1) - g(a + 2)) * f * f + (3 * g(a) - g(a - 1) - 3 * g(a + 1) + g(a + 2)) * f ** 3); TC.append(q)
++k.tube(TC, lambda t: .205 * (1 - t) ** .72 + .012, WHITE, 0, 16)
++for t, z in ((.36, .62), (.56, .52), (.74, .40)): i = int(t * 20); r = .205 * (1 - t) ** .72; k.ball(TC[i] + V((0, r + .035 * z, 0)), (.05 * z, .15 * z, .12 * z), lin('#ffa93a'), 1, (0, math.atan2((TC[i + 1] - TC[i - 1]).x, (TC[i + 1] - TC[i - 1]).z), 0), 12, 8, fn=sp)
++k.done('dino_bk')
++
++# 유니콘: 진주빛 몸에 금빛 뿔과 무지개 갈기
++k = Clay(); face(k, 'lash', 'lash', 'smile')
++for s in (-1, 1):
++    b = skin(V((s * .48, .93, .0)), .94); e = lambda q: (q.x * (1 - .8 * max(-.2, q.y)), q.y, q.z * (1 - .8 * max(-.2, q.y))); k.ball(b + V((s * .035, .09, 0)), (.115, .185, .08), WHITE, 0, (0, 0, -s * .34), 16, 11, fn=e); k.ball(b + V((s * .037, .08, .05)), (.062, .115, .04), lin('#ffb59a'), 1, (0, 0, -s * .34), 12, 8, fn=e)
++k.done('unicorn_out')
++k = Clay(); b = skin(V((0, .98, .36)), .96); ax = V((0, .93, .30)).normalized(); e1 = V((1, 0, 0)); e2 = ax.cross(e1); rows = []; n = 20
++for i in range(31):
++    t = i / 30; r = .088 * (1 - t) ** .9 + .006; rows.append([k.add(b + ax * (.42 * t) + (e1 * math.cos(j / n * 2 * pi) + e2 * math.sin(j / n * 2 * pi)) * r * (.84 + .22 * abs(math.sin(j / n * pi + t * 4.2 * pi)) ** .7), mixc(lin('#ffb52e'), lin('#fff0a0'), t)) for j in range(n)])
++k.grid(rows)
++lock = lambda k, pts, r, c: k.tube(pts, lambda t: r * (max(0, math.sin(pi * (.10 + t * .90))) ** .5) + .003, c, seg=12)
++for i, (x0, x1, y1, r) in enumerate([(-.06, -.32, .80, .062), (.05, .17, .80, .058), (.10, .34, .78, .066), (.13, .47, .82, .06)]):    # 앞머리
++    P = []
++    for j in range(19): t = j / 18; q = skin(V((x0 + (x1 - x0) * t, 1.12 + (y1 - 1.12) * t, .06 + .40 * math.sin(t * 1.9)))); P.append(q + normal(q) * (.03 + .02 * math.sin(t * pi)) + V((.02 * math.sin(t * 7), 0, 0)))
++    lock(k, P, r, RB[(5, 0, 1, 2)[i]])
++WV = lambda i, t: (i - 2.5) * (.085 + .075 * t) + .045 * math.sin(t * 6)
++def mane(k, a, b, m):
++    for i, c in enumerate(RB): P = [along(a + (b - a) * j / m, WV(i, (a + (b - a) * j / m) / 2) * 1.0, .03 + .012 * (i % 2)) for j in range(m + 1)]; lock(k, P, .078, c)
++mane(k, -.16, 1.0, 18); k.done('unicorn_top')
++k = Clay(); mane(k, .66, 1.98, 22)
++for i, c in enumerate(RB[1:5]): a = (i - 1.5); lock(k, [(a * .05 + a * .07 * math.sin(t * 2.2), .30 + .10 * math.sin(t * 2.6) - .16 * t, -.60 - .42 * t) for t in [j / 18 for j in range(19)]], .078, c)
++k.done('unicorn_bk')
++
++# 수박: 까만 씨가 박혀 있고, 귀도 수박 조각이다
++k = Clay(); face(k, 'open', 'open', 'lick'); seed = [(0, .055), (.022, .02), (.03, -.012), (.02, -.038), (0, -.046), (-.02, -.038), (-.03, -.012), (-.022, .02)]
++for i, (p, z) in enumerate([((-.38, .84, .3), 1.1), ((.02, .92, .42), .95), ((-.62, .55, .2), 1), ((.62, .5, .22), 1.05), ((.30, .74, .44), .8), ((-.12, 1.07, .12), .9), ((-.55, .35, .42), .75), ((.5, .34, .45), .7), ((-.3, .95, -.3), 1.1), ((.3, .7, -.5), 1.1), ((-.2, .6, -.6), 1.05), ((.05, .42, -.65), .9), ((-.6, .6, -.25), 1), ((.62, .42, -.3), 1), ((-.5, .38, -.5), .85), ((.3, .95, -.32), .9), ((.42, .36, -.6), .9)]): k.stick(p, [(u * z * 1.15, v * z * 1.15) for u, v in seed], lin('#2a1a1c'), .002, .02, 3, spin=(i * 1.7 % 1 - .5) * .9); k.stick(p, circ(.007 * z, .013 * z, 8), WHITE, .021, .003, 1, spin=(i * 1.7 % 1 - .5) * .9, off=(-.009 * z, .004))
++for s_ in (-1, 1):
++    b = skin(V((s_ * .47, .95, .02)), .93); R_ = Matrix.Rotation(-s_ * .42, 3, 'Z') @ Matrix.Rotation(s_ * .10, 3, 'Y'); at = lambda u, v, w: b + R_ @ V((u, v, w)); GR, PL, FL = lin('#1f8f3a'), lin('#eefbc4'), lin('#ff5a4f'); m = 22; ang = [pi * (-.04 + 1.08 * j / (m - 1)) for j in range(m)]; ring = lambda r, w, c, o=1: [k.add(at(math.cos(a) * r, .02 + math.sin(a) * r, w), c, o) for a in ang]
++    for f_ in (1, -1): k.grid([ring(q, f_ * w, c, o) for q, w, c, o in [(.004, .052, WHITE, 0), (.145, .055, WHITE, 0), (.150, .055, PL, 1), (.176, .053, PL, 1), (.180, .052, GR, 1), (.208, .034, GR, 1), (.216, 0, GR, 1)]], False)
++    for u, v, t in ((-.07, .075, .3), (.07, .075, -.3), (0, .115, 0)):
++        for f_ in (1, -1): k.ball(at(u, v, f_ * .056), (.013, .021, .007), lin('#2a1a1c'), 1, (0, 0, t - s_ * .42), 8, 6)
++k.done('melon_out')
+ # 1등이 쓰는 별
+ bpy.context.view_layer.update(); c = bpy.data.curves.new('star', 'CURVE'); c.dimensions = '2D'; c.fill_mode = 'BOTH'; c.extrude = .03; c.bevel_depth = .03; c.bevel_resolution = 2; sp = c.splines.new('BEZIER'); P = polar(10, lambda i: .2 if i % 2 == 0 else .1); sp.bezier_points.add(9); sp.use_cyclic_u = True
+ for b, (x, y) in zip(sp.bezier_points, P): b.co = (x, y, 0); b.handle_left_type = b.handle_right_type = 'AUTO'
