@@ -40,9 +40,10 @@
 
 ## 일곱째 릴스 (`seven/`, 150박자, 51박, 20.4초)
 학습지로 시작한 다섯째 릴스(37초)가 넘겨져서 새로 짰다. 앞 2.8초는 교실 실사(종이 쳤는데 아무도 안 나간다), 패드 속으로 빨려 들어가면 진짜 플레이가 이어지고, 끝에 다시 교실로 와서 첫 장면으로 되풀이된다. 말은 짧게, 화면은 모두 진짜 앱이다.
-- 교실 사진(`seven/ph/`)은 Codex 로 그린 가상의 교실이다(진짜 학생이 아니고 얼굴이 안 보인다). 화면에 "AI로 만든 연출 장면"이라고 적고, 인스타에 올릴 때도 AI 표시를 켠다. `b`, `c`, `m`, `u` 가 붙은 것은 같은 교실에서 몸을 기울이거나 손을 든 그림이고, `seams.py` 로 배경을 맞춰 두었다(다시 그리면 맞춘다).
+- 교실 사진(`seven/ph/`)은 Codex 로 그린 가상의 교실이다(진짜 학생이 아니다). 화면에 "AI로 만든 연출 장면"이라고 적고, 인스타에 올릴 때도 AI 표시를 켠다. `b`, `c`(패드를 핸들처럼 꺾기), `b1`, `b2`, `c1`, `c2`(꺾는 중간), `m`, `u`(손 들기)는 같은 교실의 그림이고, `seams.py`(첫 교실은 `seams1.py`)로 배경을 맞춰 두었다(다시 그리면 맞춘다). 중간 그림이 없으면 패드가 고무처럼 휜다. 책상은 둘씩 짝지어 가운데 통로를 두고, 아이들은 얼굴을 패드에 파묻지 않고 조금만 숙인다(사용자가 정함). 첫 교실은 창문이 뒤에서 찍은 컷과 같은 쪽에 오게 `mix.py` 의 `turn` 이 뒤집는다.
 - 진짜 교실 영상이 생기면 `mix.py` 의 `L1`, `L2` 를 그 장으로 바꾼다.
-1. 사진 사이 채우기(RIFE v4.18 onnx 를 받아 `RIFE=파일`): `seven/` 에서 `python fill.py ph/l1.webp ph/l1b.webp mv/l1b 12`, `l1→l1c mv/l1c 12`, `l1→l1m mv/l1u1 6`, `l1m→l1u mv/l1u2 6`, `l2→l2b mv/l2 14`, `l3→l3b mv/l3 14`, `l5→l5b mv/l5 12`. 초록 화면의 네 귀는 `scr.py` 가 찾아 `scr.json` 에 적는다.
+1. 사진 사이 채우기(RIFE v4.18 onnx 를 받아 `RIFE=파일`): `seven/` 에서 첫 교실은 `bash turn.sh`, 나머지는 `python fill.py ph/l2.webp ph/l2b.webp mv/l2 14`, `l3→l3b mv/l3 14`, `l5→l5b mv/l5 12`. 초록 화면의 네 귀는 `scr.py` 가 찾아 `scr.json` 에 적는다.
 2. 플레이 찍기: `PORT=8811 node srv.cjs` 를 켜고 `bash seven/rec.sh ask|yes|race71|goal|octo|snow|gulp|moon|pad|tv`. `seven/play.cjs` 가 진짜 혼자 하기를 가상 시계로 한 장씩 찍고, 울린 소리의 시각을 `snd.json` 에 남긴다. 고르기 화면은 `node seven/flow.cjs`, QR 대기실은 `npx wrangler dev --port 8787` 뒤에 `node seven/wall.cjs`(QR 은 처음 화면 주소로 바꿔 넣는다).
 3. 자막 `node seven/caps.cjs`(`five/chae.png` 가 있어야 한다), 소리 `python seven/song.py`, 합치기 `PY=python bash seven/fin.sh "0 60" "60 130" "130 270" "270 384" "384 450" "450 520" "520 612"`. 몇 장만 고쳤으면 그 구간만 적는다. 시간표는 `mix.py` 의 `T`(장)와 `song.py` 의 박이 짝이다(12장이 한 박).
 4. 커버는 `python seven/cover.py`.
+5. 더빙 판(22.8초, 끝 안내 말이 길어 끝 장면만 늘린다): `python seven/voice.py <Supertonic 폴더> <SenseVoice 폴더> . h1,h2,…,h17` 이 한 줄을 여러 번 읽혀 받아쓰기가 가장 정확한 것을 고른다(밝은 남자 목소리 sid 5, 아이 대사 h4 와 h16 은 sid 2 를 높인 것). `DUB=1 python seven/song.py` 뒤에 `out/f` 의 0~515장을 `out/fd` 에 이어 두고 `OUT=out/fd FIN=684 WAV=m_seven_d_vo.wav MP4=out/seven-dub.mp4 bash seven/fin.sh "516 600" "600 684"`.

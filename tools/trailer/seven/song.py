@@ -1,7 +1,8 @@
 # 릴스 7 소리 (150BPM, 51박 = 20.4초). tools/trailer 에서: python3 seven/song.py → m_seven.wav
 # 조용한 교실과 종소리 → 패드 안에서 새어 나오던 음악이 2.8초에 터진다 → 끝에 다시 교실(처음으로 이어진다). 게임 소리는 찍을 때 적어 둔 시각(snd.json) 그대로 울린다
 import sys,os,json
-src=open('music.py',encoding='utf8').read(); head=src[:src.index('# ==== 0~8 바다')].replace('B=13/30; BEATS=183','B=0.4; BEATS=51'); assert 'B=0.4' in head; exec(head)
+DUB=os.environ.get('DUB') # DUB=1 이면 더빙 판(57박 = 22.8초): 끝 안내 말이 길어 끝 장면만 늘린다. rv_h1.wav … 는 voice.py 가 만든다
+src=open('music.py',encoding='utf8').read(); head=src[:src.index('# ==== 0~8 바다')].replace('B=13/30; BEATS=183','B=0.4; BEATS=57' if DUB else 'B=0.4; BEATS=51'); assert 'B=0.4' in head; exec(head)
 exec(src[src.index('def calm('):src.index("calm(96,")])
 five=open('five/song.py',encoding='utf8').read(); exec(five[five.index('def stop('):five.index('def rip(')]); exec(five[five.index('def zap('):five.index('def cutto(')])
 # ── 종: 낡은 교실 스피커에서 나오는 딩동댕동
@@ -64,12 +65,16 @@ stop(38.84); put(dr,crash(2),b(39),.95); put(dr,boom(1.4),b(39),.9); club(39,('B
 rise(40.4,41.6,.34); put(dr,crash(2.2),b(41.58),1.0); put(dr,boom(1.4),b(41.58),.9); G('kart.finish',41.6,.5); G('sfx.fanfare',41.7,.15)
 for k in range(10): put(le,marimba([74,78,81,86,90,93,98,102,98,105][k],.25),b(41.6+k*.09),.22,.6*(-1)**k)
 # ==== 43~51 다시 조용한 교실
-stop(42.94,True); room(43,51,.052); chime(43.1,.30)
+stop(42.94,True); room(43,57 if DUB else 51,.052); chime(43.1,.30)
 for q,g,p in ((43.3,.3,-.4),(43.62,.24,.5),(44.0,.3,.2),(45.1,.3,-.5),(45.5,.24,.4),(47.3,.3,.3),(47.9,.26,-.4),(48.6,.3,.5),(49.2,.26,-.2),(49.7,.3,.4),(50.3,.26,-.5),(50.7,.3,.2)): tok(q,g*.5,p)
 rub(43.75,.10,.5); put(fx,whoosh(.2,1200),b(43.85),.12); put(fx,plop(560),b(44.25),.5); put(fx,boing(300,720,.2),b(44.25),.2) # 손가락 번쩍
 thud(46,.42); put(le,box(86,1),b(46),.22); put(fx,boing(220,640,.26),b(46),.16)
 for i,(q,n) in enumerate(((46,74),(46.25,78),(46.5,81),(46.75,86),(47.5,83),(48,81),(48.5,78),(49,81),(49.5,86))): put(le,marimba(n+12,.5),b(q),.17,.4*(-1)**i); put(le,box(n,1.2),b(q),.10,-.3*(-1)**i)
 put(mu,pad([50,57,62,66],3.6*B,1500,.1),b(46),.20); put(mu,pad([45,57,61,64],1.0*B,1500,.1),b(49.4),.12)
 for q in (46.5,46.62,46.75): G('sfx.tap',q,.22)
-VO=[]; R='seven'; P=''
+if DUB:
+    for q,g,p in ((51.2,.3,-.3),(51.8,.24,.4),(52.6,.3,.1),(53.3,.26,-.5),(54.1,.3,.3),(54.8,.24,-.2),(55.4,.3,.5),(56.1,.26,-.4),(56.6,.3,.2)): tok(q,g*.5,p)
+    for i,(q,n) in enumerate(((50.5,83),(51,81),(51.5,78),(52,74),(52.5,78),(53,81),(53.5,86),(54.5,81),(55,86))): put(le,marimba(n+12,.5),b(q),.15,.4*(-1)**i); put(le,box(n,1.2),b(q),.09,-.3*(-1)**i)
+    put(mu,pad([43,55,59,62],2*B,1500,.1),b(50.4),.18); put(mu,pad([45,57,61,64],2*B,1500,.1),b(52.4),.16); put(mu,pad([50,57,62,66],2*B,1500,.1),b(54.4),.16)
+VO=[('h1',.04),('h2',3.06),('h3',5.38),('h4',7.25),('h5',11.1),('h6',14.25),('h7',17.05),('h8',20.05),('h9',23.05),('h10',26.05),('h11',29.1),('h12',32.1),('h13',35.05),('h14',37.55),('h15',40.4),('h16',44.3),('h17',47.15)] if DUB else []; R='seven_d' if DUB else 'seven'; P=''
 mixsrc=open('rmusic.py',encoding='utf8').read().split('# ==== 섞기')[1].replace('f=int(.35*SR); m=m[:int(DUR*SR)]; m[-f:]*=np.linspace(1,0,f)[:,None]**1.2','f=int(.02*SR); m=m[:int(DUR*SR)]; m[-f:]*=np.linspace(1,0,f)[:,None]; m[:240]*=np.linspace(0,1,240)[:,None]'); exec(mixsrc)

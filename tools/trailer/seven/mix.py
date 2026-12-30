@@ -1,12 +1,12 @@
 # 릴스 7 합성기: python mix.py <처음 장> <끝 장> [건너뛰기] → out/f/00000.jpg (1080x1920, 30fps, 150BPM = 12장에 한 박)
 import cv2,numpy as np,json,os,sys,glob,functools
-cv2.setNumThreads(1); D=os.path.dirname(os.path.abspath(__file__)); os.chdir(D); os.makedirs('out/f',exist_ok=True)
+cv2.setNumThreads(1); D=os.path.dirname(os.path.abspath(__file__)); os.chdir(D); OUT=os.environ.get('OUT','out/f'); os.makedirs(OUT,exist_ok=True)
 H,W=1920,1080; Y,X=np.mgrid[0:H,0:W].astype(np.float32); PL='../out/pl/'; FL='../out/fl/'
 SCR=json.load(open('scr.json')); clip=lambda x,a=0.,b=1.:min(b,max(a,x))
 def sm(a,b,x): t=np.clip((x-a)/(b-a),0,1); return t*t*(3-2*t)
 def back(t,k=1.9): t=clip(t)-1; return 1+t*t*((k+1)*t+k)
 # ── 시간표(장) ──
-T=dict(L1=0,L2=36,L3=60,ask=84,yes=108,race=132,octo=204,snow=240,gulp=276,moon=312,quiz=348,map=384,qr=420,goal=468,end=516,fin=612)
+T=dict(L1=0,L2=36,L3=60,ask=84,yes=108,race=132,octo=204,snow=240,gulp=276,moon=312,quiz=348,map=384,qr=420,goal=468,end=516,fin=int(os.environ.get('FIN',612)))
 @functools.lru_cache(140)
 def jpg(p): im=cv2.imread(p); assert im is not None,p; return im
 @functools.lru_cache(8)
@@ -56,13 +56,16 @@ def pop(im,k,i,a,b,cx,cy,z=1,out=3,rot=0):
     # a 장에 톡 튀어나와 b 장에 사라진다
     if i<a or i>=b: return im
     u=(i-a+1)/6; s=.72+.28*back(u,2.6); al=clip((i-a+1)/2.2); e=clip((i-(b-out))/out) if out else 0; return put(im,k,cx,cy,z*s*(1+.05*e),al*(1-e),rot)
-def ai(im): return put(im,'ai',222,226)
+def ai(im): return put(im,'ai',222,196)
 # ── 장면 ──
-def tri(i,a,b): return int(round(sm(a,b,i)*12))
+def turn(p): # 아이들이 패드를 핸들처럼 꺾는다: -12 왼쪽 … 0 반듯 … 12 오른쪽
+    k=int(clip(round(abs(p)),0,12)); return photo('l1c' if p<0 else 'l1b',k)[:,::-1] # 창문이 뒤에서 찍은 컷과 같은 쪽에 오게 뒤집는다
+def ez(a,b,x): t=clip((x-a)/(b-a)); return t*t*(3-2*t)
+def two(f,x): # 셔터가 열린 동안의 두 순간을 겹쳐 자연스럽게 번지게 한다
+    a,b=f(x),f(x+.5); return a if a is b else cv2.addWeighted(a,.5,b,.5,0)
 def L1(i,t):
-    if i<17: k,s='l1b',tri(i,1,15) if i<15 else 12
-    else: k,s=('l1b',12-tri(i,17,26)) if i<26 else ('l1c',tri(i,26,36))
-    return look(photo(k,s),1.05+.10*t/1.2,(560,1010),(540,980),0,shake(t+.7,1))
+    f=lambda x:turn(-12*ez(0,11,x)+24*ez(14,29,x)-5*ez(31,38,x))
+    return look(two(f,i),1.10+.08*i/36,(520,1010),(540,920),0,shake(t+.7,1))
 def L2(i,t):
     j=i-T['L2']; s=int(clip(round(sm(0,22,j)*14),0,14)); P=lambda o,g=1.02:(fit(play('pad',(o+j)%64),1.46),g)
     sh=[(fit(play('tv',j),1.67),1.0),P(14),P(5),P(26),P(20),P(1),P(38)]; u=j/24; return look(scene('l2',s,sh),1.05+.08*u,(560,870),(540,1040),0,shake(t+2,1.1),238)
@@ -127,15 +130,22 @@ def L5(i,t):
             cv2.rectangle(v,(225,505),(645,570),(255,255,255),-1); cv2.putText(v,'pullang.chaessam.com',(246,549),cv2.FONT_HERSHEY_SIMPLEX,1.08,(40,40,40),3,cv2.LINE_AA)
         sh.append((v,1.0))
     return look(scene('l5',s,sh),1.05+.07*j/48,(560,830),(540,860),0,shake(t+6,1))
+ME=np.zeros((H,W),np.float32); ME[1165:,512:705]=1; ME[1260:,700:]=1; ME=cv2.GaussianBlur(ME,(0,0),4)[:,::-1,None]
+AW=(np.clip((X-500)/34,0,1)*np.clip((708-X)/34,0,1)*np.clip((1660-Y)/250,0,1)).astype(np.float32) # 팔이 있는 곳
+def arm(k,s,dy): im=photo(k,s); return im if abs(dy)<.3 else cv2.remap(im,X.astype(np.float32),(Y-dy*AW).astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_REFLECT)
+def hand(q,bob=0): # 0 패드 → 6 귀 옆 → 12 번쩍. 귀 옆부터는 팔만 밀어 올려 손가락이 흐려지지 않게 한다
+    if q<6: return photo('l1u1',int(round(q)))
+    u=(q-6)/6; return arm('l1u1',6,-132*u) if u<.45 else arm('l1u2',6,132*(1-u)-bob)
 def E(i,t):
-    j=i-T['end']; n=T['fin']-T['end']
-    if j<8: k,s='l1u1',0
-    elif j<14: k,s='l1u1',int(clip(round((j-8)*6/6),0,6))
-    elif j<20: k,s='l1u2',int(clip(j-14,0,6))
-    elif j<n-12: k,s='l1u2',6 if (j//7)%5 else 6
-    elif j<n-6: k,s='l1u2',int(6-(j-(n-12)))
-    else: k,s='l1u1',int(6-(j-(n-6)))
-    u=j/n; z=1.13-.08*sm(0,1,u); return look(photo(k,max(0,s)),z,(560,1010),(540,980),0,shake(.7+(j-n)/30,1))
+    # 다들 계속 놀고, 앞줄 왼쪽 친구만 고개도 안 들고 손가락을 번쩍 든다
+    j=i-T['end']; n=T['fin']-T['end']; hold=(16,n-14); L=hold[1]-hold[0]; c=max(1,round(L/34))
+    def boy(x):
+        if x<8: return photo('l1u1',0)
+        return hand(12*ez(7,17,x)-12*ez(n-13,n-2,x),7*abs(np.sin((x-18)*np.pi/17)) if 18<x<n-14 else 0)
+    def f(x):
+        if x<8: return turn(10*(1-ez(0,8,x)))
+        o=turn(9*(1-np.cos(2*np.pi*c*clip((x-hold[0])/L)))/2) if hold[0]<=x<=hold[1] else turn(0); return np.clip(o*(1-ME)+boy(x)[:,::-1]*ME,0,255).astype(np.uint8)
+    u=j/n; return look(two(f,j),1.18-.08*sm(0,1,u),(520,1010),(540,920),0,shake(.7+(j-n)/30,1))
 def frame(i):
     t=i/30
     if i<T['L2']: im=ai(film(L1(i,t),i)); return put(im,'a1',540,470) if i<2 else pop(im,'a1',i,-9,T['L2'],540,470,out=0)
@@ -158,9 +168,9 @@ def frame(i):
         im=ai(film(L5(i,t),i)); im=pop(im,'g3',i,T['qr']+1,T['goal'],540,1395); return pop(im,'g4',i,T['qr']+15,T['goal'],540,1520)
     if i<T['end']:
         j=i-T['goal']; im=play(GOAL,14+j); im=punch(im,i,T['goal'],.08); im=flash(im,j-31,.55,5) if j>=31 else im; im=pop(im,'h1',i,T['goal']+1,T['goal']+23,540,640); return pop(im,'h2',i,T['goal']+24,T['end'],540,640,.93)
-    j=i-T['end']; n=T['fin']-T['end']; im=ai(film(E(i,t),i)); im=pop(im,'i1',i,T['end']+15,T['end']+37,640,800,out=3); im=pop(im,'i2',i,T['end']+36,T['fin']-7,540,420,1.12); return pop(im,'i3',i,T['end']+42,T['fin']-7,540,1215)
+    im=ai(film(E(i,t),i)); im=pop(im,'i1',i,T['end']+15,T['fin']-13,520,1010); im=pop(im,'i2',i,T['end']+36,T['fin']-7,540,318,1.0); return pop(im,'i3',i,T['end']+42,T['fin']-7,540,650,.98)
 GOAL='goal2' if len(glob.glob(PL+'goal2/*.jpg'))>61 else 'goal'
 MOON='moon11' if len(glob.glob(PL+'moon11/*.jpg'))>51 else 'moon10'
 if __name__=='__main__':
     a,b=int(sys.argv[1]),int(sys.argv[2]); s=int(sys.argv[3]) if len(sys.argv)>3 else 1
-    for i in range(a,b,s): cv2.imwrite(f'out/f/{i:05d}.jpg',frame(i),[1,94])
+    for i in range(a,b,s): cv2.imwrite(f'{OUT}/{i:05d}.jpg',frame(i),[1,94])
