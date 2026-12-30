@@ -37,3 +37,12 @@
 5. 합치기: `five/peek.sh 100,200,300 360 8` 로 몇 장만 보고, `node five/mix.cjs 1080 fin_five 0-1116` (`mix.js` 의 `CUT` 이 박 수, `cap` 이 자막. 맵 소개 뒤로는 박 번호에 `D` 를, 말랑이 스무 마리 장면 뒤로는 `E` 를 더해 쓴다. `song.py` 의 `Z` 도 같다). 끝 장면의 로고를 바꿔 보려면 `LOGO=/t/out/…png` 를 준다. 서버 자리가 8797 이 아니면 `PORT` 를 준다. 말랑이 스무 마리와 이름 풀이(`gang`, `pun`)는 74~82박이고, 자막은 테두리를 먼저 다 깔고 글자를 얹어야 "랑"이 "링"으로 읽히지 않는다.
 6. 소리: `SID=5 python fit.py <모델 폴더> f1,…,f18` → `python five/song.py s5`(`VO` 가 말의 시각) → `v_five.mp4` 를 `v_fives5.mp4` 로 이어 두고 `renc.sh fives5 이름`. 목소리는 0~4 가 여자, 5~9 가 남자다(5 가 가장 밝고 6 이 가장 낮다). 사용자가 5번(밝은 남자 목소리)을 골랐다.
 첫 장면은 실사처럼 보이는 3D 이고 배경에 AI 그림이 있으니, 올릴 때 "AI로 만듦" 표시를 켠다.
+
+## 일곱째 릴스 (`seven/`, 150박자, 51박, 20.4초)
+학습지로 시작한 다섯째 릴스(37초)가 넘겨져서 새로 짰다. 앞 2.8초는 교실 실사(종이 쳤는데 아무도 안 나간다), 패드 속으로 빨려 들어가면 진짜 플레이가 이어지고, 끝에 다시 교실로 와서 첫 장면으로 되풀이된다. 말은 짧게, 화면은 모두 진짜 앱이다.
+- 교실 사진(`seven/ph/`)은 Codex 로 그린 가상의 교실이다(진짜 학생이 아니고 얼굴이 안 보인다). 화면에 "AI로 만든 연출 장면"이라고 적고, 인스타에 올릴 때도 AI 표시를 켠다. `b`, `c`, `m`, `u` 가 붙은 것은 같은 교실에서 몸을 기울이거나 손을 든 그림이고, `seams.py` 로 배경을 맞춰 두었다(다시 그리면 맞춘다).
+- 진짜 교실 영상이 생기면 `mix.py` 의 `L1`, `L2` 를 그 장으로 바꾼다.
+1. 사진 사이 채우기(RIFE v4.18 onnx 를 받아 `RIFE=파일`): `seven/` 에서 `python fill.py ph/l1.webp ph/l1b.webp mv/l1b 12`, `l1→l1c mv/l1c 12`, `l1→l1m mv/l1u1 6`, `l1m→l1u mv/l1u2 6`, `l2→l2b mv/l2 14`, `l3→l3b mv/l3 14`, `l5→l5b mv/l5 12`. 초록 화면의 네 귀는 `scr.py` 가 찾아 `scr.json` 에 적는다.
+2. 플레이 찍기: `PORT=8811 node srv.cjs` 를 켜고 `bash seven/rec.sh ask|yes|race71|goal|octo|snow|gulp|moon|pad|tv`. `seven/play.cjs` 가 진짜 혼자 하기를 가상 시계로 한 장씩 찍고, 울린 소리의 시각을 `snd.json` 에 남긴다. 고르기 화면은 `node seven/flow.cjs`, QR 대기실은 `npx wrangler dev --port 8787` 뒤에 `node seven/wall.cjs`(QR 은 처음 화면 주소로 바꿔 넣는다).
+3. 자막 `node seven/caps.cjs`(`five/chae.png` 가 있어야 한다), 소리 `python seven/song.py`, 합치기 `PY=python bash seven/fin.sh "0 60" "60 130" "130 270" "270 384" "384 450" "450 520" "520 612"`. 몇 장만 고쳤으면 그 구간만 적는다. 시간표는 `mix.py` 의 `T`(장)와 `song.py` 의 박이 짝이다(12장이 한 박).
+4. 커버는 `python seven/cover.py`.
