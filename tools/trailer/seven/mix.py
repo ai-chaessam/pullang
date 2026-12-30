@@ -112,14 +112,14 @@ def quiz(i):
     else: im=U('q2') if j<20 else U('q3')
     return dot(im,91*2.5,446*2.5,j,20)
 def maps(i):
-    j=i-T['map']; L=longmap(); y1=min(L.shape[0]-H,3037*2.5)
+    j=i-T['map']; L=longmap(); y1=min(L.shape[0]-H,json.load(open(FL+'pos.json'))['sy']*2.5)
     if j<16:
-        u=clip(j/14); e=1-(1-u)**2.4; n=7; a=np.zeros((H,W,3),np.float32)
+        u=clip(j/14); e=1-(1-u)**2.4; n=28; a=np.zeros((H,W,3),np.float32)
         for k in range(n): uu=clip((j+k/n*.9)/14); yy=int(y1*(1-(1-uu)**2.4)); a+=L[yy:yy+H]
         return (a/n).astype(np.uint8)
     im=jpg(FL+('m0' if j<22 else 'm1')+'.png'); im=dot(im,216*2.5,400*2.5,j,22) if j<27 else dot(im,318*2.5+40,729*2.5+20,j,34); return im
 def L5(i,t):
-    j=i-T['qr']; s=int(clip(round(sm(2,30,j)*12),0,12)); wall=jpg(FL+'w%d.jpg'%(j%10 if j%20<10 else 9-j%10)); base=scene('l5',s,[(wall,1.03)]+[(np.full((90,130,3),200,np.uint8),1)]*7); sh=[(wall,1.03)]; c=quad('l5',s,0).mean(0)
+    j=i-T['qr']; s=int(clip(round(sm(2,30,j)*12),0,12)); wall=jpg(FL+'w/%02d.jpg'%clip(j,0,47)); base=scene('l5',s,[(wall,1.03)]+[(np.full((90,130,3),200,np.uint8),1)]*7); sh=[(wall,1.03)]; c=quad('l5',s,0).mean(0)
     for n in range(1,8):
         # 아이들 패드에는 카메라로 본 벽이 비친다. 잡히면 노란 테두리와 주소가 뜬다
         r=np.random.default_rng(n); w=430+r.integers(-20,40); h=int(w/1.45); cx=c[0]-95+r.integers(-25,25)+6*np.sin(t*4+n); cy=c[1]+r.integers(-12,16)+5*np.sin(t*5+n*2); x0,y0=int(clip(cx-w/2,0,W-w)),int(max(0,cy-h/2)); v=cv2.resize(base[y0:y0+h,x0:x0+w],(870,600),interpolation=cv2.INTER_CUBIC); v=cv2.convertScaleAbs(v,alpha=.98,beta=4); k=870/w; qx,qy=(c[0]-157-x0)*k,(c[1]-51-y0)*k;
@@ -163,13 +163,12 @@ def frame(i):
         a=T[k]
         if a<=i<a+36: j=i-a; im=whip(punch(play(src,o+j),i,a+4,.05),i,a,dx); return pop(im,c,i,a+1,a+36,540,560,.96,out=2)
     if i<T['map']: im=quiz(i); im=punch(im,i,T['quiz'],.05); return pop(im,'g1',i,T['quiz']+1,T['map'],540,1400)
-    if i<T['qr']: return pop(maps(i),'g2',i,T['map']+1,T['qr'],540,1195)
+    if i<T['qr']: return pop(maps(i),'g2',i,T['map']+1,T['qr'],795,1400)
     if i<T['goal']:
         im=ai(film(L5(i,t),i)); im=pop(im,'g3',i,T['qr']+1,T['goal'],540,1395); return pop(im,'g4',i,T['qr']+15,T['goal'],540,1520)
     if i<T['end']:
-        j=i-T['goal']; im=play(GOAL,14+j); im=punch(im,i,T['goal'],.08); im=flash(im,j-31,.55,5) if j>=31 else im; im=pop(im,'h1',i,T['goal']+1,T['goal']+23,540,640); return pop(im,'h2',i,T['goal']+24,T['end'],540,640,.93)
+        j=i-T['goal']; im=play('hide',2+j); im=punch(im,i,T['goal'],.08); im=flash(im,j-31,.34,4) if j>=31 else im; im=pop(im,'h1',i,T['goal']+1,T['goal']+23,540,1468); return pop(im,'h2',i,T['goal']+24,T['end'],540,1468,.93)
     im=ai(film(E(i,t),i)); im=pop(im,'i1',i,T['end']+15,T['fin']-13,520,1010); im=pop(im,'i2',i,T['end']+36,T['fin']-7,540,318,1.0); return pop(im,'i3',i,T['end']+42,T['fin']-7,540,650,.98)
-GOAL='goal2' if len(glob.glob(PL+'goal2/*.jpg'))>61 else 'goal'
 MOON='moon11' if len(glob.glob(PL+'moon11/*.jpg'))>51 else 'moon10'
 if __name__=='__main__':
     a,b=int(sys.argv[1]),int(sys.argv[2]); s=int(sys.argv[3]) if len(sys.argv)>3 else 1

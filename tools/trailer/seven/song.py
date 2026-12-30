@@ -53,16 +53,20 @@ fill(28.25,3,.18)
 # ==== 29~35 음악이 뚝, 쌤이 할 일
 stop(28.86); thud(29,.9); put(fx,boing(200,620,.24),b(29.05),.14); calm(29,('G','A','Bm'),1.15); put(le,marimba(86,.3),b(29),.2)
 put(fx,whoosh(.26,2400),b(29.62),.34); G('sfx.tap',30.67,.66); G('sfx.pick',30.72,.42)
-put(fx,whoosh(.6,1500),b(31.95),.6); thud(32,.6)
-for k in range(9): G('sfx.card',32.02+k*.085+k*k*.006,.24,.5*(-1)**k,sp=1.25-.03*k)
+put(fx,whoosh(.6,1500),b(31.95),.22 if DUB else .6); thud(32,.35 if DUB else .6)
+for k in range(9): G('sfx.card',32.02+k*.085+k*k*.006,.07 if DUB else .24,.5*(-1)**k,sp=1.25-.03*k)
 G('sfx.tap',33.83,.66); G('sfx.pick',33.88,.42); G('sfx.tap',34.83,.7); rise(33.9,35,.5); fill(34.25,3,.16)
 # ==== 35~39 QR 띄우면 끝
 stop(34.88); thud(35,1.1); put(dr,crash(1.6),b(35),.85); put(mu,stab([50,57,62,66,69],.7,4200),b(35),.5); club(35,('G','A'),sq=0,hg=.9); G('sfx.good',35.02,.34)
-for n in range(1,8): put(fx,np.sin(2*np.pi*hz(93+[0,2,4,5,7,9,11][n-1])*T(.07))*np.exp(-T(.07)*40),b(35+(8+n*2)/12),.17,.6*np.sin(n*2)); put(fx,boing(260+n*30,620+n*50,.18),b(35+(8+n*2)/12)+.05,.12,.6*np.sin(n*2))
+for n in range(1,8): put(fx,np.sin(2*np.pi*hz(93+[0,2,4,5,7,9,11][n-1])*T(.07))*np.exp(-T(.07)*40),b(35+(8+n*2)/12),.17,.6*np.sin(n*2))
+for n,f in enumerate((10,12,13,15,17,18,20,22,24,26,28,30,33,36)): m=[74,78,81,83,86,88,90,93,95,98,100,102,105,110][n]; put(le,marimba(m,.2),b(35+f/12),.17,.6*np.sin(n*2.3)); put(fx,plop(420+n*34),b(35+f/12),.16,.6*np.sin(n*2.3)) # 말랑이가 한 마리씩 들어온다
 rise(37.2,39,.55); fill(38.25,6,.2)
-# ==== 39~43 1등으로 골인
-stop(38.84); put(dr,crash(2),b(39),.95); put(dr,boom(1.4),b(39),.9); club(39,('Bm','A')); zap(39,.5); G('kart.boost',39.02,.42); G('loops.e4',39,.15,cut=2.6)
-rise(40.4,41.6,.34); put(dr,crash(2.2),b(41.58),1.0); put(dr,boom(1.4),b(41.58),.9); G('kart.finish',41.6,.5); G('sfx.fanfare',41.7,.15)
+# ==== 39~43 유령 저택: 꽃병으로 변신했는데 들킨다
+stop(38.84); put(dr,crash(2),b(39),.95); put(dr,boom(1.4),b(39),.9); club(39,('Bm','A')); zap(39,.5); G('hide.thunder',39,.24)
+snd('hide',39,2,0,{'morph':('hide.morph',1.7),'heart':('hide.heart',1.5),'nab':('hide.nab',2.0),'turn':('hide.turn',.7)},.34,0,3.9)
+for q in (40.0,40.5,40.88,41.2): G('hide.heart',q,.5+.12*(q-40))
+G('hide.swoop',41.28,.55)
+rise(40.4,41.6,.34); put(dr,crash(2.2),b(41.58),1.0); put(dr,boom(1.4),b(41.58),.9)
 for k in range(10): put(le,marimba([74,78,81,86,90,93,98,102,98,105][k],.25),b(41.6+k*.09),.22,.6*(-1)**k)
 # ==== 43~51 다시 조용한 교실
 stop(42.94,True); room(43,57 if DUB else 51,.052); chime(43.1,.30)
