@@ -42,7 +42,7 @@
 - 구글 로그인 번호는 `wrangler.jsonc` 의 `GOOGLE_CLIENT_ID` 에 적는다(비밀이 아님). 비어 있으면 예시 반만 보인다.
 - 새로고침식 폴링은 쓰지 않는다. 방은 웹소켓 하나로 움직인다.
 - 주소는 pullang.chaessam.com, 저장소와 워커 이름은 `pullang`. main 에 올리면 Workers Builds 가 저절로 배포한다.
-- 처음 화면 맨 아래에는 채쌤 스튜디오와 인스타(chaessam_b) 단추, 이용 안내(`terms.html`), 개인정보처리방침, 출처(`credits.html`) 링크가 있다. 게임 이름, 그림, 문제의 권리는 채쌤 스튜디오에 있다고 적는다.
+- 처음 화면 맨 아래에는 채쌤 스튜디오와 인스타(chaessam_b) 단추, 이용 안내(`terms.html`), 개인정보처리방침, 저작권 안내(`copyright.html`, 교육 목적으로만 무료), 출처(`credits.html`) 링크가 있다. 게임 이름, 그림, 문제의 권리는 채쌤 스튜디오에 있다고 적는다.
 - 처음 화면 위쪽 탭은 도톰한 흰 젤리 막대다(사용자가 정함: 산만하지 않게, 살짝 입체감, 게임 이름보다 눈에 띄지 않게 작게). 탭의 작은 그림(`img/t-*.webp`)은 `tools/blender/tabs.py` 가 빚는다.
 - 링크 미리보기 그림(`public/icons/og.jpg`)은 `node tools/icons/og.cjs` 가 처음 화면 그림과 로고로 만든다. 바꾸면 `index.html` 의 `og.jpg?v=` 숫자를 올린다.
 - 처음 화면 기본 기능은 `public/js/first.js`. 파일을 바꿔 올릴 때는 `public/sw.js` 의 `CACHE` 숫자를 올린다.
